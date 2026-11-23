@@ -1,0 +1,851 @@
+[
+  {
+    "name": "masraf_kdv_oranlari",
+    "description": "KDV oranı listesi. Kalem oranı buradan seçer. Yüzde 0, 1, 10 ve 20 tohumdur.",
+    "forceSchema": true,
+    "logging": "none",
+    "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_kod", "fields": { "kod": 1 }, "unique": true }
+    ],
+    "fields": [
+      { "fieldType": "text", "name": "kod", "title": "Kod", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 20 } },
+      { "fieldType": "text", "name": "ad", "title": "Ad", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 40 } },
+      {
+        "fieldType": "number",
+        "name": "oran",
+        "title": "Oran",
+        "mandatory": true,
+        "unique": false,
+        "isArray": false,
+        "validation": { "min": 0, "max": 100, "message": "KDV oranı 0 ile 100 arasındadır." }
+      },
+      {
+        "fieldType": "select",
+        "name": "durum",
+        "title": "Durum",
+        "mandatory": true,
+        "unique": false,
+        "isArray": false,
+        "defaultValue": "acik",
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "acik", "label": "Açık" },
+          { "value": "kapali", "label": "Kapalı" }
+        ] } }
+      }
+    ],
+    "validations": [],
+    "queries": []
+  },
+  {
+    "name": "masraf_turleri",
+    "description": "Masraf türü. Belge zorunluluğu ve indirilecek KDV burada durur. Gider hesabı türün kodudur. Hesap planı ayrı kayıt değildir.",
+    "forceSchema": true,
+    "logging": "none",
+    "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_kod", "fields": { "kod": 1 }, "unique": true }
+    ],
+    "fields": [
+      { "fieldType": "text", "name": "kod", "title": "Kod", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 40 } },
+      { "fieldType": "text", "name": "ad", "title": "Ad", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 80 } },
+      { "fieldType": "text", "name": "giderHesabi", "title": "Gider hesabı", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 40 } },
+      { "fieldType": "relation", "name": "varsayilanKdvId", "title": "Varsayılan KDV", "mandatory": false, "unique": false, "isArray": false, "relationDataset": "masraf_kdv_oranlari" },
+      { "fieldType": "bool", "name": "kdvIndirilir", "title": "KDV indirilir", "mandatory": true, "unique": false, "isArray": false, "defaultValue": true },
+      { "fieldType": "bool", "name": "belgeZorunlu", "title": "Belge zorunlu", "mandatory": true, "unique": false, "isArray": false, "defaultValue": false },
+      {
+        "fieldType": "number",
+        "name": "belgeEsikTutar",
+        "title": "Belge eşiği",
+        "mandatory": false,
+        "unique": false,
+        "isArray": false,
+        "validation": { "min": 0, "message": "Belge eşiği sıfır veya daha büyük bir tutardır." }
+      },
+      { "fieldType": "number", "name": "sira", "title": "Sıra", "mandatory": true, "unique": false, "isArray": false, "defaultValue": 0 },
+      {
+        "fieldType": "select",
+        "name": "durum",
+        "title": "Durum",
+        "mandatory": true,
+        "unique": false,
+        "isArray": false,
+        "defaultValue": "acik",
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "acik", "label": "Açık" },
+          { "value": "kapali", "label": "Kapalı" }
+        ] } }
+      }
+    ],
+    "validations": [],
+    "queries": []
+  },
+  {
+    "name": "masraf_merkezleri",
+    "description": "Masraf merkezi. Giderin yükleneceği yer. Sahip ikinci onay için durur. Bu sürümün onayı sahibi okumaz.",
+    "forceSchema": true,
+    "logging": "none",
+    "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_kod", "fields": { "kod": 1 }, "unique": true }
+    ],
+    "fields": [
+      { "fieldType": "text", "name": "kod", "title": "Kod", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 40 } },
+      { "fieldType": "text", "name": "ad", "title": "Ad", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 120 } },
+      { "fieldType": "persons", "name": "sahipId", "title": "Sahip", "mandatory": false, "unique": false, "isArray": false },
+      {
+        "fieldType": "select",
+        "name": "durum",
+        "title": "Durum",
+        "mandatory": true,
+        "unique": false,
+        "isArray": false,
+        "defaultValue": "acik",
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "acik", "label": "Açık" },
+          { "value": "kapali", "label": "Kapalı" }
+        ] } }
+      }
+    ],
+    "validations": [],
+    "queries": []
+  },
+  {
+    "name": "masraf",
+    "description": "Masraf talebi. Tutarlar kalemlerden yazılır. Durum kalem kararlarından türer. Hesap ve onay bu şemada yoktur.",
+    "forceSchema": true,
+    "logging": "none",
+    "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_no", "fields": { "no": 1 }, "unique": true },
+      { "name": "idx_kisiId", "fields": { "kisiId": 1 } },
+      { "name": "idx_durum", "fields": { "durum": 1 } },
+      { "name": "idx_odemeDurumu", "fields": { "odemeDurumu": 1 } }
+    ],
+    "fields": [
+      {
+        "fieldType": "incremental",
+        "name": "no",
+        "title": "No",
+        "mandatory": true,
+        "unique": true,
+        "isArray": false,
+        "incrementalOptions": {
+          "format": "MSF-{0:D4}",
+          "startValue": 1,
+          "incrementStep": 1
+        }
+      },
+      { "fieldType": "persons", "name": "kisiId", "title": "Kişi", "mandatory": true, "unique": false, "isArray": false },
+      { "fieldType": "persons", "name": "yoneticiId", "title": "Yönetici", "mandatory": false, "unique": false, "isArray": false },
+      { "fieldType": "datetime", "name": "baslangic", "title": "Başlangıç", "mandatory": false, "unique": false, "isArray": false, "datetimeOptions": { "showTime": false } },
+      { "fieldType": "datetime", "name": "bitis", "title": "Bitiş", "mandatory": false, "unique": false, "isArray": false, "datetimeOptions": { "showTime": false } },
+      { "fieldType": "text", "name": "aciklama", "title": "Açıklama", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 500 } },
+      {
+        "fieldType": "select",
+        "name": "odemeTipi",
+        "title": "Ödeme",
+        "mandatory": true,
+        "unique": false,
+        "isArray": false,
+        "defaultValue": "cepten",
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "cepten", "label": "Cepten" },
+          { "value": "sirket_karti", "label": "Şirket kartı" },
+          { "value": "avans", "label": "Avans mahsubu" }
+        ] } }
+      },
+      { "fieldType": "relation", "name": "merkezId", "title": "Masraf merkezi", "mandatory": false, "unique": false, "isArray": false, "relationDataset": "masraf_merkezleri" },
+      {
+        "fieldType": "select",
+        "name": "durum",
+        "title": "Durum",
+        "mandatory": true,
+        "unique": false,
+        "isArray": false,
+        "defaultValue": "taslak",
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "taslak", "label": "Taslak" },
+          { "value": "onayda", "label": "Onayda" },
+          { "value": "kismen_onaylandi", "label": "Kısmen onaylandı" },
+          { "value": "onaylandi", "label": "Onaylandı" },
+          { "value": "reddedildi", "label": "Reddedildi" }
+        ] } }
+      },
+      { "fieldType": "number", "name": "talepTutari", "title": "Talep tutarı", "mandatory": false, "unique": false, "isArray": false, "defaultValue": 0 },
+      { "fieldType": "number", "name": "onaylananTutar", "title": "Onaylanan tutar", "mandatory": false, "unique": false, "isArray": false, "defaultValue": 0 },
+      { "fieldType": "number", "name": "reddedilenTutar", "title": "Reddedilen tutar", "mandatory": false, "unique": false, "isArray": false, "defaultValue": 0 },
+      { "fieldType": "number", "name": "odenecekTutar", "title": "Ödenecek tutar", "mandatory": false, "unique": false, "isArray": false, "defaultValue": 0 },
+      { "fieldType": "number", "name": "mahsupTutar", "title": "Mahsup tutarı", "mandatory": false, "unique": false, "isArray": false, "defaultValue": 0 },
+      {
+        "fieldType": "select",
+        "name": "odemeDurumu",
+        "title": "Ödeme durumu",
+        "mandatory": true,
+        "unique": false,
+        "isArray": false,
+        "defaultValue": "bekliyor",
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "bekliyor", "label": "Bekliyor" },
+          { "value": "gerekmez", "label": "Gerekmez" },
+          { "value": "odenecek", "label": "Ödenecek" },
+          { "value": "mahsup", "label": "Mahsup" },
+          { "value": "odendi", "label": "Ödendi" }
+        ] } }
+      },
+      { "fieldType": "datetime", "name": "odemeTarihi", "title": "Ödeme tarihi", "mandatory": false, "unique": false, "isArray": false, "datetimeOptions": { "showTime": false } },
+      { "fieldType": "persons", "name": "odeyenId", "title": "Ödeyen", "mandatory": false, "unique": false, "isArray": false },
+      { "fieldType": "text", "name": "odemeDenetimi", "title": "Ödeme denetimi", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 20, "pattern": "^(?!1$).*", "message": "Hareket kabul edilmedi." } }
+    ],
+    "validations": [],
+    "queries": [
+      {
+        "name": "ode",
+        "description": "Cepten ve ödenecek masrafı ödendi yazar. Şirket kartı ve avans mahsubu bu hareketi almaz. Karar bitmeden ödenmez. Ödeyen Yonetim, idari isler veya admins grubundadır.",
+        "parameters": [
+          { "name": "masrafId", "type": "text", "required": true },
+          { "name": "actorId", "type": "text", "required": true },
+          { "name": "actorGroups", "type": "text", "required": false },
+          { "name": "odemeTarihi", "type": "text", "required": false }
+        ],
+        "pipeline": [
+          { "$match": { "__dataId": ":masrafId" } },
+          { "$addFields": {
+              "pActor": ":actorId",
+              "pGrup": ":actorGroups",
+              "pTarih": ":odemeTarihi",
+              "onayBrut": { "$convert": { "input": "$onaylananTutar", "to": "double", "onError": 0, "onNull": 0 } }
+          } },
+          { "$addFields": {
+              "grupMetin": { "$cond": [
+                { "$or": [
+                  { "$in": [ { "$ifNull": [ "$pGrup", "" ] }, [ null, "" ] ] },
+                  { "$eq": [ { "$substrCP": [ { "$ifNull": [ "$pGrup", "" ] }, 0, 1 ] }, ":" ] }
+                ] },
+                "",
+                { "$ifNull": [ "$pGrup", "" ] }
+              ] },
+              "gun": { "$convert": { "input": "$pTarih", "to": "date", "onError": null, "onNull": null } }
+          } },
+          { "$addFields": {
+              "yetkili": { "$regexMatch": {
+                "input": { "$concat": [ ",", "$grupMetin", "," ] },
+                "regex": ",(Yonetim|idari isler|admins),"
+              } },
+              "uygun": { "$and": [
+                { "$eq": [ "$odemeTipi", "cepten" ] },
+                { "$eq": [ "$odemeDurumu", "odenecek" ] },
+                { "$in": [ "$durum", [ "onaylandi", "kismen_onaylandi" ] ] },
+                { "$gt": [ "$onayBrut", 0 ] },
+                { "$ne": [ "$gun", null ] }
+              ] }
+          } },
+          { "$addFields": {
+              "kabul": { "$and": [ "$yetkili", "$uygun" ] }
+          } },
+          { "$project": {
+              "_id": 0,
+              "__dataId": 1,
+              "odemeDurumu": { "$cond": [ "$kabul", "odendi", "$$REMOVE" ] },
+              "odemeTarihi": { "$cond": [ "$kabul", "$gun", "$$REMOVE" ] },
+              "odeyenId": { "$cond": [ "$kabul", "$pActor", "$$REMOVE" ] },
+              "odemeDenetimi": { "$cond": [ "$kabul", "$$REMOVE", "1" ] }
+          } }
+        ]
+      }
+    ],
+    "queryActions": [
+      {
+        "name": "ode",
+        "description": "Cepten masrafın ödenecek tutarını ödendi yapar.",
+        "query": "ode",
+        "targetDataset": "masraf",
+        "keyFields": ["__dataId"],
+        "mode": "yenile",
+        "afterWrite": false
+      }
+    ]
+  },
+  {
+    "name": "masraf_kalemleri",
+    "description": "Masraf kalemi. Talep brütü KDV dahildir. Matrah ve KDV brütten yazılır. Belge bu kayıttadır.",
+    "forceSchema": true,
+    "logging": "none",
+    "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_masrafId", "fields": { "masrafId": 1 } },
+      { "name": "idx_durum", "fields": { "durum": 1 } }
+    ],
+    "fields": [
+      { "fieldType": "relation", "name": "masrafId", "title": "Masraf", "mandatory": true, "unique": false, "isArray": false, "relationDataset": "masraf" },
+      { "fieldType": "persons", "name": "kisiId", "title": "Kişi", "mandatory": false, "unique": false, "isArray": false },
+      { "fieldType": "datetime", "name": "tarih", "title": "Tarih", "mandatory": true, "unique": false, "isArray": false, "datetimeOptions": { "showTime": false } },
+      { "fieldType": "text", "name": "satici", "title": "Satıcı", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 160 } },
+      { "fieldType": "text", "name": "aciklama", "title": "Açıklama", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 500 } },
+      { "fieldType": "relation", "name": "turId", "title": "Tür", "mandatory": true, "unique": false, "isArray": false, "relationDataset": "masraf_turleri" },
+      { "fieldType": "relation", "name": "merkezId", "title": "Masraf merkezi", "mandatory": false, "unique": false, "isArray": false, "relationDataset": "masraf_merkezleri" },
+      {
+        "fieldType": "number",
+        "name": "talepTutari",
+        "title": "Talep tutarı",
+        "mandatory": true,
+        "unique": false,
+        "isArray": false,
+        "validation": { "min": 0.01, "message": "Talep tutarı sıfırdan büyük olmalıdır." }
+      },
+      { "fieldType": "relation", "name": "kdvOranId", "title": "KDV", "mandatory": false, "unique": false, "isArray": false, "relationDataset": "masraf_kdv_oranlari" },
+      { "fieldType": "number", "name": "matrah", "title": "Matrah", "mandatory": false, "unique": false, "isArray": false },
+      { "fieldType": "number", "name": "kdvTutari", "title": "KDV tutarı", "mandatory": false, "unique": false, "isArray": false },
+      { "fieldType": "number", "name": "onaylananTutar", "title": "Onaylanan tutar", "mandatory": false, "unique": false, "isArray": false },
+      { "fieldType": "number", "name": "onaylananMatrah", "title": "Onaylanan matrah", "mandatory": false, "unique": false, "isArray": false },
+      { "fieldType": "number", "name": "onaylananKdv", "title": "Onaylanan KDV", "mandatory": false, "unique": false, "isArray": false },
+      {
+        "fieldType": "select",
+        "name": "durum",
+        "title": "Durum",
+        "mandatory": true,
+        "unique": false,
+        "isArray": false,
+        "defaultValue": "taslak",
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "taslak", "label": "Taslak" },
+          { "value": "bekliyor", "label": "Bekliyor" },
+          { "value": "onaylandi", "label": "Onaylandı" },
+          { "value": "reddedildi", "label": "Reddedildi" }
+        ] } }
+      },
+      { "fieldType": "text", "name": "redNedeni", "title": "Red nedeni", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 200 } },
+      { "fieldType": "text", "name": "gonderim", "title": "Gönderim denetimi", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 20, "pattern": "^(?!1$).*", "message": "Hareket kabul edilmedi." } },
+      {
+        "fieldType": "file",
+        "name": "belgeler",
+        "title": "Belgeler",
+        "mandatory": false,
+        "unique": false,
+        "isArray": true,
+        "fileOptions": {
+          "maxSize": 5242880,
+          "maxFiles": 10,
+          "allowedExtensions": [".jpg", ".jpeg", ".png", ".webp", ".pdf"],
+          "defaultCompression": false,
+          "defaultEncryption": true
+        }
+      }
+    ],
+    "validations": [],
+    "queries": [
+      {
+        "name": "belge",
+        "description": "Kalem onaya giderse belge kuralı engel olur mu. Tür belge istiyorsa dosya şarttır. Eşik doluysa talep brütü eşiğe eşit veya büyükse dosya şarttır. Dosya varsa engel yoktur.",
+        "parameters": [
+          { "name": "dataId", "type": "text", "required": true }
+        ],
+        "pipeline": [
+          { "$match": { "__dataId": ":dataId" } },
+          { "$lookup": {
+              "from": "masraf_turleri",
+              "let": { "tid": "$turId" },
+              "pipeline": [
+                { "$match": { "$expr": { "$eq": [ "$__dataId", "$$tid" ] } } },
+                { "$project": { "_id": 0, "belgeZorunlu": 1, "belgeEsikTutar": 1 } },
+                { "$limit": 1 }
+              ],
+              "as": "tur"
+          } },
+          { "$addFields": {
+              "belgeSayisi": { "$cond": [ { "$isArray": "$belgeler" }, { "$size": "$belgeler" }, 0 ] },
+              "brut": { "$convert": { "input": "$talepTutari", "to": "double", "onError": 0, "onNull": 0 } },
+              "esik": { "$convert": { "input": { "$first": "$tur.belgeEsikTutar" }, "to": "double", "onError": null, "onNull": null } },
+              "zorunlu": { "$eq": [ { "$first": "$tur.belgeZorunlu" }, true ] }
+          } },
+          { "$addFields": {
+              "engel": { "$and": [
+                { "$or": [
+                  "$zorunlu",
+                  { "$and": [ { "$ne": [ "$esik", null ] }, { "$gte": [ "$brut", "$esik" ] } ] }
+                ] },
+                { "$eq": [ "$belgeSayisi", 0 ] }
+              ] }
+          } },
+          { "$project": { "_id": 0, "__dataId": 1, "engel": 1 } }
+        ]
+      },
+      {
+        "name": "gonder",
+        "description": "Masrafın taslak kalemlerini onaya yazar. Belge kuralına takılan kalem bekliyor olmaz.",
+        "parameters": [
+          { "name": "masrafId", "type": "text", "required": true }
+        ],
+        "pipeline": [
+          { "$match": { "masrafId": ":masrafId", "durum": "taslak" } },
+          { "$lookup": {
+              "from": "masraf_turleri",
+              "let": { "tid": "$turId" },
+              "pipeline": [
+                { "$match": { "$expr": { "$eq": [ "$__dataId", "$$tid" ] } } },
+                { "$project": { "_id": 0, "belgeZorunlu": 1, "belgeEsikTutar": 1 } },
+                { "$limit": 1 }
+              ],
+              "as": "tur"
+          } },
+          { "$addFields": {
+              "belgeSayisi": { "$cond": [ { "$isArray": "$belgeler" }, { "$size": "$belgeler" }, 0 ] },
+              "brut": { "$convert": { "input": "$talepTutari", "to": "double", "onError": 0, "onNull": 0 } },
+              "esik": { "$convert": { "input": { "$first": "$tur.belgeEsikTutar" }, "to": "double", "onError": null, "onNull": null } },
+              "zorunlu": { "$eq": [ { "$first": "$tur.belgeZorunlu" }, true ] }
+          } },
+          { "$addFields": {
+              "engel": { "$and": [
+                { "$or": [
+                  "$zorunlu",
+                  { "$and": [ { "$ne": [ "$esik", null ] }, { "$gte": [ "$brut", "$esik" ] } ] }
+                ] },
+                { "$eq": [ "$belgeSayisi", 0 ] }
+              ] }
+          } },
+          { "$project": {
+              "_id": 0,
+              "__dataId": 1,
+              "durum": { "$cond": [ "$engel", "$$REMOVE", "bekliyor" ] },
+              "gonderim": { "$cond": [ "$engel", "1", "$$REMOVE" ] }
+          } }
+        ]
+      },
+      {
+        "name": "onayla",
+        "description": "Bekleyen kalemi onaylar. Tutar boşsa talep brütü yazılır. Doluysa sıfırdan büyük ve talep brütünün altında ya da ona eşit olmalıdır. Kararı yönetici verir. Yönetici boşsa Yonetim grubu verir.",
+        "parameters": [
+          { "name": "dataId", "type": "text", "required": true },
+          { "name": "actorId", "type": "text", "required": true },
+          { "name": "actorGroups", "type": "text", "required": false },
+          { "name": "onaylananTutar", "type": "number", "required": false }
+        ],
+        "pipeline": [
+          { "$match": { "__dataId": ":dataId" } },
+          { "$lookup": {
+              "from": "masraf",
+              "let": { "mid": "$masrafId" },
+              "pipeline": [
+                { "$match": { "$expr": { "$eq": [ "$__dataId", "$$mid" ] } } },
+                { "$project": { "_id": 0, "yoneticiId": 1 } },
+                { "$limit": 1 }
+              ],
+              "as": "masraf"
+          } },
+          { "$addFields": {
+              "pActor": ":actorId",
+              "pGrup": ":actorGroups",
+              "pTutar": ":onaylananTutar",
+              "brut": { "$convert": { "input": "$talepTutari", "to": "double", "onError": 0, "onNull": 0 } },
+              "yonetici": { "$first": "$masraf.yoneticiId" }
+          } },
+          { "$addFields": {
+              "yoneticiMetin": { "$switch": {
+                "branches": [
+                  { "case": { "$eq": [ { "$type": "$yonetici" }, "string" ] }, "then": "$yonetici" },
+                  { "case": { "$eq": [ { "$type": "$yonetici" }, "array" ] }, "then": { "$ifNull": [ { "$toString": { "$first": "$yonetici" } }, "" ] } }
+                ],
+                "default": ""
+              } },
+              "grupMetin": { "$cond": [
+                { "$or": [
+                  { "$in": [ { "$ifNull": [ "$pGrup", "" ] }, [ null, "" ] ] },
+                  { "$eq": [ { "$substrCP": [ { "$ifNull": [ "$pGrup", "" ] }, 0, 1 ] }, ":" ] }
+                ] },
+                "",
+                { "$ifNull": [ "$pGrup", "" ] }
+              ] },
+              "istenilen": { "$convert": {
+                "input": { "$cond": [
+                  { "$eq": [ { "$type": "$pTutar" }, "string" ] },
+                  "$brut",
+                  "$pTutar"
+                ] },
+                "to": "double",
+                "onError": null,
+                "onNull": null
+              } }
+          } },
+          { "$addFields": {
+              "tutar": { "$cond": [ { "$eq": [ "$istenilen", null ] }, null, { "$round": [ "$istenilen", 2 ] } ] },
+              "yetkili": { "$or": [
+                { "$and": [ { "$ne": [ "$yoneticiMetin", "" ] }, { "$eq": [ "$yoneticiMetin", "$pActor" ] } ] },
+                { "$and": [
+                  { "$eq": [ "$yoneticiMetin", "" ] },
+                  { "$regexMatch": { "input": { "$concat": [ ",", "$grupMetin", "," ] }, "regex": ",Yonetim," } }
+                ] }
+              ] }
+          } },
+          { "$addFields": {
+              "kabul": { "$and": [
+                "$yetkili",
+                { "$eq": [ "$durum", "bekliyor" ] },
+                { "$ne": [ "$tutar", null ] },
+                { "$gt": [ "$tutar", 0 ] },
+                { "$lte": [ "$tutar", "$brut" ] }
+              ] }
+          } },
+          { "$project": {
+              "_id": 0,
+              "__dataId": 1,
+              "durum": { "$cond": [ "$kabul", "onaylandi", "$$REMOVE" ] },
+              "onaylananTutar": { "$cond": [ "$kabul", "$tutar", "$$REMOVE" ] },
+              "redNedeni": { "$cond": [ "$kabul", "", "$$REMOVE" ] },
+              "gonderim": { "$cond": [ "$kabul", "$$REMOVE", "1" ] }
+          } }
+        ]
+      },
+      {
+        "name": "reddet",
+        "description": "Bekleyen kalemi reddeder. Onaylanan tutar sıfır olur. Kararı yönetici verir. Yönetici boşsa Yonetim grubu verir.",
+        "parameters": [
+          { "name": "dataId", "type": "text", "required": true },
+          { "name": "actorId", "type": "text", "required": true },
+          { "name": "actorGroups", "type": "text", "required": false },
+          { "name": "redNedeni", "type": "text", "required": false }
+        ],
+        "pipeline": [
+          { "$match": { "__dataId": ":dataId" } },
+          { "$lookup": {
+              "from": "masraf",
+              "let": { "mid": "$masrafId" },
+              "pipeline": [
+                { "$match": { "$expr": { "$eq": [ "$__dataId", "$$mid" ] } } },
+                { "$project": { "_id": 0, "yoneticiId": 1 } },
+                { "$limit": 1 }
+              ],
+              "as": "masraf"
+          } },
+          { "$addFields": {
+              "pActor": ":actorId",
+              "pGrup": ":actorGroups",
+              "pNeden": ":redNedeni",
+              "yonetici": { "$first": "$masraf.yoneticiId" }
+          } },
+          { "$addFields": {
+              "yoneticiMetin": { "$switch": {
+                "branches": [
+                  { "case": { "$eq": [ { "$type": "$yonetici" }, "string" ] }, "then": "$yonetici" },
+                  { "case": { "$eq": [ { "$type": "$yonetici" }, "array" ] }, "then": { "$ifNull": [ { "$toString": { "$first": "$yonetici" } }, "" ] } }
+                ],
+                "default": ""
+              } },
+              "grupMetin": { "$cond": [
+                { "$or": [
+                  { "$in": [ { "$ifNull": [ "$pGrup", "" ] }, [ null, "" ] ] },
+                  { "$eq": [ { "$substrCP": [ { "$ifNull": [ "$pGrup", "" ] }, 0, 1 ] }, ":" ] }
+                ] },
+                "",
+                { "$ifNull": [ "$pGrup", "" ] }
+              ] },
+              "neden": { "$cond": [
+                { "$or": [
+                  { "$in": [ { "$ifNull": [ "$pNeden", "" ] }, [ null, "" ] ] },
+                  { "$eq": [ { "$substrCP": [ { "$ifNull": [ "$pNeden", "" ] }, 0, 1 ] }, ":" ] }
+                ] },
+                "",
+                "$pNeden"
+              ] }
+          } },
+          { "$addFields": {
+              "yetkili": { "$or": [
+                { "$and": [ { "$ne": [ "$yoneticiMetin", "" ] }, { "$eq": [ "$yoneticiMetin", "$pActor" ] } ] },
+                { "$and": [
+                  { "$eq": [ "$yoneticiMetin", "" ] },
+                  { "$regexMatch": { "input": { "$concat": [ ",", "$grupMetin", "," ] }, "regex": ",Yonetim," } }
+                ] }
+              ] },
+              "kabul": false
+          } },
+          { "$addFields": {
+              "kabul": { "$and": [ "$yetkili", { "$eq": [ "$durum", "bekliyor" ] } ] }
+          } },
+          { "$project": {
+              "_id": 0,
+              "__dataId": 1,
+              "durum": { "$cond": [ "$kabul", "reddedildi", "$$REMOVE" ] },
+              "onaylananTutar": { "$cond": [ "$kabul", 0, "$$REMOVE" ] },
+              "redNedeni": { "$cond": [ "$kabul", "$neden", "$$REMOVE" ] },
+              "gonderim": { "$cond": [ "$kabul", "$$REMOVE", "1" ] }
+          } }
+        ]
+      },
+      {
+        "name": "masrafiReddet",
+        "description": "Masrafın bekleyen kalemlerini reddeder. Taslak kaleme dokunmaz. Kararı yönetici verir. Yönetici boşsa Yonetim grubu verir.",
+        "parameters": [
+          { "name": "masrafId", "type": "text", "required": true },
+          { "name": "actorId", "type": "text", "required": true },
+          { "name": "actorGroups", "type": "text", "required": false },
+          { "name": "redNedeni", "type": "text", "required": false }
+        ],
+        "pipeline": [
+          { "$match": { "masrafId": ":masrafId", "durum": "bekliyor" } },
+          { "$lookup": {
+              "from": "masraf",
+              "let": { "mid": "$masrafId" },
+              "pipeline": [
+                { "$match": { "$expr": { "$eq": [ "$__dataId", "$$mid" ] } } },
+                { "$project": { "_id": 0, "yoneticiId": 1 } },
+                { "$limit": 1 }
+              ],
+              "as": "masraf"
+          } },
+          { "$addFields": {
+              "pActor": ":actorId",
+              "pGrup": ":actorGroups",
+              "pNeden": ":redNedeni",
+              "yonetici": { "$first": "$masraf.yoneticiId" }
+          } },
+          { "$addFields": {
+              "yoneticiMetin": { "$switch": {
+                "branches": [
+                  { "case": { "$eq": [ { "$type": "$yonetici" }, "string" ] }, "then": "$yonetici" },
+                  { "case": { "$eq": [ { "$type": "$yonetici" }, "array" ] }, "then": { "$ifNull": [ { "$toString": { "$first": "$yonetici" } }, "" ] } }
+                ],
+                "default": ""
+              } },
+              "grupMetin": { "$cond": [
+                { "$or": [
+                  { "$in": [ { "$ifNull": [ "$pGrup", "" ] }, [ null, "" ] ] },
+                  { "$eq": [ { "$substrCP": [ { "$ifNull": [ "$pGrup", "" ] }, 0, 1 ] }, ":" ] }
+                ] },
+                "",
+                { "$ifNull": [ "$pGrup", "" ] }
+              ] },
+              "neden": { "$cond": [
+                { "$or": [
+                  { "$in": [ { "$ifNull": [ "$pNeden", "" ] }, [ null, "" ] ] },
+                  { "$eq": [ { "$substrCP": [ { "$ifNull": [ "$pNeden", "" ] }, 0, 1 ] }, ":" ] }
+                ] },
+                "",
+                "$pNeden"
+              ] }
+          } },
+          { "$addFields": {
+              "yetkili": { "$or": [
+                { "$and": [ { "$ne": [ "$yoneticiMetin", "" ] }, { "$eq": [ "$yoneticiMetin", "$pActor" ] } ] },
+                { "$and": [
+                  { "$eq": [ "$yoneticiMetin", "" ] },
+                  { "$regexMatch": { "input": { "$concat": [ ",", "$grupMetin", "," ] }, "regex": ",Yonetim," } }
+                ] }
+              ] }
+          } },
+          { "$project": {
+              "_id": 0,
+              "__dataId": 1,
+              "durum": { "$cond": [ "$yetkili", "reddedildi", "$$REMOVE" ] },
+              "onaylananTutar": { "$cond": [ "$yetkili", 0, "$$REMOVE" ] },
+              "redNedeni": { "$cond": [ "$yetkili", "$neden", "$$REMOVE" ] },
+              "gonderim": { "$cond": [ "$yetkili", "$$REMOVE", "1" ] }
+          } }
+        ]
+      },
+      {
+        "name": "tutar",
+        "description": "Brüt ve orandan matrah ile KDV. Oran yoksa matrah brüte eşittir ve KDV sıfırdır. Onaylanan brüt doluysa aynı oran onaylanan matrah ve KDV için tekrarlanır. Yuvarlama iki kuruştur. KDV, brüt ile matrahın farkıdır. Kaleme masrafın kişisi kopyalanır.",
+        "parameters": [],
+        "pipeline": [
+          { "$lookup": {
+              "from": "masraf",
+              "let": { "mid": "$masrafId" },
+              "pipeline": [
+                { "$match": { "$expr": { "$eq": [ "$__dataId", "$$mid" ] } } },
+                { "$project": { "_id": 0, "kisiId": 1 } },
+                { "$limit": 1 }
+              ],
+              "as": "ust"
+          } },
+          { "$lookup": {
+              "from": "masraf_kdv_oranlari",
+              "let": { "kid": "$kdvOranId" },
+              "pipeline": [
+                { "$match": { "$expr": { "$eq": [ "$__dataId", "$$kid" ] } } },
+                { "$project": { "_id": 0, "oran": 1 } },
+                { "$limit": 1 }
+              ],
+              "as": "kdv"
+          } },
+          { "$addFields": {
+              "oran": { "$convert": { "input": { "$ifNull": [ { "$first": "$kdv.oran" }, 0 ] }, "to": "double", "onError": 0, "onNull": 0 } },
+              "brut": { "$convert": { "input": "$talepTutari", "to": "double", "onError": 0, "onNull": 0 } },
+              "onayBrut": { "$convert": { "input": "$onaylananTutar", "to": "double", "onError": null, "onNull": null } }
+          } },
+          { "$addFields": {
+              "carpan": { "$add": [ 1, { "$divide": [ "$oran", 100 ] } ] }
+          } },
+          { "$addFields": {
+              "matrah": { "$round": [ { "$divide": [ "$brut", "$carpan" ] }, 2 ] },
+              "onayVar": { "$ne": [ "$onayBrut", null ] }
+          } },
+          { "$addFields": {
+              "kdvTutari": { "$round": [ { "$subtract": [ "$brut", "$matrah" ] }, 2 ] },
+              "onaylananMatrah": { "$cond": [ "$onayVar", { "$round": [ { "$divide": [ "$onayBrut", "$carpan" ] }, 2 ] }, null ] }
+          } },
+          { "$addFields": {
+              "onaylananKdv": { "$cond": [ "$onayVar", { "$round": [ { "$subtract": [ "$onayBrut", "$onaylananMatrah" ] }, 2 ] }, null ] }
+          } },
+          { "$project": {
+              "_id": 0,
+              "__dataId": 1,
+              "kisiId": { "$cond": [
+                { "$eq": [ { "$type": { "$first": "$ust.kisiId" } }, "string" ] },
+                { "$first": "$ust.kisiId" },
+                "$$REMOVE"
+              ] },
+              "matrah": 1,
+              "kdvTutari": 1,
+              "onaylananMatrah": 1,
+              "onaylananKdv": 1
+          } }
+        ]
+      },
+      {
+        "name": "toplam",
+        "description": "Her masraf için üç tutar, durum ve ödeme. Talep bütün kalemlerin brütüdür. Onaylanan, onaylı kalemlerin onaylanan brütüdür. Reddedilen, reddedilmiş kalemlerin talep brütüdür. Bekleyen kalem varsa durum onaydadır. Taslak kalem varsa ve bekleyen yoksa durum taslaktır. Hepsi onaylıysa onaylandı, hepsi reddedildiyse reddedildi, ikisi birden varsa kısmen onaylandı. Karar bitince cepten tutar ödenecek olur. Şirket kartı ödenmez. Avans mahsup edilir ve kasadan çıkmaz. Ödenmiş kayıt, hâlâ ödenecek kaldığı sürece ödendi kalır.",
+        "parameters": [],
+        "pipeline": [
+          { "$match": { "__dataId": "__masraf_toplam_kaynak_yok__" } },
+          { "$unionWith": {
+              "coll": "masraf",
+              "pipeline": [
+                { "$lookup": {
+                    "from": "masraf_kalemleri",
+                    "let": { "mid": "$__dataId" },
+                    "pipeline": [
+                      { "$match": { "$expr": { "$eq": [ "$masrafId", "$$mid" ] } } },
+                      { "$project": {
+                          "_id": 0,
+                          "durum": 1,
+                          "talepTutari": { "$convert": { "input": "$talepTutari", "to": "double", "onError": 0, "onNull": 0 } },
+                          "onaylananTutar": { "$convert": { "input": "$onaylananTutar", "to": "double", "onError": 0, "onNull": 0 } }
+                      } }
+                    ],
+                    "as": "kalemler"
+                } },
+                { "$addFields": {
+                    "adet": { "$size": "$kalemler" },
+                    "bekleyen": { "$size": { "$filter": { "input": "$kalemler", "as": "k", "cond": { "$eq": [ "$$k.durum", "bekliyor" ] } } } },
+                    "taslak": { "$size": { "$filter": { "input": "$kalemler", "as": "k", "cond": { "$eq": [ "$$k.durum", "taslak" ] } } } },
+                    "onayli": { "$size": { "$filter": { "input": "$kalemler", "as": "k", "cond": { "$eq": [ "$$k.durum", "onaylandi" ] } } } },
+                    "red": { "$size": { "$filter": { "input": "$kalemler", "as": "k", "cond": { "$eq": [ "$$k.durum", "reddedildi" ] } } } },
+                    "onayBrut": { "$round": [ { "$sum": { "$map": {
+                      "input": { "$filter": { "input": "$kalemler", "as": "k", "cond": { "$eq": [ "$$k.durum", "onaylandi" ] } } },
+                      "as": "k",
+                      "in": "$$k.onaylananTutar"
+                    } } }, 2 ] }
+                } },
+                { "$addFields": {
+                    "kararAcik": { "$or": [
+                      { "$gt": [ "$bekleyen", 0 ] },
+                      { "$gt": [ "$taslak", 0 ] },
+                      { "$eq": [ "$adet", 0 ] }
+                    ] },
+                    "odemeHesap": { "$switch": {
+                      "branches": [
+                        { "case": { "$or": [
+                          { "$gt": [ "$bekleyen", 0 ] },
+                          { "$gt": [ "$taslak", 0 ] },
+                          { "$eq": [ "$adet", 0 ] }
+                        ] }, "then": "bekliyor" },
+                        { "case": { "$and": [ { "$eq": [ "$odemeTipi", "cepten" ] }, { "$gt": [ "$onayBrut", 0 ] } ] }, "then": "odenecek" },
+                        { "case": { "$and": [ { "$eq": [ "$odemeTipi", "avans" ] }, { "$gt": [ "$onayBrut", 0 ] } ] }, "then": "mahsup" }
+                      ],
+                      "default": "gerekmez"
+                    } }
+                } },
+                { "$addFields": {
+                    "odemeSon": { "$cond": [
+                      { "$and": [ { "$eq": [ "$odemeDurumu", "odendi" ] }, { "$eq": [ "$odemeHesap", "odenecek" ] } ] },
+                      "odendi",
+                      "$odemeHesap"
+                    ] }
+                } },
+                { "$project": {
+                    "_id": 0,
+                    "__dataId": 1,
+                    "durum": { "$switch": {
+                      "branches": [
+                        { "case": { "$gt": [ "$bekleyen", 0 ] }, "then": "onayda" },
+                        { "case": { "$or": [ { "$eq": [ "$adet", 0 ] }, { "$gt": [ "$taslak", 0 ] } ] }, "then": "taslak" },
+                        { "case": { "$eq": [ "$onayli", "$adet" ] }, "then": "onaylandi" },
+                        { "case": { "$eq": [ "$red", "$adet" ] }, "then": "reddedildi" }
+                      ],
+                      "default": "kismen_onaylandi"
+                    } },
+                    "talepTutari": { "$round": [ { "$sum": "$kalemler.talepTutari" }, 2 ] },
+                    "onaylananTutar": "$onayBrut",
+                    "reddedilenTutar": { "$round": [ { "$sum": { "$map": {
+                      "input": { "$filter": { "input": "$kalemler", "as": "k", "cond": { "$eq": [ "$$k.durum", "reddedildi" ] } } },
+                      "as": "k",
+                      "in": "$$k.talepTutari"
+                    } } }, 2 ] },
+                    "odenecekTutar": { "$cond": [ { "$eq": [ "$odemeHesap", "odenecek" ] }, "$onayBrut", 0 ] },
+                    "mahsupTutar": { "$cond": [ { "$eq": [ "$odemeHesap", "mahsup" ] }, "$onayBrut", 0 ] },
+                    "odemeDurumu": "$odemeSon",
+                    "odemeTarihi": { "$cond": [ { "$eq": [ "$odemeSon", "odendi" ] }, "$odemeTarihi", null ] },
+                    "odeyenId": { "$cond": [ { "$eq": [ "$odemeSon", "odendi" ] }, "$odeyenId", null ] }
+                } }
+              ]
+          } }
+        ]
+      }
+    ],
+    "queryActions": [
+      {
+        "name": "tutar",
+        "description": "Kalemin matrah ve KDV tutarını yazar. Onaylanan brüt doluysa onaylanan matrah ve KDV de yazılır.",
+        "query": "tutar",
+        "targetDataset": "masraf_kalemleri",
+        "keyFields": ["__dataId"],
+        "mode": "yenile",
+        "afterWrite": true
+      },
+      {
+        "name": "toplam",
+        "description": "Masrafın talep, onaylanan ve reddedilen tutarını kalemlerden yeniler.",
+        "query": "toplam",
+        "targetDataset": "masraf",
+        "keyFields": ["__dataId"],
+        "mode": "yenile",
+        "afterWrite": true
+      },
+      {
+        "name": "gonder",
+        "description": "Taslak kalemleri onaya gönderir. Belgesi eksik kalem durur.",
+        "query": "gonder",
+        "targetDataset": "masraf_kalemleri",
+        "keyFields": ["__dataId"],
+        "mode": "yenile",
+        "afterWrite": false
+      },
+      {
+        "name": "onayla",
+        "description": "Bekleyen kalemi onaylar veya onaylanan brütü düşürür.",
+        "query": "onayla",
+        "targetDataset": "masraf_kalemleri",
+        "keyFields": ["__dataId"],
+        "mode": "yenile",
+        "afterWrite": false
+      },
+      {
+        "name": "reddet",
+        "description": "Bekleyen kalemi reddeder.",
+        "query": "reddet",
+        "targetDataset": "masraf_kalemleri",
+        "keyFields": ["__dataId"],
+        "mode": "yenile",
+        "afterWrite": false
+      },
+      {
+        "name": "masrafiReddet",
+        "description": "Bekleyen kalemlerin hepsini reddeder.",
+        "query": "masrafiReddet",
+        "targetDataset": "masraf_kalemleri",
+        "keyFields": ["__dataId"],
+        "mode": "yenile",
+        "afterWrite": false
+      }
+    ]
+  }
+]

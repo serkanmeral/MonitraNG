@@ -36,6 +36,7 @@ import {
 } from '@/utils/afListView';
 import ReportingRunnerView from '@/components/apps/reporting/ReportingRunnerView.vue';
 import LinkedDatasetDocuments from '@/components/apps/automated-forms/LinkedDatasetDocuments.vue';
+import AfRecordLines from '@/components/apps/automated-forms/AfRecordLines.vue';
 import { REPORTING_EMBED_SHARE_PATH } from '@/utils/reportingShareLink';
 import { formatTrDisplayDate } from '@/utils/trDisplayDate';
 
@@ -137,7 +138,10 @@ const searchQuery = ref('');
 
 // Form dialog state
 const showFormDialog = ref(false);
+const childLinesEditing = ref(false);
+const activeFormTab = ref('');
 const formDialogMode = ref<'create' | 'edit'>('create');
+const formDialogReadOnly = ref(false);
 const formDialogData = ref<Record<string, any>>({});
 const formDialogError = ref('');
 const formDialogSuccess = ref('');
@@ -160,6 +164,7 @@ const filePreviewImageUrl = ref<string | null>(null);
 const filePreviewObjectUrl = ref<string | null>(null);
 const filePreviewLoading = ref(false);
 const filePreviewIsImage = ref(false);
+const filePreviewKind = ref<'image' | 'pdf' | 'other' | ''>('');
 
 // Track which item is being edited (for update operation)
 const currentEditingItemId = ref<string | null>(null);
@@ -282,6 +287,7 @@ const loadForm = async () => {
     await loadFilterLookupOptions();
     await loadRelationListLabels();
 
+    applyDefaultListFilters();
     await applyHubRouteQuery();
 
     listPresentation.value = afListPresentation(loadedForm.listConfig);
@@ -419,6 +425,32 @@ async function loadRelationListLabels() {
   relationListLabelCache.value = next;
 }
 
+function currentPersonId(): string {
+  const info = authStore.userInfo;
+  return String(info?.mng_person_id || info?.sub || '').trim();
+}
+
+function currentGroupText(): string {
+  return (authStore.userGroups || []).map((group) => String(group).trim()).filter(Boolean).join(',');
+}
+
+function applyDefaultListFilters() {
+  const raw = form.value?.listConfig?.defaultFilters;
+  if (!Array.isArray(raw) || activeListFilters.value.length > 0) return;
+  const next: AfListFilter[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const field = String(item.field || '').trim();
+    const operator = String(item.operator || '').trim();
+    let value = String(item.value ?? '').trim();
+    if (!field || !operator) continue;
+    if (value === '$user') value = currentPersonId();
+    if (!value) continue;
+    next.push({ field, operator, value });
+  }
+  activeListFilters.value = next;
+}
+
 function onListFiltersUpdate(filters: AfListFilter[]) {
   activeListFilters.value = filters;
   if (tableOptions.value.page !== 1) {
@@ -461,13 +493,97 @@ const formFields = computed(() => {
   return filteredFields;
 });
 
+const linesConfig = computed(() => form.value?.formConfig?.lines || null);
+const formTabs = computed(() => {
+  const tabs = form.value?.formConfig?.tabs;
+  if (!Array.isArray(tabs)) return [];
+  return tabs.filter((tab: { title?: string }) => tab && String(tab.title || '').trim());
+});
+const formHasLinesTab = computed(() => formTabs.value.some((tab: { lines?: boolean }) => tab.lines));
+const dialogSummary = computed(() => {
+  const names: string[] = form.value?.formConfig?.summaryFields || [];
+  return names
+    .map((name) => ({ name, text: formatCellValue(formDialogData.value[name], name) }))
+    .filter((item) => item.text && item.text !== '-');
+});
+
+function resetFormTab() {
+  activeFormTab.value = formTabs.value[0]?.title || '';
+}
+
+function groupsForTab(tab: { groups?: string[] }) {
+  const names = new Set((tab.groups || []).map((name) => String(name)));
+  return groupedFormFields.value.filter((group) => names.has(group.groupName));
+}
+
+async function onLinesChanged() {
+  const dataId = currentEditingItemId.value;
+  if (!dataId || !form.value) return;
+  try {
+    const response = await fetchFromDataGateway(
+      `/api/v1/data/${encodeURIComponent(form.value.datasetName)}/${encodeURIComponent(dataId)}`,
+      'GET'
+    );
+    const item = Array.isArray(response) ? response[0] : response;
+    if (!item) return;
+    for (const name of ['durum', 'talepTutari', 'onaylananTutar', 'reddedilenTutar', 'odemeDurumu', 'odenecekTutar', 'mahsupTutar']) {
+      if (item[name] !== undefined) formDialogData.value[name] = item[name];
+    }
+    await fetchDataItems();
+  } catch {
+    // The line list already reloaded. Header totals refresh on the next open.
+  }
+}
+
 const visibleFormFields = computed(() =>
   formFields.value.filter((field) =>
     isFieldVisibleForValues(form.value?.formConfig?.fieldLayout?.[field.name], formDialogData.value)
   )
 );
 
+function rowRecord(item: any) {
+  if (item?.raw && item.raw.__dataId) return item.raw;
+  return item;
+}
+
+function rowMatches(row: any, rule?: { field?: string; equals?: string }) {
+  if (!rule?.field) return true;
+  return String(row?.[rule.field] ?? '') === String(rule.equals ?? '');
+}
+
+const selectedRow = computed(() => {
+  const first = selectedItems.value[0];
+  if (!first) return null;
+  if (typeof first === 'string') {
+    return dataItems.value.find((item) => item.__dataId === first) || null;
+  }
+  return rowRecord(first);
+});
+
+function actionAllowed(action: AfDataAction) {
+  if (form.value?.listConfig?.selection !== 'single') return true;
+  const row = selectedRow.value;
+  if (!row) return false;
+  return rowMatches(row, action.when);
+}
+
+const canUnlockDialog = computed(() =>
+  formDialogReadOnly.value && rowMatches(formDialogData.value, form.value?.listConfig?.editWhen)
+);
+
+function statusChip(fieldName: string, value: any) {
+  const token = form.value?.listConfig?.statusChips?.[fieldName]?.[String(value ?? '')];
+  if (!token || value == null || value === '') return null;
+  const outlined = String(token).endsWith('-outline');
+  return {
+    color: outlined ? String(token).replace(/-outline$/, '') : String(token),
+    variant: outlined ? 'outlined' : 'tonal',
+    label: formatCellValue(value, fieldName),
+  };
+}
+
 const isFormFieldReadonly = (fieldName: string): boolean => {
+  if (formDialogReadOnly.value) return true;
   const formConfig = form.value?.formConfig;
   if (!formConfig) return false;
   if (formConfig.readonlyFields?.includes(fieldName)) return true;
@@ -861,7 +977,7 @@ watch(
 // Keyboard shortcuts handler
 const handleKeyboardShortcuts = (event: KeyboardEvent) => {
   // Only handle if form dialog is open
-  if (!showFormDialog.value) return;
+  if (!showFormDialog.value || childLinesEditing.value || formDialogReadOnly.value) return;
   
   // Prevent default for Enter key in form inputs
   if (event.key === 'Enter' && (event.target as HTMLElement)?.tagName === 'INPUT') {
@@ -936,6 +1052,12 @@ const initializeFormDialogData = () => {
     } else {
       data[field.name] = null;
     }
+
+    const preset = form.value?.formConfig?.fieldDefaults?.[field.name];
+    if (preset === '$user' && (data[field.name] == null || data[field.name] === '')) {
+      const personId = currentPersonId();
+      if (personId) data[field.name] = personId;
+    }
   });
   
   return data;
@@ -945,12 +1067,14 @@ const initializeFormDialogData = () => {
 const createNewItem = (preset?: Record<string, unknown>) => {
   if (!form.value || !dataset.value) return;
   
+  formDialogReadOnly.value = false;
   formDialogMode.value = 'create';
   formDialogData.value = { ...initializeFormDialogData(), ...(preset ?? {}) };
   formDialogError.value = '';
   formDialogSuccess.value = '';
   fieldErrors.value = {}; // Clear field errors
   currentEditingItemId.value = null;
+  resetFormTab();
   showFormDialog.value = true;
 };
 
@@ -969,12 +1093,22 @@ function resolveDataActionParameters(action: AfDataAction): Record<string, unkno
       body[parameter.name] = now.getFullYear();
     } else if (parameter.source === 'literal') {
       body[parameter.name] = parameter.value ?? '';
+    } else if (parameter.source === 'user') {
+      const personId = currentPersonId();
+      if (!personId) {
+        throw new Error(t('automated-forms.view.buttons.dataActionNeedRow'));
+      }
+      body[parameter.name] = personId;
+    } else if (parameter.source === 'groups') {
+      body[parameter.name] = currentGroupText();
     } else if (parameter.source === 'field') {
-      const row = selectedItems.value[0];
+      const row = selectedRow.value;
       if (!row || !parameter.field) {
         throw new Error(t('automated-forms.view.buttons.dataActionNeedRow'));
       }
-      body[parameter.name] = row[parameter.field];
+      const raw = row[parameter.field];
+      if (raw === null || raw === undefined || raw === '') continue;
+      body[parameter.name] = raw;
     }
   }
   return body;
@@ -1059,6 +1193,8 @@ const actionDialogParameters = computed(() => {
       if (parameter.source === 'literal') {
         return t('automated-forms.view.buttons.dataActionParamLiteral', { name: parameter.name, value: parameter.value ?? '' });
       }
+      if (parameter.source === 'user') return t('automated-forms.view.buttons.dataActionParamUser', { name: parameter.name });
+      if (parameter.source === 'groups') return t('automated-forms.view.buttons.dataActionParamGroups', { name: parameter.name });
       if (parameter.source === 'field') {
         return t('automated-forms.view.buttons.dataActionParamField', { name: parameter.name, field: parameter.field ?? '' });
       }
@@ -1173,18 +1309,21 @@ async function applyHubRouteQuery() {
 }
 
 // Open edit dialog
-const editItem = async (item: any) => {
+const editItem = async (item: any, options?: { readOnly?: boolean }) => {
   if (!form.value || !dataset.value) return;
+  const row = rowRecord(item);
   
+  formDialogReadOnly.value = !!options?.readOnly;
   formDialogMode.value = 'edit';
   formDialogError.value = '';
   formDialogSuccess.value = '';
   fieldErrors.value = {}; // Clear field errors
-  currentEditingItemId.value = item.__dataId;
+  currentEditingItemId.value = row.__dataId;
+  resetFormTab();
   
   try {
     // Fetch full item data (with expand if needed)
-    const dataId = item.__dataId;
+    const dataId = row.__dataId;
     const url = `/api/v1/data/${encodeURIComponent(form.value.datasetName)}/${encodeURIComponent(dataId)}?expand=true`;
     const response = await fetchFromDataGateway(url, 'GET');
     
@@ -1274,6 +1413,16 @@ const editItem = async (item: any) => {
 // Save form (create or update)
 const saveForm = async () => {
   if (!form.value || !dataset.value || !formDialogRef.value) return;
+
+  const editWhen = form.value.formConfig?.editWhen;
+  if (
+    formDialogMode.value === 'edit'
+    && editWhen?.field
+    && String(formDialogData.value[editWhen.field] ?? '') !== String(editWhen.equals ?? '')
+  ) {
+    formDialogError.value = t('automated-forms.view.messages.editLocked');
+    return;
+  }
   
   // Validate form
   const { valid } = await formDialogRef.value.validate();
@@ -1282,7 +1431,7 @@ const saveForm = async () => {
     formDialogError.value = t('automated-forms.view.formDialog.validationSummary.message');
     return;
   }
-  
+
   formDialogLoading.value = true;
   formDialogError.value = '';
   fieldErrors.value = {}; // Clear field errors
@@ -1698,6 +1847,7 @@ const saveForm = async () => {
 
 // Close form dialog
 const closeFormDialog = () => {
+  formDialogReadOnly.value = false;
   showFormDialog.value = false;
   formDialogData.value = {};
   formDialogError.value = '';
@@ -2191,15 +2341,26 @@ async function openFilePreview(fileValue: any) {
   filePreviewImageUrl.value = null;
   filePreviewLoading.value = true;
   filePreviewIsImage.value = false;
+  filePreviewKind.value = '';
   showFilePreviewDialog.value = true;
   try {
     const metaRes = await fetchFromDataGateway(`/api/v1/files/metadata?filePath=${encodeURIComponent(path)}`, 'GET');
     const mime = metaRes?.data?.mimeType || 'application/octet-stream';
-    filePreviewIsImage.value = mime.startsWith('image/');
-    if (filePreviewIsImage.value) {
+    const name = filePreviewFileName.value.toLowerCase();
+    const kind = mime.startsWith('image/') || /\.(jpe?g|png|webp|gif)$/.test(name)
+      ? 'image'
+      : mime === 'application/pdf' || name.endsWith('.pdf')
+        ? 'pdf'
+        : 'other';
+    filePreviewKind.value = kind;
+    filePreviewIsImage.value = kind === 'image';
+    if (kind === 'image' || kind === 'pdf') {
       const blob = await fetchBlobFromDataGateway(`/api/v1/files/download?filePath=${encodeURIComponent(path)}`);
+      const typed = kind === 'pdf' && blob.type !== 'application/pdf'
+        ? new Blob([await blob.arrayBuffer()], { type: 'application/pdf' })
+        : blob;
       revokeFilePreviewObjectUrl();
-      const url = URL.createObjectURL(blob);
+      const url = URL.createObjectURL(typed);
       filePreviewObjectUrl.value = url;
       filePreviewImageUrl.value = url;
     }
@@ -2217,6 +2378,7 @@ function closeFilePreview() {
   filePreviewFileName.value = '';
   filePreviewImageUrl.value = null;
   filePreviewIsImage.value = false;
+  filePreviewKind.value = '';
 }
 
 async function downloadPreviewFile() {
@@ -2241,6 +2403,7 @@ watch(showFilePreviewDialog, (open) => {
     filePreviewFileName.value = '';
     filePreviewImageUrl.value = null;
     filePreviewIsImage.value = false;
+    filePreviewKind.value = '';
   }
 });
 
@@ -2931,7 +3094,7 @@ const getFormDescription = (): string => {
             v-for="action in dataActions"
             :key="`${action.dataset}-${action.action}`"
             variant="outlined"
-            :disabled="loading || actionRunning || !form"
+            :disabled="loading || actionRunning || !form || !actionAllowed(action)"
             @click="openDataAction(action)"
           >
             {{ action.label }}
@@ -3154,6 +3317,9 @@ const getFormDescription = (): string => {
         <v-data-table
           v-model="selectedItems"
           v-model:options="tableOptions"
+          :show-select="form?.listConfig?.selection === 'single'"
+          select-strategy="single"
+          return-object
           :headers="tableHeaders"
           :items="dataItems"
           :loading="loading"
@@ -3354,6 +3520,23 @@ const getFormDescription = (): string => {
             <span v-else class="text-body-2 text-medium-emphasis">-</span>
           </div>
           
+          <v-chip
+            v-else-if="statusChip(header.key, value)"
+            size="small"
+            :color="statusChip(header.key, value).color"
+            :variant="statusChip(header.key, value).variant"
+          >
+            {{ statusChip(header.key, value).label }}
+          </v-chip>
+          <button
+            v-else-if="form?.listConfig?.openField === header.key"
+            type="button"
+            class="text-primary text-body-2"
+            style="background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline;"
+            @click.stop="editItem(item, { readOnly: true })"
+          >
+            {{ formatCellValue(value, header.key) }}
+          </button>
           <!-- Regular Fields -->
           <span 
             v-else 
@@ -3368,7 +3551,7 @@ const getFormDescription = (): string => {
         <template v-slot:item.actions="{ item }">
           <div class="d-flex ga-2 justify-end">
             <v-btn
-              v-if="canUpdate"
+              v-if="canUpdate && rowMatches(rowRecord(item), form?.listConfig?.editWhen)"
               icon
               size="small"
               variant="text"
@@ -3435,6 +3618,16 @@ const getFormDescription = (): string => {
       <v-card-title class="pa-5 bg-primary text-white d-flex align-center">
         <FileCodeIcon class="mr-3" size="22" />
         <span class="text-h6 font-weight-medium">{{ formDialogMode === 'edit' ? t('automated-forms.view.formDialog.title.edit') : t('automated-forms.view.formDialog.title.create') }}</span>
+        <v-chip
+          v-for="item in dialogSummary"
+          :key="item.name"
+          size="small"
+          variant="flat"
+          color="white"
+          class="text-primary font-weight-medium"
+        >
+          {{ item.text }}
+        </v-chip>
       </v-card-title>
       
       <v-divider></v-divider>
@@ -3472,8 +3665,62 @@ const getFormDescription = (): string => {
         
         
         <v-form ref="formDialogRef" v-if="form && dataset">
+          <template v-if="formTabs.length">
+            <v-tabs v-model="activeFormTab" color="primary" class="mb-4">
+              <v-tab v-for="tab in formTabs" :key="tab.title" :value="tab.title">{{ tab.title }}</v-tab>
+            </v-tabs>
+            <div v-for="tab in formTabs" :key="`panel-${tab.title}`" v-show="activeFormTab === tab.title">
+              <template v-if="tab.lines">
+                <AfRecordLines
+                  v-if="linesConfig && formDialogMode === 'edit' && currentEditingItemId"
+                  :parent-id="currentEditingItemId"
+                  :header="formDialogData"
+                  :config="linesConfig"
+                  hide-title
+                  :locked="formDialogReadOnly"
+                  @changed="onLinesChanged"
+                  @editing="childLinesEditing = $event"
+                  @preview="openFilePreview"
+                />
+                <p v-else class="text-body-2 text-medium-emphasis">
+                  Kalemler, masraf kaydedilince bu sekmede açılır.
+                </p>
+              </template>
+              <template v-else>
+                <div
+                  v-for="(group, groupIndex) in groupsForTab(tab)"
+                  :key="`tab-${tab.title}-${groupIndex}`"
+                  class="mb-6"
+                >
+                  <h3 v-if="group.groupName" class="text-subtitle-1 font-weight-medium mb-3">{{ group.groupName }}</h3>
+                  <v-row>
+                    <v-col
+                      v-for="field in group.fields"
+                      :key="field.name"
+                      cols="12"
+                      :md="getFieldColumnSpan(field.name)"
+                      :lg="getFieldColumnSpan(field.name)"
+                      class="mb-3"
+                    >
+                      <DynamicFormField
+                        :field="field"
+                        v-model="formDialogData[field.name]"
+                        :readonly="isFormFieldReadonly(field.name)"
+                        :disabled="formDialogLoading"
+                        :error-messages="fieldErrors[field.name] || []"
+                        :relation-config="getRelationConfig(field.name)"
+                        :exclude-relation-id="formDialogMode === 'edit' ? currentEditingItemId : null"
+                        :form="form"
+                        :dataset-name="form?.datasetName"
+                      />
+                    </v-col>
+                  </v-row>
+                </div>
+              </template>
+            </div>
+          </template>
           <!-- Grouped Fields -->
-          <template v-if="groupedFormFields.length > 0">
+          <template v-else-if="groupedFormFields.length > 0">
             <div
               v-for="(group, groupIndex) in groupedFormFields"
               :key="`group-${groupIndex}`"
@@ -3546,6 +3793,19 @@ const getFormDescription = (): string => {
             </v-col>
           </v-row>
         </v-form>
+        <AfRecordLines
+          v-if="linesConfig && !formHasLinesTab && formDialogMode === 'edit' && currentEditingItemId"
+          :parent-id="currentEditingItemId"
+          :header="formDialogData"
+          :config="linesConfig"
+          :locked="formDialogReadOnly"
+          @changed="onLinesChanged"
+          @editing="childLinesEditing = $event"
+          @preview="openFilePreview"
+        />
+        <p v-else-if="linesConfig && !formHasLinesTab && formDialogMode === 'create'" class="text-body-2 text-medium-emphasis mt-2">
+          Kalemler, masraf kaydedilince bu pencerede açılır.
+        </p>
         <v-card
           v-if="formDialogMode === 'edit' && catalogDocumentRootId && currentEditingItemId"
           variant="outlined"
@@ -3591,6 +3851,19 @@ const getFormDescription = (): string => {
           <v-chip size="x-small" variant="flat" color="default" class="ml-2">Esc</v-chip>
         </v-btn>
         <v-btn
+          v-if="canUnlockDialog"
+          color="primary"
+          variant="outlined"
+          size="large"
+          class="mr-3"
+          rounded="lg"
+          @click="formDialogReadOnly = false"
+        >
+          <EditIcon class="mr-2" size="18" />
+          {{ t('automated-forms.view.buttons.edit') }}
+        </v-btn>
+        <v-btn
+          v-if="!formDialogReadOnly"
           color="primary"
           variant="flat"
           size="large"
@@ -3745,13 +4018,19 @@ const getFormDescription = (): string => {
       </v-card-title>
       <v-card-text class="text-center pa-4" style="max-height: 80vh; overflow: auto;">
         <v-progress-circular v-if="filePreviewLoading" indeterminate color="primary" size="48" class="my-8" />
-        <template v-else-if="filePreviewIsImage && filePreviewImageUrl">
+        <template v-else-if="filePreviewKind === 'image' && filePreviewImageUrl">
           <img
             :src="filePreviewImageUrl"
             alt="Önizleme"
             style="max-width: 100%; max-height: 70vh; object-fit: contain;"
           />
         </template>
+        <iframe
+          v-else-if="filePreviewKind === 'pdf' && filePreviewImageUrl"
+          :src="filePreviewImageUrl"
+          title="PDF önizleme"
+          style="width: 100%; height: 70vh; border: 0;"
+        />
         <template v-else-if="!filePreviewLoading && filePreviewPath">
           <v-icon icon="mdi-file-outline" size="80" color="grey" class="my-4"></v-icon>
           <div class="text-body-2 text-medium-emphasis mb-4">{{ filePreviewFileName }}</div>

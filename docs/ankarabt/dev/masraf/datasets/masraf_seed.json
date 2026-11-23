@@ -1,0 +1,8 @@
+{
+  "masraf_kdv_oranlari": [
+    { "kod": "kdv_0", "ad": "KDV %0", "oran": 0, "durum": "acik" },
+    { "kod": "kdv_1", "ad": "KDV %1", "oran": 1, "durum": "acik" },
+    { "kod": "kdv_10", "ad": "KDV %10", "oran": 10, "durum": "acik" },
+    { "kod": "kdv_20", "ad": "KDV %20", "oran": 20, "durum": "acik" }
+  ]
+}

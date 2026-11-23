@@ -4,7 +4,7 @@ import type { AfListViewConfig } from '@/utils/afListView';
 
 export interface AfDataActionParameter {
   name: string;
-  source: 'today' | 'now' | 'year' | 'literal' | 'field';
+  source: 'today' | 'now' | 'year' | 'literal' | 'field' | 'user' | 'groups';
   value?: string | number | boolean;
   field?: string;
 }
@@ -14,6 +14,8 @@ export interface AfDataAction {
   dataset: string;
   action: string;
   parameters?: AfDataActionParameter[];
+  /** Seçili satır bu alana eşitse düğme açılır. */
+  when?: { field: string; equals: string };
 }
 
 /**

@@ -1,0 +1,476 @@
+[
+  {
+    "formName": "KDV oranları",
+    "formCode": "masraf-kdv-form",
+    "description": "Masraf kaleminde seçilen KDV. Boş oran, kalemde matrahın brüte eşitlenmesi demektir.",
+    "datasetName": "masraf_kdv_oranlari",
+    "isActive": true,
+    "sideMenuConfig": {
+      "enabled": false,
+      "routeType": "form",
+      "routePath": "/apps/automated-forms/view/masraf-kdv-form"
+    },
+    "listConfig": {
+      "enableSearch": true,
+      "defaultSortBy": "oran",
+      "defaultSortOrder": "asc",
+      "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "oran", "visible": true, "order": 3, "sortable": true, "filterable": false },
+        { "fieldName": "durum", "visible": true, "order": 4, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["kod", "ad", "oran", "durum"],
+      "readonlyFields": [],
+      "readonlyOnEditFields": ["kod"],
+      "fieldOrder": ["kod", "ad", "oran", "durum"],
+      "groupOrder": ["Oran"],
+      "fieldLayout": {
+        "kod": { "columnSpan": 6, "group": "Oran", "hint": "Kayıt açıldıktan sonra değişmez. Örnek: kdv_20." },
+        "ad": { "columnSpan": 6, "group": "Oran", "hint": "Listede görünen ad. Örnek: Yüzde 20." },
+        "oran": { "columnSpan": 6, "group": "Oran", "hint": "Yüzde. 0, 1, 10 veya 20." },
+        "durum": { "columnSpan": 6, "group": "Oran", "hint": "Kapalı oran yeni kalemde seçilmez." }
+      }
+    }
+  },
+  {
+    "formName": "Masraf türleri",
+    "formCode": "masraf-turleri-form",
+    "description": "Gider hesabı, indirilecek KDV ve belge kuralı türdedir.",
+    "datasetName": "masraf_turleri",
+    "isActive": true,
+    "sideMenuConfig": {
+      "enabled": false,
+      "routeType": "form",
+      "routePath": "/apps/automated-forms/view/masraf-turleri-form"
+    },
+    "listConfig": {
+      "enableSearch": true,
+      "defaultSortBy": "sira",
+      "defaultSortOrder": "asc",
+      "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "giderHesabi", "visible": true, "order": 3, "sortable": true, "filterable": true },
+        { "fieldName": "varsayilanKdvId", "visible": true, "order": 4, "sortable": false, "filterable": false, "displayField": "ad" },
+        { "fieldName": "kdvIndirilir", "visible": true, "order": 5, "sortable": true, "filterable": true },
+        { "fieldName": "belgeZorunlu", "visible": true, "order": 6, "sortable": true, "filterable": true },
+        { "fieldName": "belgeEsikTutar", "visible": true, "order": 7, "sortable": true, "filterable": false },
+        { "fieldName": "durum", "visible": true, "order": 8, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["kod", "ad", "sira", "giderHesabi", "varsayilanKdvId", "kdvIndirilir", "belgeZorunlu", "belgeEsikTutar", "durum"],
+      "readonlyFields": [],
+      "readonlyOnEditFields": ["kod"],
+      "fieldOrder": ["kod", "ad", "sira", "giderHesabi", "varsayilanKdvId", "kdvIndirilir", "belgeZorunlu", "belgeEsikTutar", "durum"],
+      "groupOrder": ["Tür", "Belge"],
+      "relationFieldConfig": {
+        "varsayilanKdvId": { "idField": "__dataId", "displayField": "ad" }
+      },
+      "fieldLayout": {
+        "kod": { "columnSpan": 6, "group": "Tür", "hint": "Kayıt açıldıktan sonra değişmez." },
+        "ad": { "columnSpan": 6, "group": "Tür" },
+        "sira": { "columnSpan": 6, "group": "Tür", "hint": "Listede küçük sayı önce gelir." },
+        "giderHesabi": { "columnSpan": 6, "group": "Tür", "hint": "Hesap planı ayrı kayıt değildir. Kod burada durur." },
+        "varsayilanKdvId": { "columnSpan": 6, "group": "Tür", "hint": "Kalem açılırken önerilen oran. Kalem bunu ezer." },
+        "kdvIndirilir": { "columnSpan": 6, "group": "Tür", "hint": "Kapalıysa indirilecek KDV yoktur. Kanunen kabul edilmeyen gider de kapalı durur." },
+        "belgeZorunlu": { "columnSpan": 6, "group": "Belge", "hint": "Açıksa kalem belgesiz onaya gitmez." },
+        "belgeEsikTutar": { "columnSpan": 6, "group": "Belge", "hint": "Doluysa yalnız bu brütün ve üstünün belgesi zorunludur. Boşsa eşik yoktur." },
+        "durum": { "columnSpan": 6, "group": "Tür" }
+      }
+    }
+  },
+  {
+    "formName": "Masraf merkezleri",
+    "formCode": "masraf-merkezleri-form",
+    "description": "Giderin yükleneceği yer. Sahip bu sürümde onay akışına girmez.",
+    "datasetName": "masraf_merkezleri",
+    "isActive": true,
+    "sideMenuConfig": {
+      "enabled": false,
+      "routeType": "form",
+      "routePath": "/apps/automated-forms/view/masraf-merkezleri-form"
+    },
+    "listConfig": {
+      "enableSearch": true,
+      "defaultSortBy": "kod",
+      "defaultSortOrder": "asc",
+      "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "sahipId", "visible": true, "order": 3, "sortable": false, "filterable": false },
+        { "fieldName": "durum", "visible": true, "order": 4, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["kod", "ad", "sahipId", "durum"],
+      "readonlyFields": [],
+      "readonlyOnEditFields": ["kod"],
+      "fieldOrder": ["kod", "ad", "sahipId", "durum"],
+      "groupOrder": ["Merkez"],
+      "fieldLayout": {
+        "kod": { "columnSpan": 6, "group": "Merkez", "hint": "Kayıt açıldıktan sonra değişmez." },
+        "ad": { "columnSpan": 6, "group": "Merkez" },
+        "sahipId": { "columnSpan": 12, "group": "Merkez", "hint": "Merkezin sahibi. Bu sürümde kalemi o onaylamaz." },
+        "durum": { "columnSpan": 6, "group": "Merkez" }
+      }
+    }
+  },
+  {
+    "formName": "Masraflarım",
+    "formCode": "masraf-form",
+    "description": "Kişinin kendi masrafı. Tutarlar kalemlerden gelir. Satırı seçip onaya gönderin.",
+    "datasetName": "masraf",
+    "isActive": true,
+    "sideMenuConfig": {
+      "enabled": false,
+      "routeType": "form",
+      "routePath": "/apps/automated-forms/view/masraf-form"
+    },
+    "listConfig": {
+      "enableSearch": true,
+      "defaultSortBy": "no",
+      "defaultSortOrder": "desc",
+      "defaultFilters": [
+        { "field": "kisiId", "operator": "eq", "value": "$user" }
+      ],
+      "listView": { "mode": "default" },
+      "selection": "single",
+      "openField": "no",
+      "editWhen": { "field": "durum", "equals": "taslak" },
+      "statusChips": {
+        "durum": {
+          "taslak": "grey",
+          "onayda": "info",
+          "onaylandi": "success",
+          "kismen_onaylandi": "warning",
+          "reddedildi": "error"
+        },
+        "odemeDurumu": {
+          "bekliyor": "grey",
+          "odenecek": "warning",
+          "odendi": "success",
+          "mahsup": "info",
+          "gerekmez": "grey-outline"
+        }
+      },
+      "columns": [
+        { "fieldName": "no", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "baslangic", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "bitis", "visible": true, "order": 3, "sortable": true, "filterable": true },
+        { "fieldName": "odemeTipi", "visible": true, "order": 4, "sortable": true, "filterable": true },
+        { "fieldName": "merkezId", "visible": true, "order": 5, "sortable": false, "filterable": true, "displayField": "ad" },
+        { "fieldName": "durum", "visible": true, "order": 6, "sortable": true, "filterable": true },
+        { "fieldName": "talepTutari", "visible": true, "order": 7, "sortable": true, "filterable": false, "format": { "type": "currency", "decimalPlaces": 2, "thousandSeparator": true, "currencySymbol": "₺" } },
+        { "fieldName": "onaylananTutar", "visible": true, "order": 8, "sortable": true, "filterable": false, "format": { "type": "currency", "decimalPlaces": 2, "thousandSeparator": true, "currencySymbol": "₺" } },
+        { "fieldName": "reddedilenTutar", "visible": true, "order": 9, "sortable": true, "filterable": false, "format": { "type": "currency", "decimalPlaces": 2, "thousandSeparator": true, "currencySymbol": "₺" } },
+        { "fieldName": "odemeDurumu", "visible": true, "order": 10, "sortable": true, "filterable": true },
+        { "fieldName": "odenecekTutar", "visible": true, "order": 11, "sortable": true, "filterable": false, "format": { "type": "currency", "decimalPlaces": 2, "thousandSeparator": true, "currencySymbol": "₺" } }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["no", "kisiId", "yoneticiId", "baslangic", "bitis", "odemeTipi", "merkezId", "aciklama", "durum", "talepTutari", "onaylananTutar", "reddedilenTutar", "odemeDurumu", "odenecekTutar", "mahsupTutar", "odemeTarihi"],
+      "readonlyFields": ["kisiId", "durum", "talepTutari", "onaylananTutar", "reddedilenTutar", "odemeDurumu", "odenecekTutar", "mahsupTutar", "odemeTarihi"],
+      "readonlyOnEditFields": ["no"],
+      "fieldOrder": ["no", "kisiId", "yoneticiId", "baslangic", "bitis", "odemeTipi", "merkezId", "aciklama", "durum", "talepTutari", "onaylananTutar", "reddedilenTutar", "odemeDurumu", "odenecekTutar", "mahsupTutar", "odemeTarihi"],
+      "groupOrder": ["Talep", "Tutar", "Ödeme"],
+      "tabs": [
+        { "title": "Masraf", "groups": ["Talep"] },
+        { "title": "Kalemler", "lines": true },
+        { "title": "Sonuç", "groups": ["Tutar", "Ödeme"] }
+      ],
+      "summaryFields": ["no", "durum", "talepTutari"],
+      "fieldDefaults": { "kisiId": "$user" },
+      "lines": {
+        "dataset": "masraf_kalemleri",
+        "linkField": "masrafId",
+        "title": "Kalemler",
+        "allowWhen": { "field": "durum", "equals": "taslak" },
+        "editWhen": { "field": "durum", "equals": "taslak" },
+        "columns": [
+          { "field": "tarih", "title": "Tarih" },
+          { "field": "satici", "title": "Satıcı" },
+          { "field": "turId", "title": "Tür", "displayField": "ad" },
+          { "field": "talepTutari", "title": "Talep tutarı", "format": "currency" },
+          { "field": "durum", "title": "Durum" },
+          { "field": "belgeler", "title": "Belgeler", "format": "files" }
+        ],
+        "visibleFields": ["tarih", "satici", "turId", "kdvOranId", "merkezId", "talepTutari", "aciklama", "belgeler", "durum", "matrah", "kdvTutari"],
+        "readonlyFields": ["durum", "matrah", "kdvTutari"],
+        "groupOrder": ["Harcama", "Belge", "Hesap"],
+        "fieldLayout": {
+          "tarih": { "columnSpan": 6, "group": "Harcama" },
+          "satici": { "columnSpan": 6, "group": "Harcama" },
+          "turId": { "columnSpan": 6, "group": "Harcama" },
+          "kdvOranId": { "columnSpan": 6, "group": "Harcama", "hint": "Fişteki KDV oranı. Boşsa tamamı matrah sayılır ve KDV sıfır olur." },
+          "merkezId": { "columnSpan": 6, "group": "Harcama", "hint": "Boşsa masrafın merkezi geçerlidir. Bir fiş iki merkeze bölünmez." },
+          "talepTutari": { "columnSpan": 6, "group": "Harcama", "hint": "Fişteki KDV dahil toplam. 118 ₺ ve %20 için matrah 98,33 ₺, KDV 19,67 ₺ olur." },
+          "aciklama": { "columnSpan": 12, "group": "Harcama", "textWidget": "textarea" },
+          "belgeler": { "columnSpan": 12, "group": "Belge", "hint": "JPEG, PNG, WEBP veya PDF. En çok on dosya, dosya başına 5 MB." },
+          "durum": { "columnSpan": 4, "group": "Hesap" },
+          "matrah": { "columnSpan": 4, "group": "Hesap", "hint": "KDV ayrıldıktan sonra kalan tutar. Siz yazmazsınız." },
+          "kdvTutari": { "columnSpan": 4, "group": "Hesap", "hint": "Toplamın içindeki vergi. Oran yoksa veya %0 ise sıfırdır." }
+        },
+        "relationFieldConfig": {
+          "turId": { "idField": "__dataId", "displayField": "ad" },
+          "merkezId": { "idField": "__dataId", "displayField": "ad" },
+          "kdvOranId": { "idField": "__dataId", "displayField": "ad" }
+        }
+      },
+      "relationFieldConfig": {
+        "merkezId": { "idField": "__dataId", "displayField": "ad" }
+      },
+      "fieldLayout": {
+        "no": { "columnSpan": 6, "group": "Talep", "hint": "Sistem verir. MSF-0001 biçimindedir." },
+        "kisiId": { "columnSpan": 6, "group": "Talep", "hint": "Oturumdaki kişidir." },
+        "yoneticiId": { "columnSpan": 6, "group": "Talep", "hint": "Kalemi bu kişi onaylar. Boşsa karar Yonetim grubuna düşer." },
+        "baslangic": { "columnSpan": 6, "group": "Talep" },
+        "bitis": { "columnSpan": 6, "group": "Talep" },
+        "odemeTipi": { "columnSpan": 6, "group": "Talep", "hint": "Cepten olan onaylı tutar ödenir. Şirket kartı ödenmez. Avans mahsup edilir, kasadan çıkmaz." },
+        "merkezId": { "columnSpan": 6, "group": "Talep", "hint": "Kalemin merkezi boşsa bu merkez geçerlidir." },
+        "aciklama": { "columnSpan": 12, "group": "Talep", "textWidget": "textarea" },
+        "durum": { "columnSpan": 6, "group": "Tutar", "hint": "Kalemlerin kararından yazılır." },
+        "talepTutari": { "columnSpan": 6, "group": "Tutar" },
+        "onaylananTutar": { "columnSpan": 6, "group": "Tutar" },
+        "reddedilenTutar": { "columnSpan": 6, "group": "Tutar" },
+        "odemeDurumu": { "columnSpan": 6, "group": "Ödeme", "hint": "Karar bitmeden bekler. Cepten tutar ödenecek olur. Kart gerekmez. Avans mahsuptur." },
+        "odenecekTutar": { "columnSpan": 6, "group": "Ödeme" },
+        "mahsupTutar": { "columnSpan": 6, "group": "Ödeme" },
+        "odemeTarihi": { "columnSpan": 6, "group": "Ödeme" }
+      },
+      "dataActions": [
+        {
+          "label": "Onaya gönder",
+          "dataset": "masraf_kalemleri",
+          "action": "gonder",
+          "when": { "field": "durum", "equals": "taslak" },
+          "parameters": [
+            { "name": "masrafId", "source": "field", "field": "__dataId" }
+          ]
+        },
+        {
+          "label": "Masrafı reddet",
+          "dataset": "masraf_kalemleri",
+          "action": "masrafiReddet",
+          "when": { "field": "durum", "equals": "onayda" },
+          "parameters": [
+            { "name": "masrafId", "source": "field", "field": "__dataId" },
+            { "name": "actorId", "source": "user" },
+            { "name": "actorGroups", "source": "groups" }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "formName": "Kalemlerim",
+    "formCode": "masraf-kalemleri-form",
+    "description": "Kişinin kendi kalemleri. Taslak değişir. Onaya gidince kalem kapanır.",
+    "datasetName": "masraf_kalemleri",
+    "isActive": true,
+    "sideMenuConfig": {
+      "enabled": false,
+      "routeType": "form",
+      "routePath": "/apps/automated-forms/view/masraf-kalemleri-form"
+    },
+    "listConfig": {
+      "enableSearch": true,
+      "defaultSortBy": "tarih",
+      "defaultSortOrder": "desc",
+      "defaultFilters": [
+        { "field": "kisiId", "operator": "eq", "value": "$user" }
+      ],
+      "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "tarih", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "masrafId", "visible": true, "order": 2, "sortable": false, "filterable": true, "displayField": "no" },
+        { "fieldName": "satici", "visible": true, "order": 3, "sortable": true, "filterable": true },
+        { "fieldName": "turId", "visible": true, "order": 4, "sortable": false, "filterable": true, "displayField": "ad" },
+        { "fieldName": "talepTutari", "visible": true, "order": 5, "sortable": true, "filterable": false, "format": { "type": "currency", "decimalPlaces": 2, "thousandSeparator": true, "currencySymbol": "₺" } },
+        { "fieldName": "belgeler", "visible": true, "order": 6, "sortable": false, "filterable": false },
+        { "fieldName": "durum", "visible": true, "order": 7, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["masrafId", "tarih", "satici", "aciklama", "turId", "merkezId", "talepTutari", "kdvOranId", "belgeler", "durum", "matrah", "kdvTutari", "onaylananTutar", "onaylananMatrah", "onaylananKdv", "redNedeni"],
+      "readonlyFields": ["durum", "matrah", "kdvTutari", "onaylananTutar", "onaylananMatrah", "onaylananKdv", "redNedeni"],
+      "readonlyOnEditFields": [],
+      "fieldOrder": ["masrafId", "tarih", "satici", "turId", "merkezId", "kdvOranId", "talepTutari", "aciklama", "belgeler", "durum", "matrah", "kdvTutari", "onaylananTutar", "onaylananMatrah", "onaylananKdv", "redNedeni"],
+      "groupOrder": ["Harcama", "Belge", "Hesap"],
+      "editWhen": { "field": "durum", "equals": "taslak" },
+      "relationFieldConfig": {
+        "masrafId": { "idField": "__dataId", "displayField": "no" },
+        "turId": { "idField": "__dataId", "displayField": "ad" },
+        "merkezId": { "idField": "__dataId", "displayField": "ad" },
+        "kdvOranId": { "idField": "__dataId", "displayField": "ad" }
+      },
+      "fieldLayout": {
+        "masrafId": { "columnSpan": 6, "group": "Harcama", "hint": "Bu harcamanın bağlı olduğu masraf." },
+        "tarih": { "columnSpan": 6, "group": "Harcama" },
+        "satici": { "columnSpan": 6, "group": "Harcama" },
+        "turId": { "columnSpan": 6, "group": "Harcama" },
+        "merkezId": { "columnSpan": 6, "group": "Harcama", "hint": "Boşsa masrafın merkezi geçerlidir. Bir fiş iki merkeze bölünmez." },
+        "kdvOranId": { "columnSpan": 6, "group": "Harcama", "hint": "Fişteki KDV oranı. Boşsa tamamı matrah sayılır ve KDV sıfır olur." },
+        "talepTutari": { "columnSpan": 6, "group": "Harcama", "hint": "Fişteki KDV dahil toplam. 118 ₺ ve %20 için matrah 98,33 ₺, KDV 19,67 ₺ olur." },
+        "aciklama": { "columnSpan": 12, "group": "Harcama", "textWidget": "textarea" },
+        "belgeler": { "columnSpan": 12, "group": "Belge", "hint": "JPEG, PNG, WEBP veya PDF. En çok on dosya, dosya başına 5 MB." },
+        "durum": { "columnSpan": 6, "group": "Hesap" },
+        "matrah": { "columnSpan": 6, "group": "Hesap", "hint": "KDV ayrıldıktan sonra kalan tutar. Talep tutarı ile orandan hesaplanır. Siz yazmazsınız." },
+        "kdvTutari": { "columnSpan": 6, "group": "Hesap", "hint": "Talep tutarının içindeki vergi. Oran yoksa veya %0 ise sıfırdır. Siz yazmazsınız." },
+        "onaylananTutar": { "columnSpan": 6, "group": "Hesap" },
+        "onaylananMatrah": { "columnSpan": 6, "group": "Hesap" },
+        "onaylananKdv": { "columnSpan": 6, "group": "Hesap" },
+        "redNedeni": { "columnSpan": 12, "group": "Hesap" }
+      }
+    }
+  },
+  {
+    "formName": "Bekleyen kalemler",
+    "formCode": "masraf-onay-form",
+    "description": "Karar bekleyen kalemler. Satırı seçin. Tutar boşsa talep brütü onaylanır. Doluysa o tutar onaylanır.",
+    "datasetName": "masraf_kalemleri",
+    "isActive": true,
+    "sideMenuConfig": {
+      "enabled": false,
+      "routeType": "form",
+      "routePath": "/apps/automated-forms/view/masraf-onay-form"
+    },
+    "listConfig": {
+      "enableSearch": true,
+      "defaultSortBy": "tarih",
+      "defaultSortOrder": "asc",
+      "defaultFilters": [
+        { "field": "durum", "operator": "eq", "value": "bekliyor" }
+      ],
+      "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "masrafId", "visible": true, "order": 1, "sortable": false, "filterable": true, "displayField": "no" },
+        { "fieldName": "tarih", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "satici", "visible": true, "order": 3, "sortable": true, "filterable": true },
+        { "fieldName": "turId", "visible": true, "order": 4, "sortable": false, "filterable": true, "displayField": "ad" },
+        { "fieldName": "talepTutari", "visible": true, "order": 5, "sortable": true, "filterable": false, "format": { "type": "currency", "decimalPlaces": 2, "thousandSeparator": true, "currencySymbol": "₺" } },
+        { "fieldName": "onaylananTutar", "visible": true, "order": 6, "sortable": true, "filterable": false, "format": { "type": "currency", "decimalPlaces": 2, "thousandSeparator": true, "currencySymbol": "₺" } },
+        { "fieldName": "durum", "visible": true, "order": 7, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["masrafId", "tarih", "satici", "aciklama", "turId", "merkezId", "talepTutari", "kdvOranId", "belgeler", "onaylananTutar", "redNedeni", "durum", "matrah", "kdvTutari"],
+      "readonlyFields": ["masrafId", "tarih", "satici", "aciklama", "turId", "merkezId", "talepTutari", "kdvOranId", "durum", "matrah", "kdvTutari"],
+      "readonlyOnEditFields": [],
+      "fieldOrder": ["masrafId", "tarih", "satici", "turId", "merkezId", "talepTutari", "kdvOranId", "aciklama", "belgeler", "onaylananTutar", "redNedeni", "durum", "matrah", "kdvTutari"],
+      "groupOrder": ["Harcama", "Karar"],
+      "relationFieldConfig": {
+        "masrafId": { "idField": "__dataId", "displayField": "no" },
+        "turId": { "idField": "__dataId", "displayField": "ad" },
+        "merkezId": { "idField": "__dataId", "displayField": "ad" },
+        "kdvOranId": { "idField": "__dataId", "displayField": "ad" }
+      },
+      "fieldLayout": {
+        "masrafId": { "columnSpan": 6, "group": "Harcama" },
+        "tarih": { "columnSpan": 6, "group": "Harcama" },
+        "satici": { "columnSpan": 6, "group": "Harcama" },
+        "turId": { "columnSpan": 6, "group": "Harcama" },
+        "merkezId": { "columnSpan": 6, "group": "Harcama" },
+        "talepTutari": { "columnSpan": 6, "group": "Harcama", "hint": "Fişteki KDV dahil toplam. Matrah ve KDV bu tutarın içinden ayrılır." },
+        "kdvOranId": { "columnSpan": 6, "group": "Harcama", "hint": "Fişteki KDV oranı. Boşsa tamamı matrah sayılır ve KDV sıfır olur." },
+        "aciklama": { "columnSpan": 12, "group": "Harcama", "textWidget": "textarea" },
+        "belgeler": { "columnSpan": 12, "group": "Harcama" },
+        "onaylananTutar": { "columnSpan": 6, "group": "Karar", "hint": "Boş bırakılırsa talep brütü onaylanır. Doluysa sıfırdan büyük ve talep brütünün altında ya da ona eşit olur. Düşürülen tutar da onaydadır." },
+        "redNedeni": { "columnSpan": 12, "group": "Karar", "hint": "Reddet düğmesi bu metni yazar." },
+        "durum": { "columnSpan": 6, "group": "Karar" },
+        "matrah": { "columnSpan": 6, "group": "Karar", "hint": "KDV ayrıldıktan sonra kalan tutar." },
+        "kdvTutari": { "columnSpan": 6, "group": "Karar", "hint": "Talep tutarının içindeki vergi. Oran yoksa veya %0 ise sıfırdır." }
+      },
+      "dataActions": [
+        {
+          "label": "Onayla",
+          "dataset": "masraf_kalemleri",
+          "action": "onayla",
+          "parameters": [
+            { "name": "dataId", "source": "field", "field": "__dataId" },
+            { "name": "actorId", "source": "user" },
+            { "name": "actorGroups", "source": "groups" },
+            { "name": "onaylananTutar", "source": "field", "field": "onaylananTutar" }
+          ]
+        },
+        {
+          "label": "Reddet",
+          "dataset": "masraf_kalemleri",
+          "action": "reddet",
+          "parameters": [
+            { "name": "dataId", "source": "field", "field": "__dataId" },
+            { "name": "actorId", "source": "user" },
+            { "name": "actorGroups", "source": "groups" },
+            { "name": "redNedeni", "source": "field", "field": "redNedeni" }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "formName": "Ödenecekler",
+    "formCode": "masraf-odeme-form",
+    "description": "Kararı bitmiş ve cepten olan masraflar. Satırı seçip ödeyin. Şirket kartı ve avans bu listede durmaz.",
+    "datasetName": "masraf",
+    "isActive": true,
+    "sideMenuConfig": {
+      "enabled": false,
+      "routeType": "form",
+      "routePath": "/apps/automated-forms/view/masraf-odeme-form"
+    },
+    "listConfig": {
+      "enableSearch": true,
+      "defaultSortBy": "no",
+      "defaultSortOrder": "asc",
+      "defaultFilters": [
+        { "field": "odemeDurumu", "operator": "eq", "value": "odenecek" }
+      ],
+      "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "no", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "kisiId", "visible": true, "order": 2, "sortable": false, "filterable": true },
+        { "fieldName": "durum", "visible": true, "order": 3, "sortable": true, "filterable": true },
+        { "fieldName": "onaylananTutar", "visible": true, "order": 4, "sortable": true, "filterable": false, "format": { "type": "currency", "decimalPlaces": 2, "thousandSeparator": true, "currencySymbol": "₺" } },
+        { "fieldName": "odenecekTutar", "visible": true, "order": 5, "sortable": true, "filterable": false, "format": { "type": "currency", "decimalPlaces": 2, "thousandSeparator": true, "currencySymbol": "₺" } },
+        { "fieldName": "odemeDurumu", "visible": true, "order": 6, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["no", "kisiId", "odemeTipi", "durum", "onaylananTutar", "odenecekTutar", "odemeDurumu", "odemeTarihi", "odeyenId"],
+      "readonlyFields": ["no", "kisiId", "odemeTipi", "durum", "onaylananTutar", "odenecekTutar", "odemeDurumu", "odemeTarihi", "odeyenId"],
+      "readonlyOnEditFields": [],
+      "fieldOrder": ["no", "kisiId", "odemeTipi", "durum", "onaylananTutar", "odenecekTutar", "odemeDurumu", "odemeTarihi", "odeyenId"],
+      "groupOrder": ["Ödeme"],
+      "fieldLayout": {
+        "no": { "columnSpan": 6, "group": "Ödeme" },
+        "kisiId": { "columnSpan": 6, "group": "Ödeme" },
+        "odemeTipi": { "columnSpan": 6, "group": "Ödeme" },
+        "durum": { "columnSpan": 6, "group": "Ödeme" },
+        "onaylananTutar": { "columnSpan": 6, "group": "Ödeme" },
+        "odenecekTutar": { "columnSpan": 6, "group": "Ödeme", "hint": "Onaylanan cepten brüttür." },
+        "odemeDurumu": { "columnSpan": 6, "group": "Ödeme" },
+        "odemeTarihi": { "columnSpan": 6, "group": "Ödeme", "hint": "Öde düğmesi bugünün tarihini yazar." },
+        "odeyenId": { "columnSpan": 6, "group": "Ödeme" }
+      },
+      "dataActions": [
+        {
+          "label": "Öde",
+          "dataset": "masraf",
+          "action": "ode",
+          "parameters": [
+            { "name": "masrafId", "source": "field", "field": "__dataId" },
+            { "name": "actorId", "source": "user" },
+            { "name": "actorGroups", "source": "groups" },
+            { "name": "odemeTarihi", "source": "today" }
+          ]
+        }
+      ]
+    }
+  }
+]
