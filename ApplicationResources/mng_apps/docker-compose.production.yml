@@ -47,6 +47,7 @@ services:
       - MngGatewaySettings__BackendServices__MngAlarm=${MNGALARM_URL:-http://mngalarm:5087}
       - MngGatewaySettings__BackendServices__MngOperations=${MNGOPERATIONS_URL:-http://mngoperations:5086}
       - MngGatewaySettings__BackendServices__MngDocument=${MNGDOCUMENT_URL:-http://mngdocument:5095}
+      - MngGatewaySettings__BackendServices__MngExtensions=${MNGEXTENSIONS_URL:-http://mngextensions:5092}
       - MngGatewaySettings__BackendServices__KeyCloak=${KEYCLOAK_BASE_URL:-http://keycloak:8080}
       
       # Certificate Settings
@@ -64,6 +65,7 @@ services:
       - mngalarm
       - mngoperations
       - mngdocument
+      - mngextensions
 
     restart: unless-stopped
 
@@ -463,6 +465,54 @@ services:
       timeout: 10s
       retries: 5
       start_period: 60s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
+  mngextensions:
+    build:
+      context: ../../MngExtensions
+      dockerfile: Presentation/MngExtensions.Api/Dockerfile
+    image: mngextensions:${VERSION:-latest}
+    container_name: mngextensions
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - EnableSwagger=${ENABLE_EXTENSIONS_SWAGGER:-false}
+      - Jwt__Authority=${KEYCLOAK_BASE_URL}/realms/monitra
+      - Jwt__RequireHttpsMetadata=${JWT_REQUIRE_HTTPS_METADATA:-true}
+      - MngExtensionsSettings__Server__Host=0.0.0.0
+      - MngExtensionsSettings__Server__Port=5092
+      - MngExtensionsSettings__Server__Scheme=http
+      - MngExtensionsSettings__OpenApiServerPath=${OPENAPI_SERVER_PATH:-https://api.monitra.local}/extensions
+      - MngExtensionsSettings__Redis__Host=${REDIS_HOST:-redis}
+      - MngExtensionsSettings__Redis__Port=${REDIS_PORT:-6379}
+      - MngExtensionsSettings__Redis__Password=${REDIS_PASSWORD}
+      - MngExtensionsSettings__Keeper__BaseUrl=${MNGKEEPER_URL:-http://mngkeeper:5001}
+      - MngExtensionsSettings__Keeper__TokenPath=/api/auth/token
+      - MngExtensionsSettings__DataGateway__BaseUrl=${MNGDATAGATEWAY_URL:-http://mngdatagateway:5010}
+      - MngExtensionsSettings__DataGateway__ApiVersion=v1
+      - MngExtensionsSettings__ServiceAccount__DomainName=${PDKS_SERVICE_DOMAIN:-}
+      - MngExtensionsSettings__ServiceAccount__Username=${PDKS_SERVICE_USERNAME:-}
+      - MngExtensionsSettings__ServiceAccount__Password=${PDKS_SERVICE_PASSWORD:-}
+      - MngExtensionsSettings__Pdks__PublicAppBaseUrl=${PDKS_PUBLIC_APP_URL:-}
+      - MngExtensionsSettings__Pdks__AttendanceGroup=${PDKS_ATTENDANCE_GROUP:-}
+      - MngExtensionsSettings__Pdks__CodeSeconds=10
+      - MngExtensionsSettings__Pdks__DuplicateSeconds=30
+      - MngExtensionsSettings__Pdks__NonceRetentionSeconds=120
+    networks:
+      - mng_common_mng_network
+    depends_on:
+      - mngkeeper
+      - mngdatagateway
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:5092/api/v1/health/live || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
     deploy:
       resources:
         limits:

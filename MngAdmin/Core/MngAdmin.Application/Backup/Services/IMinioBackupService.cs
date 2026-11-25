@@ -1,4 +1,11 @@
+using MngAdmin.Application.Backup.DTOs;
+
 namespace MngAdmin.Application.Backup.Services;
+
+public interface IOffsiteCopyService
+{
+    Task<OffsiteCopyBatchDto> CopyAsync(CancellationToken cancellationToken = default);
+}
 
 /// <summary>
 /// MinIO backup storage service interface

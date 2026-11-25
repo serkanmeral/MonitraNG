@@ -61,8 +61,18 @@ export interface AutomatedForm {
     defaultSortBy?: string;
     defaultSortOrder?: 'asc' | 'desc';
     enableSearch?: boolean;
+    /** Masraf onay gelen kutusu. Numara onay penceresini açar. */
+    approvalInbox?: boolean;
+    /** Cepten ödenecek masraflar. Numara ödeme penceresini açar. */
+    paymentInbox?: boolean;
+    openField?: string;
     /** Liste yüzeyi: varsayılan AF tablosu veya seçilen rapor. */
     listView?: AfListViewConfig;
+    /** Dataset üzerindeki adlı sorgu. `$now` o anın UTC zamanıdır. */
+    listQuery?: {
+      name: string;
+      parameters?: Record<string, string | number | boolean>;
+    };
   };
   formConfig?: {
     visibleFields: string[];
@@ -90,6 +100,12 @@ export interface AutomatedForm {
     };
     groupOrder?: string[]; // Display order of groups. Groups not listed appear after.
     dataActions?: AfDataAction[];
+    library?: {
+      idField: string;
+      nameField: string;
+      viaField?: string;
+      viaDataset?: string;
+    };
   };
   isActive: boolean;
   createInfo?: {
@@ -153,6 +169,11 @@ export interface CreateAutomatedFormDto {
     defaultSortOrder?: 'asc' | 'desc';
     enableSearch?: boolean;
     listView?: AfListViewConfig;
+    /** Dataset üzerindeki adlı sorgu. `$now` o anın UTC zamanıdır. */
+    listQuery?: {
+      name: string;
+      parameters?: Record<string, string | number | boolean>;
+    };
   };
   formConfig?: {
     visibleFields: string[];
@@ -180,6 +201,12 @@ export interface CreateAutomatedFormDto {
     };
     groupOrder?: string[];
     dataActions?: AfDataAction[];
+    library?: {
+      idField: string;
+      nameField: string;
+      viaField?: string;
+      viaDataset?: string;
+    };
   };
   isActive: boolean;
 }
@@ -226,6 +253,11 @@ export interface UpdateAutomatedFormDto {
     defaultSortOrder?: 'asc' | 'desc';
     enableSearch?: boolean;
     listView?: AfListViewConfig;
+    /** Dataset üzerindeki adlı sorgu. `$now` o anın UTC zamanıdır. */
+    listQuery?: {
+      name: string;
+      parameters?: Record<string, string | number | boolean>;
+    };
   };
   formConfig?: {
     visibleFields: string[];
@@ -253,6 +285,12 @@ export interface UpdateAutomatedFormDto {
     };
     groupOrder?: string[];
     dataActions?: AfDataAction[];
+    library?: {
+      idField: string;
+      nameField: string;
+      viaField?: string;
+      viaDataset?: string;
+    };
   };
   isActive?: boolean;
 }

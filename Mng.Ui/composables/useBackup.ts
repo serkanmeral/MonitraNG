@@ -1,4 +1,6 @@
-import type { BackupResponse, BackupListResponse, BackupRequest } from '@/types/backup'
+import type { BackupResponse, BackupListResponse, BackupRequest, FullBackupResponse } from '@/types/backup'
+
+const FULL_BACKUP_TIMEOUT_MS = 60 * 60 * 1000
 
 export const useBackup = () => {
   /**
@@ -20,6 +22,17 @@ export const useBackup = () => {
   }
 
   /**
+   * Start the same full backup the nightly scheduler calls.
+   * The request stays open until MngAdmin finishes.
+   */
+  const createFullBackup = async (): Promise<FullBackupResponse> => {
+    return $fetch<FullBackupResponse>('/api/admin/backup/full', {
+      method: 'POST',
+      timeout: FULL_BACKUP_TIMEOUT_MS,
+    })
+  }
+
+  /**
    * Get backup status by ID
    */
   const getBackupStatus = async (backupId: string): Promise<BackupResponse> => {
@@ -37,6 +50,7 @@ export const useBackup = () => {
   return {
     getDomainBackups,
     createDomainBackup,
+    createFullBackup,
     getBackupStatus,
     getSystemBackups,
   }

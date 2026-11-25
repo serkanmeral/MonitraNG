@@ -65,4 +65,36 @@ public class FullBackupResponseDto
     /// List of domain names that were backed up
     /// </summary>
     public List<string> DomainsBackedUp { get; set; } = new();
+
+    /// <summary>
+    /// Remote copies started after the local backup succeeded. Empty when no target is enabled.
+    /// </summary>
+    public List<OffsiteCopyDto> OffsiteCopies { get; set; } = new();
+}
+
+public class OffsiteCopyDto
+{
+    public string Name { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public int ObjectCount { get; set; }
+    public long BytesCopied { get; set; }
+    public string? ErrorMessage { get; set; }
+}
+
+public class OffsiteCopyBatchDto
+{
+    public List<OffsiteCopyDto> Targets { get; set; } = new();
+    public List<OffsiteTargetDomainDto> TargetDomains { get; set; } = new();
+}
+
+public class OffsiteTargetDomainDto
+{
+    public string TargetName { get; set; } = string.Empty;
+    public string BucketName { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public int FileCount { get; set; }
+    public long FileBytes { get; set; }
+    public long DurationMs { get; set; }
+    public string Path { get; set; } = string.Empty;
+    public string? ErrorMessage { get; set; }
 }

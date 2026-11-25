@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MngDocument.Application.Configuration;
@@ -277,6 +278,7 @@ public class ResourceService : IResourceService
     {
         ValidateName(request.Name);
         await EnsureCanOnParentAsync(request.ParentId, ResourceAction.Create, ct);
+        await EnsureSiblingNameFreeAsync(request.ParentId, request.Name, null, ct);
         var ancestorIds = await ResolveAncestorsForChildAsync(request.ParentId, ct);
         var tags = await ResolveTagsAsync(request.Tags, ct);
 
@@ -303,6 +305,8 @@ public class ResourceService : IResourceService
         var resource = await LoadOrThrowAsync(id, ct);
         var snapshot = await _perms.LoadSnapshotAsync(ct);
         snapshot.EnsureCan(resource, ResourceAction.Edit);
+        if (!string.Equals(resource.name?.Trim(), request.Name.Trim(), StringComparison.OrdinalIgnoreCase))
+            await EnsureSiblingNameFreeAsync(resource.parentId, request.Name, resource.__dataId, ct);
 
         var payload = new Dictionary<string, object?>
         {
@@ -493,6 +497,13 @@ public class ResourceService : IResourceService
             newAncestors = new List<string>(newParent.ancestorIds ?? new List<string>()) { newParentId };
         }
 
+        var parentUnchanged = string.Equals(
+            NormalizeParentId(node.parentId),
+            NormalizeParentId(newParentId),
+            StringComparison.Ordinal);
+        if (!parentUnchanged && !string.IsNullOrWhiteSpace(node.name))
+            await EnsureSiblingNameFreeAsync(newParentId, node.name, node.__dataId, ct);
+
         var payload = new Dictionary<string, object?>
         {
             ["parentId"] = newParentId,
@@ -540,6 +551,7 @@ public class ResourceService : IResourceService
         ValidateName(request.Title);
         ValidateContentLength(request.Content);
         await EnsureCanOnParentAsync(request.ParentId, ResourceAction.Create, ct);
+        await EnsureSiblingNameFreeAsync(request.ParentId, request.Title, null, ct);
         var ancestorIds = await ResolveAncestorsForChildAsync(request.ParentId, ct);
         var tags = await ResolveTagsAsync(request.Tags, ct);
         var classificationTagId = await _tags.ResolveClassificationTagIdAsync(request.ClassificationTagId, ct);
@@ -599,6 +611,8 @@ public class ResourceService : IResourceService
         };
         if (!string.IsNullOrWhiteSpace(request.Title))
         {
+            if (!string.Equals(existing.name?.Trim(), request.Title.Trim(), StringComparison.OrdinalIgnoreCase))
+                await EnsureSiblingNameFreeAsync(existing.parentId, request.Title, existing.__dataId, ct);
             payload["name"] = request.Title.Trim();
             payload["title"] = request.Title.Trim();
         }
@@ -1126,6 +1140,7 @@ public class ResourceService : IResourceService
             throw DocumentException.Validation("CONTENT_REQUIRED", "File content is required.", "Dosya içeriği zorunludur.");
 
         await EnsureCanOnParentAsync(request.ParentId, parentAction, ct);
+        await EnsureSiblingNameFreeAsync(request.ParentId, request.Name, null, ct);
         var ancestorIds = await ResolveAncestorsForChildAsync(request.ParentId, ct);
 
         // DG dm_resources.file (fieldType=file) alanı: { content (base64), originalFileName } verildiğinde
@@ -1260,6 +1275,7 @@ public class ResourceService : IResourceService
 
         var ancestorIds = await ResolveAncestorsForChildAsync(request.ParentId, ct);
         var title = request.Name.Trim();
+        await EnsureSiblingNameFreeAsync(request.ParentId, title, null, ct);
         var isDraft = ResourceStatus.Normalize(source.status) == ResourceStatus.Draft;
         var sourceLabel = CloneSourceLabel(source);
 
@@ -2576,6 +2592,43 @@ public class ResourceService : IResourceService
             : null;
 
         return (string.IsNullOrWhiteSpace(path) ? null : path, string.IsNullOrWhiteSpace(name) ? null : name);
+    }
+
+    private async Task EnsureSiblingNameFreeAsync(
+        string? parentId,
+        string name,
+        string? excludeId,
+        CancellationToken ct)
+    {
+        var trimmed = name.Trim();
+        if (trimmed.Length == 0)
+            return;
+
+        var match = new Dictionary<string, object?>
+        {
+            ["parentId"] = NormalizeParentId(parentId),
+            ["name"] = new Dictionary<string, object?>
+            {
+                ["$regex"] = $"^{Regex.Escape(trimmed)}$",
+                ["$options"] = "i"
+            }
+        };
+        if (!string.IsNullOrWhiteSpace(excludeId))
+            match["__dataId"] = new Dictionary<string, object?> { ["$ne"] = excludeId.Trim() };
+
+        var page = await _dg.QueryPageAsync(
+            DmDatasets.Resources,
+            match,
+            "limit=1&expand=false&showHistory=false",
+            Token,
+            ct);
+        if (page.Items.Count == 0)
+            return;
+
+        throw DocumentException.Conflict(
+            "SIBLING_NAME_EXISTS",
+            "A file or folder with this name already exists in the folder.",
+            "Bu klasörde aynı adda bir kayıt zaten var.");
     }
 
     private async Task EnsureDocumentNoUniqueAsync(string documentNo, CancellationToken ct)

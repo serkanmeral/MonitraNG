@@ -175,6 +175,7 @@
       { "fieldType": "number", "name": "talepTutari", "title": "Talep tutarı", "mandatory": false, "unique": false, "isArray": false, "defaultValue": 0 },
       { "fieldType": "number", "name": "onaylananTutar", "title": "Onaylanan tutar", "mandatory": false, "unique": false, "isArray": false, "defaultValue": 0 },
       { "fieldType": "number", "name": "reddedilenTutar", "title": "Reddedilen tutar", "mandatory": false, "unique": false, "isArray": false, "defaultValue": 0 },
+      { "fieldType": "number", "name": "bekleyenAdet", "title": "Bekleyen", "mandatory": false, "unique": false, "isArray": false, "defaultValue": 0 },
       { "fieldType": "number", "name": "odenecekTutar", "title": "Ödenecek tutar", "mandatory": false, "unique": false, "isArray": false, "defaultValue": 0 },
       { "fieldType": "number", "name": "mahsupTutar", "title": "Mahsup tutarı", "mandatory": false, "unique": false, "isArray": false, "defaultValue": 0 },
       {
@@ -201,7 +202,7 @@
     "queries": [
       {
         "name": "ode",
-        "description": "Cepten ve ödenecek masrafı ödendi yazar. Şirket kartı ve avans mahsubu bu hareketi almaz. Karar bitmeden ödenmez. Ödeyen Yonetim, idari isler veya admins grubundadır.",
+        "description": "Cepten ve ödenecek masrafı ödendi yazar. Şirket kartı ve avans mahsubu bu hareketi almaz. Karar bitmeden ödenmez. Ödeyen Yonetim, idari isler veya admins grubundadır. Talep eden kendi masrafını ödeyemez.",
         "parameters": [
           { "name": "masrafId", "type": "text", "required": true },
           { "name": "actorId", "type": "text", "required": true },
@@ -225,6 +226,13 @@
                 "",
                 { "$ifNull": [ "$pGrup", "" ] }
               ] },
+              "kisiMetin": { "$switch": {
+                "branches": [
+                  { "case": { "$eq": [ { "$type": "$kisiId" }, "string" ] }, "then": "$kisiId" },
+                  { "case": { "$eq": [ { "$type": "$kisiId" }, "array" ] }, "then": { "$ifNull": [ { "$toString": { "$first": "$kisiId" } }, "" ] } }
+                ],
+                "default": ""
+              } },
               "gun": { "$convert": { "input": "$pTarih", "to": "date", "onError": null, "onNull": null } }
           } },
           { "$addFields": {
@@ -232,6 +240,7 @@
                 "input": { "$concat": [ ",", "$grupMetin", "," ] },
                 "regex": ",(Yonetim|idari isler|admins),"
               } },
+              "kendi": { "$and": [ { "$ne": [ "$kisiMetin", "" ] }, { "$eq": [ "$kisiMetin", "$pActor" ] } ] },
               "uygun": { "$and": [
                 { "$eq": [ "$odemeTipi", "cepten" ] },
                 { "$eq": [ "$odemeDurumu", "odenecek" ] },
@@ -241,7 +250,7 @@
               ] }
           } },
           { "$addFields": {
-              "kabul": { "$and": [ "$yetkili", "$uygun" ] }
+              "kabul": { "$and": [ "$yetkili", "$uygun", { "$eq": [ "$kendi", false ] } ] }
           } },
           { "$project": {
               "_id": 0,
@@ -780,6 +789,7 @@
                       "as": "k",
                       "in": "$$k.talepTutari"
                     } } }, 2 ] },
+                    "bekleyenAdet": "$bekleyen",
                     "odenecekTutar": { "$cond": [ { "$eq": [ "$odemeHesap", "odenecek" ] }, "$onayBrut", 0 ] },
                     "mahsupTutar": { "$cond": [ { "$eq": [ "$odemeHesap", "mahsup" ] }, "$onayBrut", 0 ] },
                     "odemeDurumu": "$odemeSon",

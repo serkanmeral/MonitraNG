@@ -34,11 +34,13 @@ type Person = {
 const ZONE = 'Europe/Istanbul';
 const auth = useAuthStore();
 const config = useRuntimeConfig();
+const route = useRoute();
+const router = useRouter();
 
 const today = todayInIstanbul();
-const from = ref(monthStart(today));
-const to = ref(monthEnd(today));
-const locationKey = ref('');
+const from = ref(textQuery('from') || monthStart(today));
+const to = ref(textQuery('to') || monthEnd(today));
+const locationKey = ref(textQuery('locationKey'));
 const locations = ref<Row[]>([]);
 const people = ref<Person[]>([]);
 const errorText = ref('');
@@ -67,8 +69,25 @@ const preset = computed(() => {
   return '';
 });
 
+function textQuery(key: string) {
+  const value = route.query[key];
+  return typeof value === 'string' ? value : '';
+}
+
 function gateway() {
   return String(config.public.gatewayUrl || '').replace(/\/$/, '');
+}
+
+function personTo(person: Person) {
+  return {
+    path: '/apps/pdks/kisi',
+    query: {
+      personId: person.personId,
+      from: from.value,
+      to: to.value,
+      ...(locationKey.value ? { locationKey: locationKey.value } : {}),
+    },
+  };
 }
 
 function todayInIstanbul() {
@@ -169,6 +188,9 @@ async function loadLocations() {
 async function load() {
   loading.value = true;
   errorText.value = '';
+  const query: Record<string, string> = { from: from.value, to: to.value };
+  if (locationKey.value) query.locationKey = locationKey.value;
+  await router.replace({ query });
   try {
     const payload = await $fetch<{ people?: Person[] }>(
       `${gateway()}/extensions/api/v1/pdks/report?from=${from.value}&to=${to.value}&locationKey=${encodeURIComponent(locationKey.value)}`,
@@ -241,7 +263,9 @@ onMounted(() => {
           </thead>
           <tbody>
             <tr v-for="person in people" :key="person.personId">
-              <td class="name-col font-weight-medium">{{ person.name }}</td>
+              <td class="name-col font-weight-medium">
+                <NuxtLink class="person-link" :to="personTo(person)">{{ person.name }}</NuxtLink>
+              </td>
               <template v-for="column in dates" :key="`${person.personId}-${column.date}`">
                 <template v-if="dayOf(person, column.date)?.absent !== false">
                   <td colspan="5" class="text-medium-emphasis text-center day-start">Gelmedi</td>
@@ -322,6 +346,13 @@ onMounted(() => {
   font-size: 0.875rem;
   font-weight: 600;
   text-align: center;
+}
+.person-link {
+  color: rgb(var(--v-theme-primary));
+  text-decoration: none;
+}
+.person-link:hover {
+  text-decoration: underline;
 }
 .name-col {
   position: sticky;

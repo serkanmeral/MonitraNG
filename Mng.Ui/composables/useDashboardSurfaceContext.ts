@@ -11,6 +11,7 @@ export function useDashboardSurfaceContext(initialPreset: SurfaceTimePreset = '2
   const customTimeRange = ref<{ from: string; to: string } | null>(null);
   const crossFilterVariables = ref<Record<string, string | number | boolean | null>>({});
   const personId = ref<string | null>(null);
+  const assetId = ref('');
   const rangeFrom = ref('');
   const rangeTo = ref('');
   const calendarRange = ref(false);
@@ -35,6 +36,7 @@ export function useDashboardSurfaceContext(initialPreset: SurfaceTimePreset = '2
         ...(severity.value != null ? { severity: severity.value } : {}),
         ...(workspaceId.value.trim() ? { workspaceId: workspaceId.value.trim() } : {}),
         ...(personId.value ? { personId: personId.value } : {}),
+        ...(assetId.value.trim() ? { assetId: assetId.value.trim() } : {}),
         ...crossFilterVariables.value,
       },
     };
@@ -65,6 +67,7 @@ export function useDashboardSurfaceContext(initialPreset: SurfaceTimePreset = '2
     customTimeRange.value = null;
     crossFilterVariables.value = {};
     personId.value = null;
+    assetId.value = '';
     rangeFrom.value = '';
     rangeTo.value = '';
     calendarRange.value = false;
@@ -84,6 +87,7 @@ export function useDashboardSurfaceContext(initialPreset: SurfaceTimePreset = '2
     customTimeRange,
     crossFilterVariables,
     personId,
+    assetId,
     rangeFrom,
     rangeTo,
     calendarRange,

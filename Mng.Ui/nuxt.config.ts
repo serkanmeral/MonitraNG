@@ -145,11 +145,11 @@ export default defineNuxtConfig({
         { name: 'description', content: 'MonitraNG - IoT Monitoring and Management Platform' }
       ],
       link: [
-        { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32.png' },
-        { rel: 'icon', type: 'image/png', sizes: '16x16', href: '/favicon-16.png' },
-        { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' },
-        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
-        { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' }
+        { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/brand/favicon-32.png' },
+        { rel: 'icon', type: 'image/png', sizes: '16x16', href: '/brand/favicon-16.png' },
+        { rel: 'icon', type: 'image/x-icon', href: '/brand/favicon.ico' },
+        { rel: 'icon', type: 'image/svg+xml', href: '/brand/favicon.svg' },
+        { rel: 'apple-touch-icon', sizes: '180x180', href: '/brand/apple-touch-icon.png' }
       ]
     },
     // Base URL ayarı (port numarasını korumak için)
@@ -203,6 +203,14 @@ export default defineNuxtConfig({
           name: 'apps-chat-room',
           path: '/apps/chat-room',
           file: chatRoomPagePath.split(path.sep).join('/'),
+        });
+      }
+      if (pages.findIndex((p) => p.path === '/apps/pdks/kisi') === -1) {
+        const personPagePath = path.join(__dirname, 'pages', 'apps', 'pdks', 'kisi', 'index.vue');
+        pages.push({
+          name: 'apps-pdks-kisi',
+          path: '/apps/pdks/kisi',
+          file: personPagePath.split(path.sep).join('/'),
         });
       }
     },

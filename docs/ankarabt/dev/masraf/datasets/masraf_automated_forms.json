@@ -199,10 +199,16 @@
           { "field": "turId", "title": "Tür", "displayField": "ad" },
           { "field": "talepTutari", "title": "Talep tutarı", "format": "currency" },
           { "field": "durum", "title": "Durum" },
+          { "field": "redNedeni", "title": "Red nedeni" },
           { "field": "belgeler", "title": "Belgeler", "format": "files" }
         ],
-        "visibleFields": ["tarih", "satici", "turId", "kdvOranId", "merkezId", "talepTutari", "aciklama", "belgeler", "durum", "matrah", "kdvTutari"],
-        "readonlyFields": ["durum", "matrah", "kdvTutari"],
+        "visibleFields": ["tarih", "satici", "turId", "kdvOranId", "merkezId", "talepTutari", "aciklama", "belgeler", "durum", "matrah", "kdvTutari", "redNedeni"],
+        "readonlyFields": ["durum", "matrah", "kdvTutari", "redNedeni"],
+        "rejectReason": {
+          "field": "redNedeni",
+          "when": { "field": "durum", "equals": "reddedildi" },
+          "summaryTab": "Sonuç"
+        },
         "groupOrder": ["Harcama", "Belge", "Hesap"],
         "fieldLayout": {
           "tarih": { "columnSpan": 6, "group": "Harcama" },
@@ -215,7 +221,8 @@
           "belgeler": { "columnSpan": 12, "group": "Belge", "hint": "JPEG, PNG, WEBP veya PDF. En çok on dosya, dosya başına 5 MB." },
           "durum": { "columnSpan": 4, "group": "Hesap" },
           "matrah": { "columnSpan": 4, "group": "Hesap", "hint": "KDV ayrıldıktan sonra kalan tutar. Siz yazmazsınız." },
-          "kdvTutari": { "columnSpan": 4, "group": "Hesap", "hint": "Toplamın içindeki vergi. Oran yoksa veya %0 ise sıfırdır." }
+          "kdvTutari": { "columnSpan": 4, "group": "Hesap", "hint": "Toplamın içindeki vergi. Oran yoksa veya %0 ise sıfırdır." },
+          "redNedeni": { "columnSpan": 12, "group": "Hesap", "textWidget": "textarea", "hint": "Bu kalem bu gerekçeyle reddedildi." }
         },
         "relationFieldConfig": {
           "turId": { "idField": "__dataId", "displayField": "ad" },
@@ -331,10 +338,10 @@
     }
   },
   {
-    "formName": "Bekleyen kalemler",
+    "formName": "Bekleyen onaylar",
     "formCode": "masraf-onay-form",
-    "description": "Karar bekleyen kalemler. Satırı seçin. Tutar boşsa talep brütü onaylanır. Doluysa o tutar onaylanır.",
-    "datasetName": "masraf_kalemleri",
+    "description": "Onaydaki masraflar. Numara onay penceresini açar. Karar kalemdedir.",
+    "datasetName": "masraf",
     "isActive": true,
     "sideMenuConfig": {
       "enabled": false,
@@ -343,80 +350,33 @@
     },
     "listConfig": {
       "enableSearch": true,
-      "defaultSortBy": "tarih",
+      "defaultSortBy": "no",
       "defaultSortOrder": "asc",
+      "approvalInbox": true,
+      "openField": "no",
       "defaultFilters": [
-        { "field": "durum", "operator": "eq", "value": "bekliyor" }
+        { "field": "durum", "operator": "eq", "value": "onayda" }
       ],
       "listView": { "mode": "default" },
       "columns": [
-        { "fieldName": "masrafId", "visible": true, "order": 1, "sortable": false, "filterable": true, "displayField": "no" },
-        { "fieldName": "tarih", "visible": true, "order": 2, "sortable": true, "filterable": true },
-        { "fieldName": "satici", "visible": true, "order": 3, "sortable": true, "filterable": true },
-        { "fieldName": "turId", "visible": true, "order": 4, "sortable": false, "filterable": true, "displayField": "ad" },
-        { "fieldName": "talepTutari", "visible": true, "order": 5, "sortable": true, "filterable": false, "format": { "type": "currency", "decimalPlaces": 2, "thousandSeparator": true, "currencySymbol": "₺" } },
-        { "fieldName": "onaylananTutar", "visible": true, "order": 6, "sortable": true, "filterable": false, "format": { "type": "currency", "decimalPlaces": 2, "thousandSeparator": true, "currencySymbol": "₺" } },
-        { "fieldName": "durum", "visible": true, "order": 7, "sortable": true, "filterable": true }
+        { "fieldName": "kisiId", "visible": true, "order": 1, "sortable": true, "filterable": false },
+        { "fieldName": "no", "visible": true, "order": 2, "sortable": true, "filterable": false },
+        { "fieldName": "aciklama", "visible": true, "order": 3, "sortable": true, "filterable": false },
+        { "fieldName": "bekleyenAdet", "visible": true, "order": 4, "sortable": true, "filterable": false },
+        { "fieldName": "talepTutari", "visible": true, "order": 5, "sortable": true, "filterable": false, "format": { "type": "currency", "decimalPlaces": 2, "thousandSeparator": true, "currencySymbol": "₺" } }
       ]
     },
     "formConfig": {
-      "visibleFields": ["masrafId", "tarih", "satici", "aciklama", "turId", "merkezId", "talepTutari", "kdvOranId", "belgeler", "onaylananTutar", "redNedeni", "durum", "matrah", "kdvTutari"],
-      "readonlyFields": ["masrafId", "tarih", "satici", "aciklama", "turId", "merkezId", "talepTutari", "kdvOranId", "durum", "matrah", "kdvTutari"],
+      "visibleFields": ["no", "kisiId", "aciklama", "baslangic", "bitis", "odemeTipi", "talepTutari", "bekleyenAdet", "durum"],
+      "readonlyFields": ["no", "kisiId", "aciklama", "baslangic", "bitis", "odemeTipi", "talepTutari", "bekleyenAdet", "durum"],
       "readonlyOnEditFields": [],
-      "fieldOrder": ["masrafId", "tarih", "satici", "turId", "merkezId", "talepTutari", "kdvOranId", "aciklama", "belgeler", "onaylananTutar", "redNedeni", "durum", "matrah", "kdvTutari"],
-      "groupOrder": ["Harcama", "Karar"],
-      "relationFieldConfig": {
-        "masrafId": { "idField": "__dataId", "displayField": "no" },
-        "turId": { "idField": "__dataId", "displayField": "ad" },
-        "merkezId": { "idField": "__dataId", "displayField": "ad" },
-        "kdvOranId": { "idField": "__dataId", "displayField": "ad" }
-      },
-      "fieldLayout": {
-        "masrafId": { "columnSpan": 6, "group": "Harcama" },
-        "tarih": { "columnSpan": 6, "group": "Harcama" },
-        "satici": { "columnSpan": 6, "group": "Harcama" },
-        "turId": { "columnSpan": 6, "group": "Harcama" },
-        "merkezId": { "columnSpan": 6, "group": "Harcama" },
-        "talepTutari": { "columnSpan": 6, "group": "Harcama", "hint": "Fişteki KDV dahil toplam. Matrah ve KDV bu tutarın içinden ayrılır." },
-        "kdvOranId": { "columnSpan": 6, "group": "Harcama", "hint": "Fişteki KDV oranı. Boşsa tamamı matrah sayılır ve KDV sıfır olur." },
-        "aciklama": { "columnSpan": 12, "group": "Harcama", "textWidget": "textarea" },
-        "belgeler": { "columnSpan": 12, "group": "Harcama" },
-        "onaylananTutar": { "columnSpan": 6, "group": "Karar", "hint": "Boş bırakılırsa talep brütü onaylanır. Doluysa sıfırdan büyük ve talep brütünün altında ya da ona eşit olur. Düşürülen tutar da onaydadır." },
-        "redNedeni": { "columnSpan": 12, "group": "Karar", "hint": "Reddet düğmesi bu metni yazar." },
-        "durum": { "columnSpan": 6, "group": "Karar" },
-        "matrah": { "columnSpan": 6, "group": "Karar", "hint": "KDV ayrıldıktan sonra kalan tutar." },
-        "kdvTutari": { "columnSpan": 6, "group": "Karar", "hint": "Talep tutarının içindeki vergi. Oran yoksa veya %0 ise sıfırdır." }
-      },
-      "dataActions": [
-        {
-          "label": "Onayla",
-          "dataset": "masraf_kalemleri",
-          "action": "onayla",
-          "parameters": [
-            { "name": "dataId", "source": "field", "field": "__dataId" },
-            { "name": "actorId", "source": "user" },
-            { "name": "actorGroups", "source": "groups" },
-            { "name": "onaylananTutar", "source": "field", "field": "onaylananTutar" }
-          ]
-        },
-        {
-          "label": "Reddet",
-          "dataset": "masraf_kalemleri",
-          "action": "reddet",
-          "parameters": [
-            { "name": "dataId", "source": "field", "field": "__dataId" },
-            { "name": "actorId", "source": "user" },
-            { "name": "actorGroups", "source": "groups" },
-            { "name": "redNedeni", "source": "field", "field": "redNedeni" }
-          ]
-        }
-      ]
+      "fieldOrder": ["no", "kisiId", "aciklama", "baslangic", "bitis", "odemeTipi", "talepTutari", "bekleyenAdet", "durum"]
     }
   },
   {
     "formName": "Ödenecekler",
     "formCode": "masraf-odeme-form",
-    "description": "Kararı bitmiş ve cepten olan masraflar. Satırı seçip ödeyin. Şirket kartı ve avans bu listede durmaz.",
+    "description": "Cepten ve ödenecek masraflar. Numara ödeme penceresini açar. Şirket kartı ve avans bu listede durmaz.",
     "datasetName": "masraf",
     "isActive": true,
     "sideMenuConfig": {
@@ -428,49 +388,24 @@
       "enableSearch": true,
       "defaultSortBy": "no",
       "defaultSortOrder": "asc",
+      "paymentInbox": true,
+      "openField": "no",
       "defaultFilters": [
         { "field": "odemeDurumu", "operator": "eq", "value": "odenecek" }
       ],
       "listView": { "mode": "default" },
       "columns": [
-        { "fieldName": "no", "visible": true, "order": 1, "sortable": true, "filterable": true },
-        { "fieldName": "kisiId", "visible": true, "order": 2, "sortable": false, "filterable": true },
-        { "fieldName": "durum", "visible": true, "order": 3, "sortable": true, "filterable": true },
-        { "fieldName": "onaylananTutar", "visible": true, "order": 4, "sortable": true, "filterable": false, "format": { "type": "currency", "decimalPlaces": 2, "thousandSeparator": true, "currencySymbol": "₺" } },
-        { "fieldName": "odenecekTutar", "visible": true, "order": 5, "sortable": true, "filterable": false, "format": { "type": "currency", "decimalPlaces": 2, "thousandSeparator": true, "currencySymbol": "₺" } },
-        { "fieldName": "odemeDurumu", "visible": true, "order": 6, "sortable": true, "filterable": true }
+        { "fieldName": "kisiId", "visible": true, "order": 1, "sortable": true, "filterable": false },
+        { "fieldName": "no", "visible": true, "order": 2, "sortable": true, "filterable": false },
+        { "fieldName": "aciklama", "visible": true, "order": 3, "sortable": true, "filterable": false },
+        { "fieldName": "odenecekTutar", "visible": true, "order": 4, "sortable": true, "filterable": false, "format": { "type": "currency", "decimalPlaces": 2, "thousandSeparator": true, "currencySymbol": "₺" } }
       ]
     },
     "formConfig": {
-      "visibleFields": ["no", "kisiId", "odemeTipi", "durum", "onaylananTutar", "odenecekTutar", "odemeDurumu", "odemeTarihi", "odeyenId"],
-      "readonlyFields": ["no", "kisiId", "odemeTipi", "durum", "onaylananTutar", "odenecekTutar", "odemeDurumu", "odemeTarihi", "odeyenId"],
+      "visibleFields": ["no", "kisiId", "aciklama", "odemeTipi", "odenecekTutar", "odemeDurumu"],
+      "readonlyFields": ["no", "kisiId", "aciklama", "odemeTipi", "odenecekTutar", "odemeDurumu"],
       "readonlyOnEditFields": [],
-      "fieldOrder": ["no", "kisiId", "odemeTipi", "durum", "onaylananTutar", "odenecekTutar", "odemeDurumu", "odemeTarihi", "odeyenId"],
-      "groupOrder": ["Ödeme"],
-      "fieldLayout": {
-        "no": { "columnSpan": 6, "group": "Ödeme" },
-        "kisiId": { "columnSpan": 6, "group": "Ödeme" },
-        "odemeTipi": { "columnSpan": 6, "group": "Ödeme" },
-        "durum": { "columnSpan": 6, "group": "Ödeme" },
-        "onaylananTutar": { "columnSpan": 6, "group": "Ödeme" },
-        "odenecekTutar": { "columnSpan": 6, "group": "Ödeme", "hint": "Onaylanan cepten brüttür." },
-        "odemeDurumu": { "columnSpan": 6, "group": "Ödeme" },
-        "odemeTarihi": { "columnSpan": 6, "group": "Ödeme", "hint": "Öde düğmesi bugünün tarihini yazar." },
-        "odeyenId": { "columnSpan": 6, "group": "Ödeme" }
-      },
-      "dataActions": [
-        {
-          "label": "Öde",
-          "dataset": "masraf",
-          "action": "ode",
-          "parameters": [
-            { "name": "masrafId", "source": "field", "field": "__dataId" },
-            { "name": "actorId", "source": "user" },
-            { "name": "actorGroups", "source": "groups" },
-            { "name": "odemeTarihi", "source": "today" }
-          ]
-        }
-      ]
+      "fieldOrder": ["no", "kisiId", "aciklama", "odemeTipi", "odenecekTutar", "odemeDurumu"]
     }
   }
 ]

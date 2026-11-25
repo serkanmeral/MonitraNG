@@ -26,6 +26,7 @@ import { FileCodeIcon, PlusIcon, RefreshIcon, EditIcon, TrashIcon, EyeIcon, XIco
 import { useFieldLabel } from '@/composables/useFieldLabel';
 import { usePagePermissions } from '@/composables/usePagePermissions';
 import AfListCards, { type AfListCardModel } from '@/components/apps/automated-forms/AfListCards.vue';
+import AfListBoard from '@/components/apps/automated-forms/AfListBoard.vue';
 import {
   afListPresentation,
   afListViewReportId,
@@ -37,10 +38,13 @@ import {
 import ReportingRunnerView from '@/components/apps/reporting/ReportingRunnerView.vue';
 import LinkedDatasetDocuments from '@/components/apps/automated-forms/LinkedDatasetDocuments.vue';
 import AfRecordLines from '@/components/apps/automated-forms/AfRecordLines.vue';
+import CrmRecordLibrary from '@/components/apps/automated-forms/CrmRecordLibrary.vue';
+import AfApprovalDialog from '@/components/apps/automated-forms/AfApprovalDialog.vue';
+import AfPaymentDialog from '@/components/apps/automated-forms/AfPaymentDialog.vue';
 import { REPORTING_EMBED_SHARE_PATH } from '@/utils/reportingShareLink';
 import { formatTrDisplayDate } from '@/utils/trDisplayDate';
 
-const { getFieldLabel } = useFieldLabel();
+const { getFieldLabel, getOptionLabel, getConfigText } = useFieldLabel();
 const { canCreate, canUpdate, canDelete, canExport } = usePagePermissions();
 
 // Get i18n instance for legacy mode
@@ -129,6 +133,7 @@ const tableOptions = ref({
 
 // Liste filtreleri (gelişmiş — yalnızca filterable sütunlar)
 const activeListFilters = ref<AfListFilter[]>([]);
+const mineOnly = ref(false);
 const relationFilterOptions = ref<Record<string, { value: string; title: string }[]>>({});
 /** Liste relation sütunları: fieldName → (__dataId → görünen etiket) */
 const relationListLabelCache = ref<Record<string, Record<string, string>>>({});
@@ -142,6 +147,10 @@ const childLinesEditing = ref(false);
 const activeFormTab = ref('');
 const formDialogMode = ref<'create' | 'edit'>('create');
 const formDialogReadOnly = ref(false);
+const approvalOpen = ref(false);
+const approvalId = ref('');
+const paymentOpen = ref(false);
+const paymentId = ref('');
 const formDialogData = ref<Record<string, any>>({});
 const formDialogError = ref('');
 const formDialogSuccess = ref('');
@@ -291,6 +300,7 @@ const loadForm = async () => {
     await applyHubRouteQuery();
 
     listPresentation.value = afListPresentation(loadedForm.listConfig);
+    mineOnly.value = loadedForm.listConfig?.mine?.default === true;
     const defaultSortBy = loadedForm.listConfig?.defaultSortBy;
     if (defaultSortBy && tableOptions.value.sortBy.length === 0) {
       tableOptions.value.sortBy = [{
@@ -434,6 +444,53 @@ function currentGroupText(): string {
   return (authStore.userGroups || []).map((group) => String(group).trim()).filter(Boolean).join(',');
 }
 
+function personKey(value: any): string {
+  if (value == null || value === '') return '';
+  if (typeof value === 'string') return value.trim();
+  if (typeof value === 'object') return String(value.__dataId || value.id || value.userId || '').trim();
+  return String(value).trim();
+}
+
+function approvalInboxRow(row: any): boolean {
+  const manager = personKey(row?.yoneticiId);
+  if (manager) return manager === currentPersonId();
+  const groups = (authStore.userGroups || []).map((group) => String(group).trim());
+  return groups.includes('Yonetim');
+}
+
+function sortApprovalRows(rows: any[]) {
+  const sort = tableOptions.value.sortBy?.[0];
+  if (!sort?.key) return rows;
+  const direction = sort.order === 'desc' ? -1 : 1;
+  const key = sort.key;
+  return [...rows].sort((left, right) => {
+    const rawLeft = left?.[key];
+    const rawRight = right?.[key];
+    const leftNumber = Number(rawLeft);
+    const rightNumber = Number(rawRight);
+    if (Number.isFinite(leftNumber) && Number.isFinite(rightNumber) && typeof rawLeft !== 'object' && typeof rawRight !== 'object') {
+      return (leftNumber - rightNumber) * direction;
+    }
+    const leftText = typeof rawLeft === 'object' && rawLeft ? personKey(rawLeft) || String(rawLeft.firstName || rawLeft.username || '') : String(rawLeft ?? '');
+    const rightText = typeof rawRight === 'object' && rawRight ? personKey(rawRight) || String(rawRight.firstName || rawRight.username || '') : String(rawRight ?? '');
+    return leftText.localeCompare(rightText, 'tr') * direction;
+  });
+}
+
+function openApproval(item: any) {
+  const row = rowRecord(item);
+  approvalId.value = String(row?.__dataId || '');
+  if (!approvalId.value) return;
+  approvalOpen.value = true;
+}
+
+function openPayment(item: any) {
+  const row = rowRecord(item);
+  paymentId.value = String(row?.__dataId || '');
+  if (!paymentId.value) return;
+  paymentOpen.value = true;
+}
+
 function applyDefaultListFilters() {
   const raw = form.value?.listConfig?.defaultFilters;
   if (!Array.isArray(raw) || activeListFilters.value.length > 0) return;
@@ -494,6 +551,31 @@ const formFields = computed(() => {
 });
 
 const linesConfig = computed(() => form.value?.formConfig?.lines || null);
+const relatedListConfigs = computed(() => {
+  const config = form.value?.formConfig;
+  if (!config) return [];
+  if (Array.isArray(config.relatedLists) && config.relatedLists.length) return config.relatedLists;
+  if (config.lines) return [config.lines];
+  return [];
+});
+const usesRelatedLists = computed(
+  () => Array.isArray(form.value?.formConfig?.relatedLists) && form.value.formConfig.relatedLists.length > 0
+);
+
+function listsForTab(tab: { lines?: boolean | string }) {
+  if (!tab?.lines) return [];
+  if (tab.lines === true) return relatedListConfigs.value;
+  const key = String(tab.lines);
+  return relatedListConfigs.value.filter((item: { key?: string }) => item.key === key);
+}
+
+function pendingListText(where: 'sekmede' | 'pencerede') {
+  if (usesRelatedLists.value) return 'Kayıt kaydedilince bu bölüm açılır.';
+  return where === 'sekmede'
+    ? 'Kalemler, masraf kaydedilince bu sekmede açılır.'
+    : 'Kalemler, masraf kaydedilince bu pencerede açılır.';
+}
+
 const formTabs = computed(() => {
   const tabs = form.value?.formConfig?.tabs;
   if (!Array.isArray(tabs)) return [];
@@ -507,8 +589,18 @@ const dialogSummary = computed(() => {
     .filter((item) => item.text && item.text !== '-');
 });
 
+const lineRejectSummary = ref('');
+
+function onLibraryHub(id: string) {
+  const field = form.value?.formConfig?.library?.idField;
+  const via = form.value?.formConfig?.library?.viaField;
+  if (!field || via) return;
+  formDialogData.value[field] = id;
+}
+
 function resetFormTab() {
   activeFormTab.value = formTabs.value[0]?.title || '';
+  lineRejectSummary.value = '';
 }
 
 function groupsForTab(tab: { groups?: string[] }) {
@@ -593,24 +685,121 @@ const isFormFieldReadonly = (fieldName: string): boolean => {
   return false;
 };
 
-const buildFilterString = (): string => afListFiltersToQueryString(activeListFilters.value);
+const mineField = computed(() => String(form.value?.listConfig?.mine?.field || '').trim());
+
+function toggleMine() {
+  mineOnly.value = !mineOnly.value;
+  if (tableOptions.value.page !== 1) tableOptions.value.page = 1;
+  fetchDataItems();
+}
+
+const buildFilterString = (): string => {
+  const filters = [...activeListFilters.value];
+  const field = mineField.value;
+  const personId = currentPersonId();
+  if (mineOnly.value && field && personId && !filters.some((item) => item.field === field)) {
+    filters.push({ field, operator: 'eq', value: personId });
+  }
+  return afListFiltersToQueryString(filters);
+};
 
 // Fetch data items from dataset
+function applyListQueryRows(rows: any[]) {
+  let list = rows;
+  const ownerField = mineField.value;
+  if (mineOnly.value && ownerField) {
+    const personId = currentPersonId();
+    list = list.filter((row) => personKey(row?.[ownerField]) === personId);
+  }
+  const search = form.value?.listConfig?.enableSearch ? searchQuery.value?.trim() : '';
+  if (search) {
+    const needle = search.toLocaleLowerCase('tr-TR');
+    list = list.filter((row) =>
+      Object.values(row).some(
+        (value) => typeof value === 'string' && value.toLocaleLowerCase('tr-TR').includes(needle)
+      )
+    );
+  }
+  const sort = tableOptions.value.sortBy?.[0];
+  if (sort?.key) {
+    const direction = sort.order === 'desc' ? -1 : 1;
+    const key = sort.key;
+    list = [...list].sort((left, right) => {
+      const a = left?.[key];
+      const b = right?.[key];
+      if (a == null && b == null) return 0;
+      if (a == null) return 1;
+      if (b == null) return -1;
+      if (typeof a === 'number' && typeof b === 'number') return (a - b) * direction;
+      return String(a).localeCompare(String(b), 'tr') * direction;
+    });
+  }
+  const pageNumber = tableOptions.value.page || 1;
+  const pageSize = tableOptions.value.itemsPerPage || 10;
+  totalCount.value = list.length;
+  dataItems.value = list.slice((pageNumber - 1) * pageSize, pageNumber * pageSize);
+}
+
 const fetchDataItems = async () => {
   if (!form.value || !dataset.value) return;
   
   loading.value = true;
   try {
+    const listQueryName = form.value.listConfig?.listQuery?.name;
+    if (listQueryName) {
+      const parameters = { ...(form.value.listConfig.listQuery.parameters || {}) };
+      for (const [key, value] of Object.entries(parameters)) {
+        if (value === '$now') parameters[key] = new Date().toISOString();
+      }
+      const response = await fetchFromDataGateway(
+        `/api/v1/data/${encodeURIComponent(form.value.datasetName)}/queries/${encodeURIComponent(listQueryName)}`,
+        'POST',
+        parameters
+      );
+      const source = Array.isArray(response) ? response : response?.data || response?.items || [];
+      applyListQueryRows(Array.isArray(source) ? source : []);
+      return;
+    }
+
+    const inboxFilter = form.value.listConfig?.approvalInbox
+      ? 'durum:eq:onayda'
+      : form.value.listConfig?.paymentInbox
+        ? 'odemeDurumu:eq:odenecek'
+        : '';
+    if (inboxFilter) {
+      const queryParams = new URLSearchParams();
+      queryParams.append('skip', '0');
+      queryParams.append('limit', '200');
+      queryParams.append('expand', 'true');
+      queryParams.append('filter', inboxFilter);
+      const response = await fetchFromDataGateway(
+        `/api/v1/data/${encodeURIComponent(form.value.datasetName)}?${queryParams.toString()}`,
+        'GET'
+      );
+      const source = Array.isArray(response) ? response : response?.data || response?.items || [];
+      const visible = (Array.isArray(source) ? source : []).filter((row) =>
+        form.value?.listConfig?.approvalInbox ? approvalInboxRow(row) : true
+      );
+      const rows = sortApprovalRows(visible);
+      const pageNumber = tableOptions.value.page || 1;
+      const pageSize = tableOptions.value.itemsPerPage || 10;
+      totalCount.value = rows.length;
+      dataItems.value = rows.slice((pageNumber - 1) * pageSize, pageNumber * pageSize);
+      return;
+    }
+
     const pageNumber = tableOptions.value.page || 1;
     const pageSize = tableOptions.value.itemsPerPage || 10;
+    const boardMode = listPresentation.value === 'board';
     
     // Backend uses skip and limit, not pageNumber and pageSize
-    const skip = (pageNumber - 1) * pageSize;
-    const limit = pageSize;
+    const skip = boardMode ? 0 : (pageNumber - 1) * pageSize;
+    const limit = boardMode ? 500 : pageSize;
     
     const queryParams = new URLSearchParams();
     queryParams.append('skip', skip.toString());
     queryParams.append('limit', limit.toString());
+    if (boardMode) queryParams.append('expand', 'true');
     
     // Add sorting if available (backend uses MongoDB style: "field1,-field2")
     if (tableOptions.value.sortBy && tableOptions.value.sortBy.length > 0) {
@@ -726,7 +915,7 @@ const tableHeaders = computed(() => {
   }
   
   // Add actions column only when user has update or delete permission
-  if (canUpdate.value || canDelete.value) {
+  if ((canUpdate.value || canDelete.value) && !form.value.listConfig?.approvalInbox && !form.value.listConfig?.paymentInbox) {
     headers.push({
       title: t('automated-forms.view.table.headers.actions'),
       key: 'actions',
@@ -768,11 +957,61 @@ const cardSortOrder = computed({
   },
 });
 
+const cardLogoUrls = ref<Record<string, string>>({});
+const cardLogoPending = new Set<string>();
+const cardLogoBlobs: string[] = [];
+
+function looksLikeLogo(text: string): boolean {
+  return /\.(png|jpe?g|gif|webp)(\?|$)/i.test(text);
+}
+
+function cardImageSource(value: unknown): { path: string; remote: boolean } | null {
+  if (typeof value === 'string') {
+    const path = value.trim();
+    if (!path) return null;
+    if (path.startsWith('https://') || path.startsWith('http://')) return { path, remote: true };
+    return looksLikeLogo(path) ? { path, remote: false } : null;
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const row = value as Record<string, unknown>;
+  const path = typeof row.path === 'string' ? row.path.trim() : '';
+  if (!path) return null;
+  const name = typeof row.file_name === 'string' ? row.file_name : '';
+  const ext = typeof row.file_ext === 'string' ? row.file_ext : '';
+  return looksLikeLogo(`${name}${ext}${path}`) ? { path, remote: false } : null;
+}
+
 function cardImageUrl(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  if (trimmed.startsWith('https://') || trimmed.startsWith('http://')) return trimmed;
-  return null;
+  const source = cardImageSource(value);
+  if (!source) return null;
+  if (source.remote) return source.path;
+  return cardLogoUrls.value[source.path] || null;
+}
+
+async function loadCardLogos() {
+  const field = resolveAfCardSlots(
+    normalizeAfListView(form.value?.listConfig?.listView).card,
+    []
+  ).imageField;
+  if (!field) return;
+  for (const item of dataItems.value) {
+    const source = cardImageSource(item[field]);
+    if (!source || source.remote || cardLogoUrls.value[source.path] || cardLogoPending.has(source.path)) continue;
+    cardLogoPending.add(source.path);
+    try {
+      const blob = await fetchBlobFromDataGateway(
+        `/api/v1/files/download?filePath=${encodeURIComponent(source.path)}`
+      );
+      if (!blob.type.startsWith('image/')) continue;
+      const url = URL.createObjectURL(blob);
+      cardLogoBlobs.push(url);
+      cardLogoUrls.value = { ...cardLogoUrls.value, [source.path]: url };
+    } catch {
+      // The card keeps the initials when the file cannot be read.
+    } finally {
+      cardLogoPending.delete(source.path);
+    }
+  }
 }
 
 function cardInitials(title: string): string {
@@ -790,8 +1029,20 @@ const cardModels = computed<AfListCardModel[]>(() => {
     normalizeAfListView(form.value?.listConfig?.listView).card,
     visibleFields
   );
+  const virtualFields = slots.virtualFields || [];
+  const textOf = (value?: string | null) => getConfigText(form.value?.formCode, value);
   const labelOf = (fieldName: string) =>
-    tableHeaders.value.find((header) => header.key === fieldName)?.title || fieldName;
+    textOf(virtualFields.find((field) => field.name === fieldName)?.title) ||
+    tableHeaders.value.find((header) => header.key === fieldName)?.title ||
+    fieldName;
+  const lineValue = (item: Record<string, unknown>, fieldName: string) => {
+    const virtual = virtualFields.find((field) => field.name === fieldName);
+    const raw = item[fieldName];
+    if (virtual && (raw == null || raw === '')) return textOf(virtual.emptyText) || '-';
+    const text = String(formatCellValue(raw, fieldName) ?? '-');
+    const suffix = textOf(virtual?.suffix);
+    return suffix && text !== '-' ? `${text}${suffix}` : text;
+  };
 
   return dataItems.value.map((item) => {
     const title = slots.titleFields
@@ -809,7 +1060,7 @@ const cardModels = computed<AfListCardModel[]>(() => {
       lines: slots.lineFields.map((fieldName) => ({
         key: fieldName,
         label: labelOf(fieldName),
-        value: String(formatCellValue(item[fieldName], fieldName) ?? '-'),
+        value: lineValue(item, fieldName),
       })),
       corner: corner && corner !== '-' ? String(corner) : null,
       raw: item,
@@ -843,6 +1094,42 @@ const totalPages = computed(() => {
 
 // Flag to prevent handler from triggering on initial load
 const isInitialLoad = ref(true);
+
+const listViewConfig = computed(() => normalizeAfListView(form.value?.listConfig?.listView));
+const boardConfig = computed(() => listViewConfig.value.board);
+const boardColumns = computed(() => {
+  const fieldName = boardConfig.value?.groupField;
+  if (!fieldName || !dataset.value?.fields) return [];
+  const field = dataset.value.fields.find((item: { name?: string }) => item.name === fieldName);
+  const datasetName = form.value?.datasetName || dataset.value?.name;
+  return parseAfStaticSelectItems(field).map((item) => ({
+    value: item.value,
+    label: getOptionLabel(datasetName, fieldName, item.value, item.label),
+  }));
+});
+
+async function onBoardMove(payload: { item: Record<string, unknown>; value: string }) {
+  const config = boardConfig.value;
+  const id = String(payload.item.__dataId || payload.item.dataId || '');
+  if (!config || !id || !form.value) return;
+  payload.item[config.groupField] = payload.value;
+  try {
+    await fetchFromDataGateway(
+      `/api/v1/data/${encodeURIComponent(form.value.datasetName)}/${encodeURIComponent(id)}`,
+      'PUT',
+      { [config.groupField]: payload.value }
+    );
+  } catch (error: any) {
+    errorMessage.value = error?.message || t('automated-forms.view.messages.dataLoadError');
+    await fetchDataItems();
+  }
+}
+
+watch(listPresentation, (next, previous) => {
+  if (isInitialLoad.value || next === previous) return;
+  tableOptions.value.page = 1;
+  fetchDataItems();
+});
 
 // Handle table options update (when user changes page or items per page via v-data-table)
 const handleTableOptionsUpdate = (newOptions: any) => {
@@ -1018,6 +1305,13 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   // Remove keyboard event listener
   window.removeEventListener('keydown', handleKeyboardShortcuts);
+  for (const url of cardLogoBlobs) {
+    try { URL.revokeObjectURL(url); } catch { /* already released */ }
+  }
+});
+
+watch(dataItems, () => {
+  void loadCardLogos();
 });
 
 // Refresh data
@@ -1299,7 +1593,8 @@ async function applyHubRouteQuery() {
 
   const editId = typeof route.query.editId === 'string' ? route.query.editId.trim() : '';
   if (editId) {
-    await editItem({ __dataId: editId });
+    const readOnly = route.query.mode === 'view';
+    await editItem({ __dataId: editId }, readOnly ? { readOnly: true } : undefined);
     return;
   }
 
@@ -2282,7 +2577,7 @@ const formatCellValue = (value: any, fieldName: string) => {
   
   if (fieldType === 'select' && field) {
     const match = parseAfStaticSelectItems(field).find((item) => item.value === String(value));
-    if (match) return match.label;
+    if (match) return getOptionLabel(dataset.value?.name, fieldName, match.value, match.label);
   }
 
   // Convert to string first
@@ -3078,7 +3373,7 @@ const getFormDescription = (): string => {
       <div class="d-flex justify-space-between align-center mb-4 flex-wrap ga-3">
         <div class="d-flex ga-3 align-center">
           <v-btn
-            v-if="canCreate"
+            v-if="canCreate && !form?.listConfig?.approvalInbox && !form?.listConfig?.paymentInbox"
             color="primary"
             variant="flat"
             @click="createNewItem"
@@ -3153,6 +3448,15 @@ const getFormDescription = (): string => {
             style="max-width: 300px; min-width: 200px;"
             class="flex-grow-0"
           ></v-text-field>
+          <v-btn
+            v-if="mineField"
+            size="small"
+            :variant="mineOnly ? 'flat' : 'outlined'"
+            :color="mineOnly ? 'primary' : undefined"
+            @click="toggleMine"
+          >
+            {{ t('automated-forms.view.presentation.mine') }}
+          </v-btn>
           <v-btn-toggle
             v-if="form && dataset && !useReportListView"
             v-model="listPresentation"
@@ -3164,6 +3468,7 @@ const getFormDescription = (): string => {
           >
             <v-btn value="table" size="small">{{ t('automated-forms.view.presentation.table') }}</v-btn>
             <v-btn value="cards" size="small">{{ t('automated-forms.view.presentation.cards') }}</v-btn>
+            <v-btn v-if="boardConfig" value="board" size="small">{{ t('automated-forms.view.presentation.board') }}</v-btn>
           </v-btn-toggle>
           <v-select
             v-if="form && dataset && !useReportListView && listPresentation === 'cards'"
@@ -3252,7 +3557,7 @@ const getFormDescription = (): string => {
       
       <!-- Empty State -->
       <v-alert
-        v-if="form && dataset && !useReportListView && !loading && dataItems.length === 0"
+        v-if="form && dataset && !useReportListView && listPresentation !== 'board' && !loading && dataItems.length === 0"
         type="info"
         variant="tonal"
         density="compact"
@@ -3301,6 +3606,26 @@ const getFormDescription = (): string => {
         color="primary"
         class="mb-4"
       />
+      <v-progress-linear
+        v-if="form && dataset && !useReportListView && listPresentation === 'board' && loading"
+        indeterminate
+        color="primary"
+        class="mb-4"
+      />
+      <AfListBoard
+        v-if="form && dataset && !useReportListView && listPresentation === 'board' && boardConfig"
+        :items="dataItems"
+        :columns="boardColumns"
+        :group-field="boardConfig.groupField"
+        :title-field="boardConfig.titleField"
+        :amount-field="boardConfig.amountField"
+        :subtitle-field="boardConfig.subtitleField"
+        :other-label="t('automated-forms.view.presentation.other')"
+        :editable="canUpdate"
+        @edit="editItem"
+        @move="onBoardMove"
+      />
+
       <AfListCards
         v-if="form && dataset && !useReportListView && listPresentation === 'cards' && dataItems.length > 0"
         :items="cardModels"
@@ -3528,12 +3853,15 @@ const getFormDescription = (): string => {
           >
             {{ statusChip(header.key, value).label }}
           </v-chip>
+          <span v-else-if="form?.listConfig?.approvalInbox && header.key === 'bekleyenAdet'" class="text-body-2">
+            {{ Number(value || 0) }} kalem
+          </span>
           <button
             v-else-if="form?.listConfig?.openField === header.key"
             type="button"
             class="text-primary text-body-2"
             style="background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline;"
-            @click.stop="editItem(item, { readOnly: true })"
+            @click.stop="form?.listConfig?.approvalInbox ? openApproval(item) : form?.listConfig?.paymentInbox ? openPayment(item) : editItem(item, { readOnly: true })"
           >
             {{ formatCellValue(value, header.key) }}
           </button>
@@ -3577,7 +3905,7 @@ const getFormDescription = (): string => {
       </div>
       
       <!-- Pagination -->
-      <div v-if="form && dataset && !useReportListView && totalCount > 0" class="d-flex align-center justify-space-between mt-4 flex-wrap ga-3">
+      <div v-if="form && dataset && !useReportListView && listPresentation !== 'board' && totalCount > 0" class="d-flex align-center justify-space-between mt-4 flex-wrap ga-3">
         <div class="d-flex align-center ga-3">
           <div class="text-caption text-medium-emphasis">
             {{ t('automated-forms.view.table.pagination.total') }} {{ totalCount }} {{ t('automated-forms.view.table.pagination.records') }}
@@ -3667,32 +3995,61 @@ const getFormDescription = (): string => {
         <v-form ref="formDialogRef" v-if="form && dataset">
           <template v-if="formTabs.length">
             <v-tabs v-model="activeFormTab" color="primary" class="mb-4">
-              <v-tab v-for="tab in formTabs" :key="tab.title" :value="tab.title">{{ tab.title }}</v-tab>
+              <v-tab v-for="tab in formTabs" :key="tab.title" :value="tab.title">{{ getConfigText(form?.formCode, tab.title) }}</v-tab>
             </v-tabs>
             <div v-for="tab in formTabs" :key="`panel-${tab.title}`" v-show="activeFormTab === tab.title">
               <template v-if="tab.lines">
-                <AfRecordLines
-                  v-if="linesConfig && formDialogMode === 'edit' && currentEditingItemId"
-                  :parent-id="currentEditingItemId"
+                <template v-if="formDialogMode === 'edit' && currentEditingItemId">
+                  <AfRecordLines
+                    v-for="list in listsForTab(tab)"
+                    :key="list.key || list.dataset"
+                    :parent-id="currentEditingItemId"
+                    :header="formDialogData"
+                    :config="list"
+                    hide-title
+                    :user-id="currentPersonId()"
+                    :form-code="form.formCode"
+                    :locked="formDialogReadOnly"
+                    @changed="onLinesChanged"
+                    @editing="childLinesEditing = $event"
+                    @preview="openFilePreview"
+                    @shared-reason="lineRejectSummary = $event"
+                  />
+                </template>
+                <p v-else class="text-body-2 text-medium-emphasis">
+                  {{ pendingListText('sekmede') }}
+                </p>
+              </template>
+              <template v-else-if="tab.library && form.formConfig?.library">
+                <CrmRecordLibrary
+                  v-if="formDialogMode === 'edit' && currentEditingItemId"
+                  :record-id="currentEditingItemId"
                   :header="formDialogData"
-                  :config="linesConfig"
-                  hide-title
-                  :locked="formDialogReadOnly"
-                  @changed="onLinesChanged"
-                  @editing="childLinesEditing = $event"
-                  @preview="openFilePreview"
+                  :library="form.formConfig.library"
+                  @hub="onLibraryHub"
                 />
                 <p v-else class="text-body-2 text-medium-emphasis">
-                  Kalemler, masraf kaydedilince bu sekmede açılır.
+                  {{ t('automated-forms.view.library.pending') }}
                 </p>
               </template>
               <template v-else>
+                <v-alert
+                  v-if="lineRejectSummary && tab.title === linesConfig?.rejectReason?.summaryTab"
+                  type="error"
+                  variant="tonal"
+                  density="compact"
+                  class="mb-4"
+                  :icon="false"
+                >
+                  <div class="font-weight-medium">Red nedeni</div>
+                  <div style="white-space: pre-wrap">{{ lineRejectSummary }}</div>
+                </v-alert>
                 <div
                   v-for="(group, groupIndex) in groupsForTab(tab)"
                   :key="`tab-${tab.title}-${groupIndex}`"
                   class="mb-6"
                 >
-                  <h3 v-if="group.groupName" class="text-subtitle-1 font-weight-medium mb-3">{{ group.groupName }}</h3>
+                  <h3 v-if="group.groupName" class="text-subtitle-1 font-weight-medium mb-3">{{ getConfigText(form?.formCode, group.groupName) }}</h3>
                   <v-row>
                     <v-col
                       v-for="field in group.fields"
@@ -3737,7 +4094,7 @@ const getFormDescription = (): string => {
                   <v-card-text class="pa-3">
                     <div class="d-flex align-center ga-3">
                       <v-icon color="primary" size="24">mdi-folder-outline</v-icon>
-                      <h3 class="text-h6 text-primary font-weight-medium mb-0">{{ group.groupName }}</h3>
+                      <h3 class="text-h6 text-primary font-weight-medium mb-0">{{ getConfigText(form?.formCode, group.groupName) }}</h3>
                     </div>
                   </v-card-text>
                 </v-card>
@@ -3793,18 +4150,24 @@ const getFormDescription = (): string => {
             </v-col>
           </v-row>
         </v-form>
-        <AfRecordLines
-          v-if="linesConfig && !formHasLinesTab && formDialogMode === 'edit' && currentEditingItemId"
-          :parent-id="currentEditingItemId"
-          :header="formDialogData"
-          :config="linesConfig"
-          :locked="formDialogReadOnly"
-          @changed="onLinesChanged"
-          @editing="childLinesEditing = $event"
-          @preview="openFilePreview"
-        />
-        <p v-else-if="linesConfig && !formHasLinesTab && formDialogMode === 'create'" class="text-body-2 text-medium-emphasis mt-2">
-          Kalemler, masraf kaydedilince bu pencerede açılır.
+        <template v-if="relatedListConfigs.length && !formHasLinesTab && formDialogMode === 'edit' && currentEditingItemId">
+          <AfRecordLines
+            v-for="list in relatedListConfigs"
+            :key="list.key || list.dataset"
+            :parent-id="currentEditingItemId"
+            :header="formDialogData"
+            :config="list"
+            :user-id="currentPersonId()"
+            :form-code="form.formCode"
+            :locked="formDialogReadOnly"
+            @changed="onLinesChanged"
+            @editing="childLinesEditing = $event"
+            @preview="openFilePreview"
+            @shared-reason="lineRejectSummary = $event"
+          />
+        </template>
+        <p v-else-if="relatedListConfigs.length && !formHasLinesTab && formDialogMode === 'create'" class="text-body-2 text-medium-emphasis mt-2">
+          {{ pendingListText('pencerede') }}
         </p>
         <v-card
           v-if="formDialogMode === 'edit' && catalogDocumentRootId && currentEditingItemId"
@@ -4007,8 +4370,23 @@ const getFormDescription = (): string => {
     </v-card>
   </v-dialog>
 
+  <AfApprovalDialog
+    :open="approvalOpen"
+    :expense-id="approvalId"
+    @close="approvalOpen = false"
+    @changed="fetchDataItems"
+    @preview="openFilePreview"
+  />
+  <AfPaymentDialog
+    :open="paymentOpen"
+    :expense-id="paymentId"
+    @close="paymentOpen = false"
+    @changed="fetchDataItems"
+    @preview="openFilePreview"
+  />
+
   <!-- Dosya önizleme modalı (liste dosya hücresine tıklanınca) -->
-  <v-dialog v-model="showFilePreviewDialog" max-width="90vw" max-height="90vh" @click:outside="closeFilePreview">
+  <v-dialog v-model="showFilePreviewDialog" max-width="90vw" max-height="90vh" :z-index="4000" @click:outside="closeFilePreview">
     <v-card>
       <v-card-title class="d-flex justify-space-between align-center">
         <span>Dosya Önizleme – {{ filePreviewFileName }}</span>

@@ -84,6 +84,14 @@ const docGeneratingKey = ref<string | null>(null);
 const docMessage = ref('');
 const docError = ref('');
 const lastDocResourceId = ref<string | null>(null);
+const page = ref(1);
+const itemsPerPage = ref(10);
+const sortBy = ref<{ key: string; order: 'asc' | 'desc' }[]>([]);
+const itemsPerPageOptions = [
+  { value: 10, title: '10' },
+  { value: 25, title: '25' },
+  { value: 50, title: '50' },
+];
 
 const summaryConfig = computed(
   () => props.childList.summary ?? emptyReportingSummaryConfig()
@@ -111,17 +119,74 @@ const visibleColumns = computed(() =>
   visibleReportingColumnKeys(props.childList.listConfig, (field) => canViewColumn(field))
 );
 
+function isNumberColumn(listKey: string): boolean {
+  const col = columnConfigByField(props.childList.listConfig, listKey);
+  const fieldName = (col?.fieldName ?? listKey).split('.')[0] ?? listKey;
+  return fieldMap.value.get(fieldName)?.fieldType === 'number';
+}
+
+function compareCellValues(a: unknown, b: unknown): number {
+  const empty = (value: unknown) => value == null || value === '';
+  if (empty(a) && empty(b)) return 0;
+  if (empty(a)) return 1;
+  if (empty(b)) return -1;
+
+  const millis = (value: unknown): number | null => {
+    if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.getTime();
+    if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value.trim())) {
+      const parsed = Date.parse(value.trim());
+      return Number.isNaN(parsed) ? null : parsed;
+    }
+    return null;
+  };
+  const leftDate = millis(a);
+  const rightDate = millis(b);
+  if (leftDate != null && rightDate != null) return leftDate - rightDate;
+
+  const numeric = (value: unknown): number | null => {
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+    if (typeof value === 'string' && /^-?\d+(?:\.\d+)?$/.test(value.trim())) return Number(value.trim());
+    return null;
+  };
+  const leftNumber = numeric(a);
+  const rightNumber = numeric(b);
+  if (leftNumber != null && rightNumber != null) return leftNumber - rightNumber;
+
+  const label = (value: unknown): string => {
+    if (value != null && typeof value === 'object') {
+      const record = value as Record<string, unknown>;
+      const text = record.ad ?? record.name ?? record.title ?? record.label ?? record.kod ?? record.displayName;
+      if (text != null && text !== '') return String(text);
+    }
+    return String(value ?? '');
+  };
+  return label(a).localeCompare(label(b), 'tr', { sensitivity: 'base', numeric: true });
+}
+
+function applyDefaultSort() {
+  const key = props.childList.listConfig.defaultSortBy?.trim() ?? '';
+  if (!key) {
+    sortBy.value = [];
+    return;
+  }
+  const order = props.childList.listConfig.defaultSortOrder === 'asc' ? 'asc' : 'desc';
+  sortBy.value = [{ key, order }];
+}
+
 const headers = computed(() => {
   const cols = visibleColumns.value.map((listKey) => {
     const col = columnConfigByField(props.childList.listConfig, listKey);
     const title =
       col?.title?.trim() ||
       reportingFieldLabel(fieldMap.value.get(col?.fieldName ?? listKey), listKey);
+    const numeric = isNumberColumn(listKey);
     return {
       title,
       key: listKey,
       width: col?.width,
-      sortable: false,
+      sortable: true,
+      sortRaw: compareCellValues,
+      align: numeric ? 'end' as const : 'start' as const,
     };
   });
   if (showChildDocs.value) {
@@ -198,6 +263,8 @@ async function loadRows() {
     ]);
     rows.value = result.rows;
     totalCount.value = result.totalCount;
+    page.value = 1;
+    applyDefaultSort();
     loaded.value = true;
   } catch (e: unknown) {
     rows.value = [];
@@ -255,6 +322,12 @@ function onColumnLinkClick(listKey: string, item: Record<string, unknown>) {
     row: reportingDataTableRow(item),
     parentRow: props.parentRow,
   });
+}
+
+function numberChipColor(item: Record<string, unknown>, listKey: string): string {
+  const parsed = Number(cellRaw(item, listKey).replace(',', '.'));
+  if (!Number.isFinite(parsed) || parsed === 0) return 'secondary';
+  return parsed < 0 ? 'error' : 'success';
 }
 
 function isBoolColumn(listKey: string): boolean {
@@ -338,14 +411,17 @@ async function generateCert(binding: ReportingDocumentBinding, item: Record<stri
     />
 
     <v-data-table
+      v-model:page="page"
+      v-model:items-per-page="itemsPerPage"
+      v-model:sort-by="sortBy"
       :headers="headers"
       :items="tableItems"
       :loading="loading"
       item-value="__dataId"
-      density="compact"
-      class="border rounded-md bg-surface"
-      :items-per-page="-1"
-      hide-default-footer
+      density="comfortable"
+      class="border rounded-lg bg-surface reporting-child-list-table"
+      :items-per-page-options="itemsPerPageOptions"
+      :hide-default-footer="!tableItems.length"
     >
       <template v-for="col in visibleColumns" :key="col" #[`item.${col}`]="{ item }">
         <template v-if="!canViewColumn(col, item)">
@@ -366,6 +442,17 @@ async function generateCert(binding: ReportingDocumentBinding, item: Record<stri
           />
           <span v-else class="text-medium-emphasis">—</span>
         </template>
+        <div v-else-if="isNumberColumn(col)" class="d-flex justify-end">
+          <v-chip
+            v-if="cellDisplay(item, col)"
+            size="small"
+            variant="tonal"
+            :color="numberChipColor(item, col)"
+          >
+            {{ cellDisplay(item, col) }}
+          </v-chip>
+          <span v-else class="text-medium-emphasis">—</span>
+        </div>
         <a
           v-else-if="columnReportLink(col)"
           href="#"
@@ -374,7 +461,7 @@ async function generateCert(binding: ReportingDocumentBinding, item: Record<stri
         >
           {{ cellDisplay(item, col) || '—' }}
         </a>
-        <span v-else>{{ cellDisplay(item, col) || '—' }}</span>
+        <span v-else class="text-body-2">{{ cellDisplay(item, col) || '—' }}</span>
       </template>
 
       <template v-if="showChildDocs" #item.__docs="{ item }">
@@ -410,17 +497,27 @@ async function generateCert(binding: ReportingDocumentBinding, item: Record<stri
       :loading="summaryLoading"
     />
 
-    <p
-      v-else-if="!loading && totalCount > 0 && !reportingSummaryShowFooter(summaryConfig)"
-      class="text-caption text-medium-emphasis mt-2 mb-0"
-    >
-      {{ t('reporting.expand.childListCount', { count: totalCount }) }}
-    </p>
   </div>
 </template>
 
 <style scoped>
 .reporting-child-list-panel {
   min-height: 80px;
+}
+
+.reporting-child-list-table :deep(thead th) {
+  background: rgba(var(--v-theme-primary), 0.06);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.reporting-child-list-table :deep(tbody tr:hover) {
+  background: rgba(var(--v-theme-primary), 0.04);
+}
+
+.reporting-child-list-table :deep(.v-data-table-footer) {
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 </style>

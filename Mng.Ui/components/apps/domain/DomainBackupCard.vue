@@ -30,6 +30,8 @@
     <v-divider />
 
     <v-card-text>
+      <p class="text-body-2 text-medium-emphasis mb-4">{{ t('domain.backup.fullHint') }}</p>
+
       <!-- Success/Error Messages -->
       <v-alert
         v-if="actionMessage"
@@ -59,6 +61,7 @@
       <v-table v-else>
         <thead>
           <tr>
+            <th class="text-left" />
             <th class="text-left">{{ t('domain.backup.status') }}</th>
             <th class="text-left">{{ t('domain.backup.database') }}</th>
             <th class="text-left">{{ t('domain.backup.created') }}</th>
@@ -68,22 +71,63 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="backup in backups" :key="backup.id">
-            <td>
-              <v-chip
-                :color="getStatusColor(backup.status)"
-                size="small"
-                variant="tonal"
-              >
-                {{ getStatusLabel(backup.status) }}
-              </v-chip>
-            </td>
-            <td>{{ backup.databaseName }}</td>
-            <td>{{ formatDate(backup.startedAt) }}</td>
-            <td>{{ backup.sizeBytes ? formatBytes(backup.sizeBytes) : '-' }}</td>
-            <td>{{ backup.durationMs ? formatDuration(backup.durationMs) : '-' }}</td>
-            <td class="text-caption font-mono">{{ backup.backupPath || '-' }}</td>
-          </tr>
+          <template v-for="backup in backups" :key="backup.id">
+            <tr>
+              <td>
+                <v-btn icon size="x-small" variant="text" @click="toggleRemote(backup.id)">
+                  <v-icon>{{ expanded[backup.id] ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
+                </v-btn>
+              </td>
+              <td>
+                <v-chip
+                  :color="getStatusColor(backup.status)"
+                  size="small"
+                  variant="tonal"
+                >
+                  {{ getStatusLabel(backup.status) }}
+                </v-chip>
+              </td>
+              <td>{{ backup.databaseName }}</td>
+              <td>{{ formatDate(backup.startedAt) }}</td>
+              <td>{{ backup.sizeBytes ? formatBytes(backup.sizeBytes) : '-' }}</td>
+              <td>{{ backup.durationMs ? formatDuration(backup.durationMs) : '-' }}</td>
+              <td class="text-caption font-mono">{{ backup.backupPath || '-' }}</td>
+            </tr>
+            <tr v-if="expanded[backup.id]">
+              <td colspan="7" class="bg-grey-lighten-4">
+                <div class="text-subtitle-2 py-2">{{ t('domain.backup.remoteTitle') }}</div>
+                <p v-if="!backup.remoteCopies?.length" class="text-medium-emphasis pb-3">
+                  {{ t('domain.backup.remoteNone') }}
+                </p>
+                <v-table v-else density="compact" class="mb-3 bg-transparent">
+                  <thead>
+                    <tr>
+                      <th class="text-left">{{ t('domain.backup.remoteServer') }}</th>
+                      <th class="text-left">{{ t('domain.backup.status') }}</th>
+                      <th class="text-left">{{ t('domain.backup.fileCount') }}</th>
+                      <th class="text-left">{{ t('domain.backup.fileSize') }}</th>
+                      <th class="text-left">{{ t('domain.backup.duration') }}</th>
+                      <th class="text-left">{{ t('domain.backup.path') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="remote in backup.remoteCopies" :key="remote.name">
+                      <td>{{ remote.name }}</td>
+                      <td>
+                        <v-chip :color="getStatusColor(remote.status)" size="small" variant="tonal">
+                          {{ getStatusLabel(remote.status) }}
+                        </v-chip>
+                      </td>
+                      <td>{{ remote.fileCount }}</td>
+                      <td>{{ formatBytes(remote.fileBytes || 0) }}</td>
+                      <td>{{ formatDuration(remote.durationMs || 0) }}</td>
+                      <td class="text-caption font-mono">{{ remote.path || '-' }}</td>
+                    </tr>
+                  </tbody>
+                </v-table>
+              </td>
+            </tr>
+          </template>
         </tbody>
       </v-table>
     </v-card-text>
@@ -115,8 +159,9 @@ interface Props {
 
 const props = defineProps<Props>()
 
-const { getDomainBackups, createDomainBackup } = useBackup()
+const { getDomainBackups, createFullBackup } = useBackup()
 const backups = ref<BackupResponse[]>([])
+const expanded = ref<Record<string, boolean>>({})
 const loading = ref(false)
 const creatingBackup = ref(false)
 const actionMessage = ref<string | null>(null)
@@ -188,6 +233,10 @@ const fetchBackups = async () => {
   }
 }
 
+const toggleRemote = (id: string) => {
+  expanded.value[id] = !expanded.value[id]
+}
+
 const refreshBackups = async () => {
   await fetchBackups()
 }
@@ -199,17 +248,20 @@ const handleCreateBackup = async () => {
   actionMessage.value = null
 
   try {
-    const result = await createDomainBackup(props.domainName, {
-      databaseType: 'mongodb'
-    })
-    
-    actionSuccess.value = true
-    actionMessage.value = t('domain.backup.createSuccess')
-    
-    // Refresh list after a short delay
-    setTimeout(() => {
-      fetchBackups()
-    }, 1000)
+    const result = await createFullBackup()
+    const status = String(result?.status || '')
+    if (status === 'completed') {
+      actionSuccess.value = true
+      actionMessage.value = t('domain.backup.createSuccess')
+    } else if (status === 'completed_with_errors') {
+      actionSuccess.value = false
+      actionMessage.value = t('domain.backup.createPartial')
+    } else {
+      actionSuccess.value = false
+      actionMessage.value = result?.errorMessage || t('domain.backup.createError')
+    }
+
+    await fetchBackups()
   } catch (err: any) {
     actionSuccess.value = false
     actionMessage.value = err.message || t('domain.backup.createError')

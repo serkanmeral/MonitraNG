@@ -47,7 +47,7 @@ public class QueueController : ControllerBase
                 itemName,
                 b.CollectedAt,
                 MetricCount = b.Metrics?.Count ?? 0,
-                Metrics = b.Metrics?.Select(m => new { m.CollectibleCode, m.Value, m.Unit }) ?? []
+                Metrics = b.Metrics?.Select(m => new { m.CollectibleCode, m.Subject, m.Value, m.Unit }) ?? []
             };
         }).ToList();
         return Ok(new { count = _queue.Count, items });

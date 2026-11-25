@@ -354,6 +354,80 @@ public sealed class PdksDataGateway : IPdksDataGateway
         }).Where(row => row.OccurredAt is not null && row.OccurredAt.Value.ToUniversalTime() >= since).ToArray();
     }
 
+    public async Task<IReadOnlyList<JournalPassRow>> ListJournalPassesAsync(string token, DateTime sinceUtc, CancellationToken cancellationToken)
+    {
+        var since = sinceUtc.ToUniversalTime();
+        var rows = await ListPagesAsync(
+            token,
+            "pdks_gecisler",
+            "result:eq:accepted",
+            "__dataId,personId,displayName,fullName,direction,locationKey,doorKey,sinif,occurredAt,greeting,photo,photoState",
+            cancellationToken);
+        return rows.Select(row =>
+        {
+            var state = ReadString(row, "photoState");
+            var path = ReadPhotoPath(row);
+            return new JournalPassRow
+            {
+                Id = ReadString(row, "__dataId") ?? ReadString(row, "dataId") ?? string.Empty,
+                PersonId = ReadString(row, "personId"),
+                Name = ReadString(row, "fullName") ?? ReadString(row, "displayName"),
+                Direction = ReadString(row, "direction"),
+                LocationKey = ReadString(row, "locationKey"),
+                DoorKey = ReadString(row, "doorKey"),
+                Sinif = ReadString(row, "sinif"),
+                Greeting = ReadString(row, "greeting"),
+                HasPhoto = !string.IsNullOrWhiteSpace(path) && !string.Equals(state, PassageFrame.Done, StringComparison.OrdinalIgnoreCase),
+                OccurredAt = ReadDate(row, "occurredAt")
+            };
+        }).Where(row => !string.IsNullOrWhiteSpace(row.Id) && row.OccurredAt is not null && row.OccurredAt.Value.ToUniversalTime() >= since).ToArray();
+    }
+
+    public async Task<IReadOnlyDictionary<string, string>> ListKeyedTitlesAsync(string token, string dataset, string keyField, CancellationToken cancellationToken)
+    {
+        var rows = await ListPagesAsync(token, dataset, null, $"{keyField},title", cancellationToken);
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var row in rows)
+        {
+            var key = ReadString(row, keyField);
+            var title = ReadString(row, "title");
+            if (!string.IsNullOrWhiteSpace(key) && !string.IsNullOrWhiteSpace(title))
+                names[key] = title;
+        }
+
+        return names;
+    }
+
+    public async Task<byte[]?> ReadPassagePhotoAsync(string token, string passageId, CancellationToken cancellationToken)
+    {
+        var row = await GetRowAsync(token, $"pdks_gecisler/{Uri.EscapeDataString(passageId)}?expand=false", cancellationToken);
+        if (row is null)
+            return null;
+        if (!string.Equals(ReadString(row.Value, "result"), "accepted", StringComparison.OrdinalIgnoreCase))
+            return null;
+        if (string.Equals(ReadString(row.Value, "photoState"), PassageFrame.Done, StringComparison.OrdinalIgnoreCase))
+            return null;
+        var path = ReadPhotoPath(row.Value);
+        if (string.IsNullOrWhiteSpace(path))
+            return null;
+
+        var dg = _settings.Value.DataGateway;
+        var url = $"{dg.BaseUrl.TrimEnd('/')}/api/{dg.ApiVersion}/files/download?filePath={Uri.EscapeDataString(path)}";
+        var client = _httpClientFactory.CreateClient("MngDataGateway");
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        using var response = await client.SendAsync(request, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+            return null;
+
+        var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+        if (bytes.Length < 32 || bytes.Length > PassageFrame.MaxBytes)
+            return null;
+        if (bytes[0] != 0xFF || bytes[1] != 0xD8 || bytes[2] != 0xFF)
+            return null;
+        return bytes;
+    }
+
     public async Task<DoorClockBook> ListDoorClocksAsync(string token, CancellationToken cancellationToken)
     {
         var fallback = new AttendanceClock("09:00", "18:00", 15);

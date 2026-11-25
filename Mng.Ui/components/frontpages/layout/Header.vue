@@ -33,7 +33,7 @@ function handleScroll() {
                         <!-- Logo -->
                        
                         <div >
-                            <LogoAuth />
+                            <LogoAuth variant="horizontal" />
                         </div>
 
                         <!-- Desktop view Navigation -->

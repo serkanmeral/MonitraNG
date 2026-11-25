@@ -14,9 +14,15 @@ public interface IPermissionEvaluator
 
     void EnsureWorkspace(WorkspaceRecord workspace, WorkspaceAction action);
 
-    void EnsureWorkItemView(WorkspaceRecord workspace, IReadOnlyDictionary<string, object?> workItem);
+    Task EnsureWorkItemView(
+        WorkspaceRecord workspace,
+        IReadOnlyDictionary<string, object?> workItem,
+        CancellationToken cancellationToken = default);
 
-    void EnsureWorkItemUpdate(WorkspaceRecord workspace, IReadOnlyDictionary<string, object?> workItem);
+    Task EnsureWorkItemUpdate(
+        WorkspaceRecord workspace,
+        IReadOnlyDictionary<string, object?> workItem,
+        CancellationToken cancellationToken = default);
 
     Task EnsureTransition(
         WorkspaceRecord workspace,

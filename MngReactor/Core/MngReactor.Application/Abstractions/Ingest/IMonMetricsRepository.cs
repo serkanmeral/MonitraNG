@@ -17,4 +17,18 @@ public interface IMonMetricsRepository
     /// <param name="ct">Cancellation token</param>
     /// <returns>Basarili yazilan doküman sayisi</returns>
     Task<int> InsertManyAsync(string domain, IReadOnlyList<JsonObject> documents, CancellationToken ct = default);
+
+    /// <summary>
+    /// Son 24 saatte her asset + collectibleCode + subject için en yeni noktayı döner.
+    /// Kodlar host.* ve component.* ile sınırlıdır.
+    /// </summary>
+    Task<IReadOnlyList<MetricLatestRow>> GetLatestAsync(string domain, string? assetId, CancellationToken ct = default);
 }
+
+public sealed record MetricLatestRow(
+    string AssetId,
+    string CollectibleCode,
+    string? Subject,
+    object? Value,
+    string? Unit,
+    DateTime Timestamp);

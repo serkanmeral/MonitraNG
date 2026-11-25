@@ -4,7 +4,7 @@ import { MarkerType, useVueFlow, VueFlow, type Node, type Edge } from '@vue-flow
 import { Background } from '@vue-flow/background';
 import { Controls } from '@vue-flow/controls';
 import { MiniMap } from '@vue-flow/minimap';
-import { fetchFromMngKeeper } from '@/services/apiService';
+import { fetchFromDataGateway, fetchFromMngKeeper } from '@/services/apiService';
 import {
   SEAT_W,
   STAFF_PREVIEW,
@@ -20,7 +20,6 @@ import OrgStaffList from '@/components/apps/organizasyon/OrgStaffList.vue';
 type UserOption = { id: string; title: string };
 
 const auth = useAuthStore();
-const config = useRuntimeConfig();
 const { fitView } = useVueFlow();
 
 const seats = ref<SeatRow[]>([]);
@@ -46,10 +45,6 @@ const userTitle = computed(() => {
   const map = new Map(users.value.map((user) => [user.id, user.title]));
   return (id: string) => map.get(id) || '';
 });
-
-function gateway() {
-  return String(config.public.gatewayUrl || '').replace(/\/$/, '');
-}
 
 function asRows(payload: unknown): Record<string, unknown>[] {
   if (Array.isArray(payload)) return payload as Record<string, unknown>[];
@@ -114,11 +109,12 @@ function messageOf(error: unknown) {
 }
 
 async function dg(path: string, method = 'GET', body?: object) {
-  return $fetch(`${gateway()}${path}`, {
-    method,
+  // /data/api/v1/... is the gateway prefix. The UI proxy is /api/data/v1/...
+  return fetchFromDataGateway(
+    path.replace(/^\/data/, ''),
+    method as 'GET' | 'POST' | 'PUT' | 'DELETE',
     body,
-    headers: { Authorization: `Bearer ${auth.accessToken}` },
-  });
+  );
 }
 
 function boxHeadline(seat: SeatRow) {

@@ -242,6 +242,8 @@ public class IngestProcessing : IIngestProcessing
             };
             if (!string.IsNullOrEmpty(batch.ItemId))
                 meta["itemId"] = batch.ItemId;
+            if (!string.IsNullOrWhiteSpace(metric.Subject))
+                meta["subject"] = metric.Subject;
 
             var doc = new JsonObject
             {
@@ -297,6 +299,7 @@ public class IngestProcessing : IIngestProcessing
             agentId = batch.AgentId,
             engineId = batch.EngineId,
             collectibleCode = metric.CollectibleCode,
+            subject = metric.Subject,
             value = metric.Value,
             unit = metric.Unit,
             timestamp = batch.CollectedAt

@@ -63,6 +63,81 @@ public class MonMetricsRepository : IMonMetricsRepository
         }
     }
 
+    public async Task<IReadOnlyList<MetricLatestRow>> GetLatestAsync(string domain, string? assetId, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(domain))
+            return [];
+
+        var databaseName = $"mng_{domain.Trim().ToLowerInvariant()}";
+        var database = _mongoClient.GetDatabase(databaseName);
+        var names = await (await database.ListCollectionNamesAsync(cancellationToken: ct)).ToListAsync(ct);
+        if (!names.Contains(CollectionName))
+            return [];
+
+        var match = new BsonDocument
+        {
+            { "timestamp", new BsonDocument("$gte", DateTime.UtcNow.AddHours(-24)) },
+            { "meta.collectibleCode", new BsonDocument("$regex", "^(host|component)\\.") }
+        };
+        if (!string.IsNullOrWhiteSpace(assetId))
+            match.Add("meta.assetId", assetId.Trim());
+
+        var pipeline = new[]
+        {
+            new BsonDocument("$match", match),
+            new BsonDocument("$sort", new BsonDocument("timestamp", -1)),
+            new BsonDocument("$group", new BsonDocument
+            {
+                { "_id", new BsonDocument
+                    {
+                        { "assetId", "$meta.assetId" },
+                        { "code", "$meta.collectibleCode" },
+                        { "subject", "$meta.subject" }
+                    }
+                },
+                { "timestamp", new BsonDocument("$first", "$timestamp") },
+                { "value", new BsonDocument("$first", "$value") },
+                { "unit", new BsonDocument("$first", "$unit") }
+            })
+        };
+
+        var collection = database.GetCollection<BsonDocument>(CollectionName);
+        var rows = new List<MetricLatestRow>();
+        using var cursor = await collection.AggregateAsync<BsonDocument>(pipeline, cancellationToken: ct);
+        while (await cursor.MoveNextAsync(ct))
+        {
+            foreach (var doc in cursor.Current)
+            {
+                var id = doc["_id"].AsBsonDocument;
+                var timestamp = doc["timestamp"].ToUniversalTime();
+                rows.Add(new MetricLatestRow(
+                    id.GetValue("assetId", "").ToString() ?? "",
+                    id.GetValue("code", "").ToString() ?? "",
+                    id.TryGetValue("subject", out var subject) && !subject.IsBsonNull ? subject.ToString() : null,
+                    BsonToClr(doc.GetValue("value", BsonNull.Value)),
+                    doc.TryGetValue("unit", out var unit) && !unit.IsBsonNull ? unit.ToString() : null,
+                    timestamp));
+            }
+        }
+        return rows;
+    }
+
+    private static object? BsonToClr(BsonValue value)
+    {
+        if (value == null || value.IsBsonNull)
+            return null;
+        return value.BsonType switch
+        {
+            BsonType.Double => value.AsDouble,
+            BsonType.Int32 => value.AsInt32,
+            BsonType.Int64 => value.AsInt64,
+            BsonType.String => value.AsString,
+            BsonType.Boolean => value.AsBoolean,
+            BsonType.Decimal128 => (double)value.AsDecimal128,
+            _ => value.ToString()
+        };
+    }
+
     private async Task EnsureTimeSeriesCollectionAsync(IMongoDatabase database, CancellationToken ct)
     {
         var collections = await database.ListCollectionNamesAsync(cancellationToken: ct);

@@ -5,6 +5,8 @@ import { useLocaleStore } from '@/stores/locale';
 import BaseBreadcrumb from '@/components/shared/BaseBreadcrumb.vue';
 import AvatarDisplay from '@/components/apps/profile/AvatarDisplay.vue';
 import { useUserStore } from '@/stores/apps/user';
+import { useAuthStore } from '@/stores/auth';
+import UserMobileDeviceCard from '@/components/apps/users/UserMobileDeviceCard.vue';
 import { useUserFieldPolicies } from '@/composables/useUserFieldPolicies';
 import { EditIcon } from 'vue-tabler-icons';
 
@@ -24,6 +26,7 @@ const t = (key: string, params?: any) => {
 const route = useRoute();
 const router = useRouter();
 const userStore = useUserStore();
+const authStore = useAuthStore();
 const viewingUserRef = computed(() => userStore.viewingUser);
 const { canChangePassword, isDirectory } = useUserFieldPolicies(viewingUserRef);
 const localeStore = useLocaleStore();
@@ -161,6 +164,18 @@ const formatDate = (date: string | Date | null | undefined) => {
     return '-';
   }
 };
+
+const canManageDevice = computed(() => {
+  const groups = (authStore.userGroups || []).map((group) => group.toLowerCase());
+  return authStore.isAdmin || authStore.isManager || groups.includes('yonetim') || groups.includes('idari isler');
+});
+
+const isOwnDevice = computed(() => {
+  const self = authStore.userInfo?.sub || authStore.userInfo?.username;
+  const viewed = userStore.viewingUser as { id?: string; userId?: string; keycloakUserId?: string; username?: string } | null;
+  if (!self || !viewed) return false;
+  return self === viewed.keycloakUserId || self === viewed.id || self === viewed.userId || self === viewed.username;
+});
 
 const editUser = () => {
   router.push(`/apps/users/edit/${userId}`);
@@ -518,6 +533,12 @@ const handleResetPassword = async () => {
                 </div>
               </div>
             </v-card>
+          </v-col>
+        </v-row>
+
+        <v-row v-if="canManageDevice" class="mt-2">
+          <v-col cols="12">
+            <UserMobileDeviceCard :user-id="userId" :self="isOwnDevice" />
           </v-col>
         </v-row>
 

@@ -540,6 +540,143 @@ public sealed class PdksService : IPdksService
         }
     }
 
+    public async Task<RosterResponse> ListRosterAsync(PdksActor actor, CancellationToken cancellationToken)
+    {
+        var denied = DenyReport(actor);
+        if (denied is not null)
+            return new RosterResponse { StatusCode = denied.Value.Status, Message = denied.Value.Message };
+
+        try
+        {
+            var token = await _tokens.GetAccessTokenAsync(cancellationToken);
+            var roster = await _data.ListRosterAsync(token, _settings.Value.Pdks.AttendanceGroup, cancellationToken);
+            return new RosterResponse
+            {
+                People = roster
+                    .OrderBy(person => person.Name, StringComparer.CurrentCulture)
+                    .ToArray()
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Roster failed");
+            return new RosterResponse { StatusCode = 503, Message = "Bağlantı yok." };
+        }
+    }
+
+    public async Task<PersonJournalResponse> GetJournalAsync(PdksActor actor, string? personId, string? fromText, string? toText, string? locationKey, CancellationToken cancellationToken)
+    {
+        var denied = DenyReport(actor);
+        if (denied is not null)
+            return new PersonJournalResponse { StatusCode = denied.Value.Status, Message = denied.Value.Message };
+        if (string.IsNullOrWhiteSpace(personId))
+            return new PersonJournalResponse { StatusCode = 400, Message = "Personel seçin." };
+        if (!TryRange(fromText, toText, out var from, out var to, out var rangeError))
+            return new PersonJournalResponse { StatusCode = 400, Message = rangeError };
+
+        var id = personId.Trim();
+        var place = string.IsNullOrWhiteSpace(locationKey) ? string.Empty : locationKey.Trim();
+        try
+        {
+            var token = await _tokens.GetAccessTokenAsync(cancellationToken);
+            var startLocal = DateTime.SpecifyKind(from.ToDateTime(TimeOnly.MinValue), DateTimeKind.Unspecified);
+            var since = TimeZoneInfo.ConvertTimeToUtc(startLocal, _istanbul);
+            var book = await _data.ListDoorClocksAsync(token, cancellationToken);
+            var roster = await _data.ListRosterAsync(token, _settings.Value.Pdks.AttendanceGroup, cancellationToken);
+            var known = roster.FirstOrDefault(person => string.Equals(person.PersonId, id, StringComparison.Ordinal));
+            var passages = await _data.ListJournalPassesAsync(token, since, cancellationToken);
+            var own = passages.Where(row => string.Equals(row.PersonId, id, StringComparison.Ordinal) && row.OccurredAt is not null).ToArray();
+            if (known is null && own.Length == 0)
+                return new PersonJournalResponse { StatusCode = 404, Message = "Personel yok." };
+
+            var doors = await _data.ListKeyedTitlesAsync(token, "pdks_kapilar", "doorKey", cancellationToken);
+            var places = await _data.ListKeyedTitlesAsync(token, "pdks_lokasyonlar", "locationKey", cancellationToken);
+            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, _istanbul));
+            var until = to > today ? today : to;
+            var name = known?.Name;
+            if (string.IsNullOrWhiteSpace(name))
+                name = own.Select(row => row.Name).LastOrDefault(item => !string.IsNullOrWhiteSpace(item)) ?? "Personel";
+
+            var days = PersonJournal.Build(
+                own.Select(row => new JournalPass(
+                    row.Id,
+                    row.Direction,
+                    DateTime.SpecifyKind(row.OccurredAt!.Value, DateTimeKind.Utc),
+                    row.LocationKey,
+                    row.DoorKey,
+                    row.Sinif,
+                    row.Greeting,
+                    row.HasPhoto)),
+                from,
+                until,
+                place,
+                book.ByDoor,
+                book.Fallback,
+                _istanbul);
+
+            return new PersonJournalResponse
+            {
+                PersonId = id,
+                Name = name,
+                From = from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                To = to.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                LocationKey = place,
+                Days = days.Select(day => new JournalDayRow
+                {
+                    Date = day.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    Absent = day.Absent,
+                    Open = day.Open,
+                    Entry = day.Entry,
+                    EntryClass = day.EntryClass,
+                    Exit = day.Exit,
+                    ExitClass = day.ExitClass,
+                    BreakCount = day.BreakCount,
+                    BreakMinutes = day.BreakMinutes,
+                    WorkMinutes = day.WorkMinutes,
+                    Events = day.Events.Select(item => new JournalEventRow
+                    {
+                        Id = item.Id,
+                        Time = item.Time,
+                        Direction = item.Direction,
+                        Door = Title(doors, item.DoorKey),
+                        Location = Title(places, item.LocationKey),
+                        Mark = item.Mark,
+                        Note = item.Note,
+                        HasPhoto = item.HasPhoto
+                    }).ToArray()
+                }).ToArray()
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Person journal failed for {PersonId}", id);
+            return new PersonJournalResponse { StatusCode = 503, Message = "Bağlantı yok." };
+        }
+    }
+
+    public async Task<PassagePhotoResponse> OpenPhotoAsync(PdksActor actor, string? passageId, CancellationToken cancellationToken)
+    {
+        var denied = DenyReport(actor);
+        if (denied is not null)
+            return new PassagePhotoResponse { StatusCode = denied.Value.Status, Message = denied.Value.Message };
+        if (string.IsNullOrWhiteSpace(passageId))
+            return new PassagePhotoResponse { StatusCode = 404, Message = "Fotoğraf yok." };
+
+        try
+        {
+            var token = await _tokens.GetAccessTokenAsync(cancellationToken);
+            var bytes = await _data.ReadPassagePhotoAsync(token, passageId.Trim(), cancellationToken);
+            if (bytes is null || bytes.Length == 0)
+                return new PassagePhotoResponse { StatusCode = 404, Message = "Fotoğraf yok." };
+            return new PassagePhotoResponse { Content = bytes };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Passage photo failed");
+            return new PassagePhotoResponse { StatusCode = 503, Message = "Bağlantı yok." };
+        }
+    }
+
     public async Task<ScreenListResponse> ListLocationsAsync(PdksActor actor, CancellationToken cancellationToken)
     {
         var denied = DenyManager(actor);
@@ -789,6 +926,13 @@ public sealed class PdksService : IPdksService
 
         message = string.Empty;
         return true;
+    }
+
+    private static string Title(IReadOnlyDictionary<string, string> names, string key)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+            return string.Empty;
+        return names.TryGetValue(key, out var title) && !string.IsNullOrWhiteSpace(title) ? title : key;
     }
 
     private static TimesheetPersonRow MapPerson(TimesheetPerson person) => new()

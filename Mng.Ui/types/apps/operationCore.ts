@@ -550,6 +550,8 @@ export interface OcBoardListRequest {
   search?: string | null;
   /** all, backlog veya sprint kimliği. */
   sprintScope?: string | null;
+  /** Doluysa bu üst işin alt işleri istenir. */
+  parentItemId?: string | null;
 }
 
 /** İş kaydı SLA snapshot'ı (op_work_items.sla). */
@@ -574,8 +576,12 @@ export interface OcWorkItemCard {
   typeId?: string;
   /** Bağlı sprint. Boşsa backlog. */
   sprintId?: string | null;
-  /** Alt iş sayısı. Sıfırsa kartta gösterilmez. */
+  /** Alt iş sayısı. Sıfırsa kartta gösterilmez. Listede süzgece uyan alt iş sayısıdır. */
   childCount?: number;
+  /** Üst iş. Kök satırda doluysa üst iş bu listenin dışındadır. */
+  parentItemId?: string | null;
+  /** Listenin dışındaki üst işin kodu. */
+  parentKey?: string | null;
   /** Vade. Takvim bu günü kullanır. */
   dueDate?: string | null;
   /** Sistem alanları (audit). */
@@ -616,6 +622,8 @@ export interface OcQueryExecuteResponse {
   skip: number;
   take: number;
   total: number;
+  /** Kök satırlar sayfalandı. Eski sunucuda yoktur. */
+  hierarchy?: boolean;
   /** Person alanları (assignee/watchers + person tipi pool alanlar) id → görünen ad. */
   people: Record<string, OcPersonDisplay>;
   /** Person grup alanları (assignmentGroups + personGroups tipi pool alanlar) id → grup adı. */

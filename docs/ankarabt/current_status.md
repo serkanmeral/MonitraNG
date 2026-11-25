@@ -2,40 +2,43 @@
 
 ## Son Çalışılan Konu
 
-Mng.Ui karşılama mesajı. Giriş yapmış kullanıcı, tarihi gelmiş mesajı uygulama kabuğunda modal olarak görür. PDKS kapı cümleleri bu işe girmedi.
+PDKS kişi kaydı. Rapordaki isimden bir personelin giriş, çıkış, mola ve geçiş karesi açılır.
 
 ## Tamamlanan İşler
 
-- Dataset `ui_karsilama_mesajlari`, form `ui-karsilama-mesajlari-form` ve AnkaraBT menüsü **Karşılama mesajları** AbtAppServer üzerindeki abt alanına kuruldu.
-- Kayıtta başlık, HTML, görsel, başlangıç, bitiş, sıra ve birden fazla grup vardır. Grup boşsa mesaj herkese gider.
-- Aynı güne denk gelen mesajlar sıra numarasına göre ardışık açılır. Numara yoksa başlangıç günü, o da yoksa oluşturulma zamanı sırayı belirler.
-- Modal her başarılı girişte açılır. Sayfa yenilemesi yeni giriş sayılmaz.
-- HTML ekrana basılmadan önce ayıklanır. Görsel alanından yalnız resim basılır.
-- Yazma `admins`, `managers`, `Yonetim` ve `idari isler` gruplarındadır. Okuma her giriş yapmış kullanıcıya açıktır.
-- İlk mesaj yazıldı. Başlık MonitraNG'ye hoş geldiniz. Aralık 17 Kasım 2026 ile 31 Mart 2027'dir. Hedef herkestir. Yol Operasyon Merkezi, Help Desk ve Monitra Yardım olarak durur.
-- Kurulum `docs/ankarabt/dev/ui/scripts/setup-abt-karsilama.py` ile yinelenir.
+- Sayfa `/apps/pdks/kisi`. Aralık ve lokasyon rapordaki seçimle gelir. Günler yeniden eskiye dizilir.
+- En son gelinen gün açık başlar. Diğer günler kapalıdır. Başlığa tıklayınca açılır. Kapalı günün karesi istenmez.
+- Çıkış açık molayı kapatmışsa dönüş satırı yoktur. Çıkışın altında “Mola çıkışla kapandı.” yazar.
+- Kare ayrıca istenir, tıklanınca büyür. Yoksa “Fotoğraf yok” yazar. Kare kimlik değildir.
+- Uç `GET /api/v1/pdks/people/{personId}` ve `GET /api/v1/pdks/passages/{id}/photo`. Görme yetkisi raporla aynıdır.
+- Ofisteki MngExtensions 20 Kasım akşamı bu uçlarla yeniden yayınlandı. Konteyner sağlıklı. Kayıt yerel arayüzde görüldü.
+- Giriş yer tutucusu Türkçede “Kullanıcı adınızı giriniz”, İngilizcede “Enter your password” ile aynı biçimde “Enter your username” oldu. Bu yalnız yerel arayüzdedir.
 
 ## Devam Eden İşler
 
-- Ofisteki yayınlanmış Mng.Ui imajı bu kabuğu henüz taşımaz. Modal, ofis ağ geçidine bağlı yerel arayüzde denendi.
-- PDKS Android yayını bir Play Console hesabına kadar durur. Bildirim şirket kararına bırakıldı.
+- Kişi kaydı ofisteki Mng.Ui imajında yoktur. Deneme, ofis ağ geçidine bağlı yerel arayüzdedir.
+- Yan menü satırı `docs/ankarabt/dev/pdks/scripts/setup-abt-pdks-menu.py` içindedir. Betik ofiste çalıştırılmadı. Sayfaya rapordaki isimden girilir.
+- Kişi kaydı, günün açılıp kapanması ve giriş yer tutucusu henüz commit edilmedi.
+- PDKS planına kişi kaydı kararı yazılmadı.
 
 ## Sonraki Adımlar
 
-1. Karşılama kabuğunu ofisteki Mng.Ui imajına almak.
-2. Play Console hesabı bulununca Android yayınına dönmek.
+1. Kişi kaydı sayfasını ofisteki Mng.Ui imajına almak.
+2. Menü betiğini çalıştırıp **Kişi kaydı** satırını yan menüye koymak.
+3. Yerel değişiklikleri commit etmek. Kapsam: kişi sayfası, rapor bağlantısı, MngExtensions kişi ucu, giriş yer tutucuları.
+4. İstenirse PDKS planına bu sayfayı eklemek.
 
 ## Önemli Notlar
 
-- Tanım dataset ve dinamik formdadır. Modal kabuktadır.
-- Bitiş, başlangıçtan önceyse mesaj açılmaz. HTML ve görselin ikisi de boşsa mesaj açılmaz.
-- Grup alanı grup adını saklar. Karşılaştırma girişteki grup adıyla yapılır.
-- Kapı şeridindeki karşılama cümleleri `pdks_ayarlar` satırında durur. Bu modülle karıştırılmaz.
+- Ofisteki MngExtensions bu ucu taşır. Arayüz imajı taşımaz. Canlı sitede `/apps/pdks/kisi` henüz yoktur.
+- Reddedilen ve yok sayılan satırlar bu sayfada yoktur.
+- Geçiş grubu `Abt Calisan` dur. `idari isler` raporu ve kişi kaydını görür, kapıdan geçemez.
+- Karşılama mesajı kabuğu 17 Kasım’da bitti. Ofisteki Mng.Ui imajı onu da henüz taşımaz.
 
 ## Son Güncelleme
 
-17 Kasım 2026, akşam. Karşılama mesajı kuruldu, ilk mesaj yazıldı ve yerel girişte görüldü.
+20 Kasım 2026, akşam. Kişi kaydı yerel arayüzde açıldı, günler açılır kapanır yapıldı, MngExtensions ofiste yayınlandı.
 
 ## Nerede Kalmıştık
 
-Karşılama kaydı ve modal bitti. Sıradaki yayın adımı, aynı kabuğu ofisteki Mng.Ui imajına almaktır. PDKS mağaza yayını hesap bekler.
+Kişi kaydı çalışıyor. Sıradaki iş, aynı sayfayı ofis arayüzüne almak ve commit etmektir. Menü satırı betikte durur, ofiste kurulmadı.

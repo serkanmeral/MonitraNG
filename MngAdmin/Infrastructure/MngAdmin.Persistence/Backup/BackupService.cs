@@ -22,6 +22,7 @@ public class BackupService : IBackupService
     private readonly IMinioBackupService _minioService;
     private readonly MongoBackupService _mongoBackupService;
     private readonly PostgresBackupService _postgresBackupService;
+    private readonly IOffsiteCopyService _offsiteCopyService;
     private const string BackupStatusCollection = "backup_status";
 
     public BackupService(
@@ -30,7 +31,8 @@ public class BackupService : IBackupService
         IOptions<MngAdminSettings> settings,
         IMinioBackupService minioService,
         MongoBackupService mongoBackupService,
-        PostgresBackupService postgresBackupService)
+        PostgresBackupService postgresBackupService,
+        IOffsiteCopyService offsiteCopyService)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _mongoClient = mongoClient ?? throw new ArgumentNullException(nameof(mongoClient));
@@ -38,6 +40,7 @@ public class BackupService : IBackupService
         _minioService = minioService ?? throw new ArgumentNullException(nameof(minioService));
         _mongoBackupService = mongoBackupService ?? throw new ArgumentNullException(nameof(mongoBackupService));
         _postgresBackupService = postgresBackupService ?? throw new ArgumentNullException(nameof(postgresBackupService));
+        _offsiteCopyService = offsiteCopyService ?? throw new ArgumentNullException(nameof(offsiteCopyService));
     }
 
     private IMongoCollection<BackupStatus> GetBackupStatusCollection()
@@ -166,8 +169,8 @@ public class BackupService : IBackupService
             }
             else
             {
-                // Ensure domain name is lowercase for bucket name (MinIO bucket naming: mng-{domainName})
-                bucketName = $"mng-{domainName?.ToLowerInvariant()}";
+                // Bucket names cannot contain underscores. mng_abt -> mng-abt, mng__alarm_runtime -> mng--alarm-runtime.
+                bucketName = databaseName.ToLowerInvariant().Replace('_', '-');
                 // Domain backups go to root/backups folder (not system/backup)
                 var basePath = _settings.Backup?.MinIO?.DomainBackupPath ?? "backups";
                 backupPath = $"{basePath}/mongodb/{fileName}";
@@ -485,6 +488,33 @@ public class BackupService : IBackupService
                                      response.DomainBackups.Count(b => b.Status == "failed");
             response.Status = response.FailedBackups == 0 ? "completed" : "completed_with_errors";
 
+            if (response.Status == "completed")
+            {
+                try
+                {
+                    var offsite = await _offsiteCopyService.CopyAsync(cancellationToken);
+                    response.OffsiteCopies = offsite.Targets;
+                    await SaveRemoteCopiesAsync(response, offsite.TargetDomains, cancellationToken);
+                }
+                catch (Exception copyEx)
+                {
+                    _logger.LogError(copyEx, "Offsite copy failed after the local backup succeeded");
+                    response.OffsiteCopies = new List<OffsiteCopyDto>
+                    {
+                        new()
+                        {
+                            Name = "*",
+                            Status = "failed",
+                            ErrorMessage = copyEx.Message
+                        }
+                    };
+                }
+            }
+            else
+            {
+                _logger.LogWarning("Skipping offsite copy because the local full backup finished with errors");
+            }
+
             _logger.LogInformation("Full backup operation completed: {TotalBackups} backups, {Successful} successful, {Failed} failed, Duration: {Duration}ms",
                 response.TotalBackups, response.SuccessfulBackups, response.FailedBackups, response.DurationMs);
 
@@ -517,8 +547,80 @@ public class BackupService : IBackupService
             CompletedAt = backup.CompletedAt,
             DurationMs = backup.DurationMs,
             SizeBytes = backup.SizeBytes,
+            RemoteCopies = (backup.RemoteCopies ?? new List<BackupRemoteCopy>())
+                .Select(copy => new BackupRemoteCopyDto
+                {
+                    Name = copy.Name,
+                    Status = copy.Status,
+                    FileCount = copy.FileCount,
+                    FileBytes = copy.FileBytes,
+                    DurationMs = copy.DurationMs,
+                    Path = copy.Path,
+                    ErrorMessage = copy.ErrorMessage
+                })
+                .ToList(),
             ErrorMessage = backup.ErrorMessage,
             BackupPath = backup.BackupPath
         };
     }
+
+    private async Task SaveRemoteCopiesAsync(
+        FullBackupResponseDto response,
+        IReadOnlyList<OffsiteTargetDomainDto> targetDomains,
+        CancellationToken cancellationToken)
+    {
+        if (response.OffsiteCopies.Count == 0)
+            return;
+
+        var collection = GetBackupStatusCollection();
+        foreach (var domainBackup in response.DomainBackups.Where(backup =>
+                     backup.Status == "completed" && !string.IsNullOrEmpty(backup.Id)))
+        {
+            var bucketName = BucketNameFor(domainBackup.DatabaseName);
+            var copies = targetDomains
+                .Where(copy => string.Equals(copy.BucketName, bucketName, StringComparison.OrdinalIgnoreCase))
+                .Select(copy => new BackupRemoteCopy
+                {
+                    Name = copy.TargetName,
+                    Status = copy.Status,
+                    FileCount = copy.FileCount,
+                    FileBytes = copy.FileBytes,
+                    DurationMs = copy.DurationMs,
+                    Path = copy.Path,
+                    ErrorMessage = copy.ErrorMessage
+                })
+                .ToList();
+
+            foreach (var target in response.OffsiteCopies)
+            {
+                if (copies.Any(copy => string.Equals(copy.Name, target.Name, StringComparison.OrdinalIgnoreCase)))
+                    continue;
+                copies.Add(new BackupRemoteCopy
+                {
+                    Name = target.Name,
+                    Status = "failed",
+                    ErrorMessage = target.ErrorMessage
+                });
+            }
+
+            await collection.UpdateOneAsync(
+                Builders<BackupStatus>.Filter.Eq(backup => backup.Id, domainBackup.Id),
+                Builders<BackupStatus>.Update.Set(backup => backup.RemoteCopies, copies),
+                cancellationToken: cancellationToken);
+
+            domainBackup.RemoteCopies = copies.Select(copy => new BackupRemoteCopyDto
+            {
+                Name = copy.Name,
+                Status = copy.Status,
+                FileCount = copy.FileCount,
+                FileBytes = copy.FileBytes,
+                DurationMs = copy.DurationMs,
+                Path = copy.Path,
+                ErrorMessage = copy.ErrorMessage
+            }).ToList();
+        }
+    }
+
+    private static string BucketNameFor(string databaseName) =>
+        databaseName.ToLowerInvariant().Replace('_', '-');
 }

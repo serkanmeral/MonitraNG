@@ -1,11 +1,7 @@
-<script setup lang="ts">
-import { RouterLink } from 'vue-router';
-</script>
-
 <template>
   <div class="logo">
     <NuxtLink to="/" class="logo-icon-link">
-      <img src="/images/logos/monitrang-icon.png" alt="MonitraNG" width="40" height="40" />
+      <img src="/images/logos/monitra-app-icon.png" alt="MonitraNG" width="40" height="40" />
     </NuxtLink>
   </div>
 </template>

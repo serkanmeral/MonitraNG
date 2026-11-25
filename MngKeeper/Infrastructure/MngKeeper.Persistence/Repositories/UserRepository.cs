@@ -87,7 +87,11 @@ namespace MngKeeper.Infrastructure.Persistence.Repositories
                     : UserProvisioningSource.Local,
                 DirectorySyncedAt = doc.Contains("directorySyncedAt") && !doc["directorySyncedAt"].IsBsonNull
                     ? doc["directorySyncedAt"].ToUniversalTime()
-                    : null
+                    : null,
+                MobileApprovedKey = OptionalString(doc, "mobileApprovedKey"),
+                MobilePendingKey = OptionalString(doc, "mobilePendingKey"),
+                MobileDisplayName = OptionalString(doc, "mobileDisplayName"),
+                MobilePhotoRequired = doc.Contains("mobilePhotoRequired") && !doc["mobilePhotoRequired"].IsBsonNull && doc["mobilePhotoRequired"].AsBoolean
             };
         }
 
@@ -208,7 +212,11 @@ namespace MngKeeper.Infrastructure.Persistence.Repositories
                     ["updatedAt"] = entity.UpdatedAt.HasValue ? entity.UpdatedAt.Value : BsonNull.Value,
                     ["updatedBy"] = string.IsNullOrEmpty(entity.UpdatedBy) ? BsonNull.Value : entity.UpdatedBy,
                     ["provisioningSource"] = (int)entity.ProvisioningSource,
-                    ["directorySyncedAt"] = entity.DirectorySyncedAt.HasValue ? entity.DirectorySyncedAt.Value : BsonNull.Value
+                    ["directorySyncedAt"] = entity.DirectorySyncedAt.HasValue ? entity.DirectorySyncedAt.Value : BsonNull.Value,
+                    ["mobileApprovedKey"] = OptionalValue(entity.MobileApprovedKey),
+                    ["mobilePendingKey"] = OptionalValue(entity.MobilePendingKey),
+                    ["mobileDisplayName"] = OptionalValue(entity.MobileDisplayName),
+                    ["mobilePhotoRequired"] = entity.MobilePhotoRequired
                 };
                 WriteEmailField(document, entity.Email);
                 
@@ -259,7 +267,11 @@ namespace MngKeeper.Infrastructure.Persistence.Repositories
                     ["updatedAt"] = entity.UpdatedAt.HasValue ? entity.UpdatedAt.Value : BsonNull.Value,
                     ["updatedBy"] = string.IsNullOrEmpty(entity.UpdatedBy) ? BsonNull.Value : entity.UpdatedBy,
                     ["provisioningSource"] = (int)entity.ProvisioningSource,
-                    ["directorySyncedAt"] = entity.DirectorySyncedAt.HasValue ? entity.DirectorySyncedAt.Value : BsonNull.Value
+                    ["directorySyncedAt"] = entity.DirectorySyncedAt.HasValue ? entity.DirectorySyncedAt.Value : BsonNull.Value,
+                    ["mobileApprovedKey"] = OptionalValue(entity.MobileApprovedKey),
+                    ["mobilePendingKey"] = OptionalValue(entity.MobilePendingKey),
+                    ["mobileDisplayName"] = OptionalValue(entity.MobileDisplayName),
+                    ["mobilePhotoRequired"] = entity.MobilePhotoRequired
                 };
                 WriteEmailField(document, entity.Email);
                 
@@ -640,6 +652,18 @@ namespace MngKeeper.Infrastructure.Persistence.Repositories
             }
 
             return filter;
+        }
+
+        private static string? OptionalString(BsonDocument doc, string name)
+        {
+            return doc.Contains(name) && !doc[name].IsBsonNull && doc[name].IsString
+                ? doc[name].AsString
+                : null;
+        }
+
+        private static BsonValue OptionalValue(string? value)
+        {
+            return string.IsNullOrEmpty(value) ? BsonNull.Value : value;
         }
 
         private static void WriteEmailField(BsonDocument document, string? email)

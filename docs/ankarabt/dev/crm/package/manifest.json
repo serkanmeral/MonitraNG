@@ -1,0 +1,5 @@
+{
+  "code": "crm",
+  "version": "1.4.0",
+  "pieces": ["datasets", "forms", "menu", "wall", "record", "board", "owner", "reminder", "library", "logo", "minutes"]
+}

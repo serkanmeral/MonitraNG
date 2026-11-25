@@ -339,7 +339,7 @@
     "form": {
       "username": "Username",
       "usernamePlaceholder": "Username or domain{'@'}username",
-      "usernameOnlyPlaceholder": "username",
+      "usernameOnlyPlaceholder": "Enter your username",
       "password": "Password",
       "passwordPlaceholder": "Enter your password",
       "submit": "Sign In",
@@ -1021,7 +1021,8 @@
       "directoryLdap": "Directory / LDAP (AD)",
       "directoryPassword": "Directory password",
       "mail": "Email (SMTP)",
-      "licenseInfo": "License Information"
+      "licenseInfo": "License Information",
+      "backupInfo": "Backup"
     },
     "managerGroups": {
       "description": "Select existing Keeper groups that grant Manager privileges for this domain. The system manager group always remains effective.",
@@ -1212,6 +1213,30 @@
         "customerName": "Customer Name",
         "contactEmail": "Contact Email"
       }
+    },
+    "backup": {
+      "createBackup": "Run full backup",
+      "fullHint": "Same run as the nightly backup. System databases, Keycloak, and every domain are included. The list below shows only this domain.",
+      "noBackups": "No backups",
+      "noBackupsDescription": "This domain has no backup records. The button starts the same full backup as the nightly job.",
+      "status": "Status",
+      "database": "Database",
+      "created": "Created",
+      "size": "Size",
+      "fileCount": "Files",
+      "fileSize": "File size",
+      "remoteTitle": "Remote copies",
+      "remoteNone": "No remote copy",
+      "remoteServer": "Server",
+      "duration": "Duration",
+      "path": "Path",
+      "statusCompleted": "Completed",
+      "statusInProgress": "In progress",
+      "statusFailed": "Failed",
+      "createSuccess": "Full backup completed.",
+      "createPartial": "Full backup finished. Some parts failed.",
+      "createError": "The backup could not be created",
+      "fetchError": "The backup list could not be loaded"
     },
     "logo": {
       "uploaded": "Logo uploaded",
@@ -1690,6 +1715,7 @@
         "AlarmRaised": "Alarm raised",
         "AlarmUpdated": "Alarm updated",
         "AlarmResolved": "Alarm resolved",
+        "CrmActivityDue": "Activity reminder",
         "default": "Notification"
       }
     }
@@ -2288,6 +2314,8 @@
         "dataActionParamYear": "{name}: this year",
         "dataActionParamLiteral": "{name}: {value}",
         "dataActionParamField": "{name}: {field} from the selected row",
+        "dataActionParamUser": "{name}: signed-in person",
+        "dataActionParamGroups": "{name}: signed-in groups",
         "dataActionWriteModeSkip": "An existing row with the same key is left unchanged.",
         "dataActionWriteModeRefresh": "An existing row with the same key is replaced.",
         "dataActionAfterWrite": "This action also runs on its own after each source write.",
@@ -2325,9 +2353,21 @@
       "presentation": {
         "table": "Table",
         "cards": "Cards",
+        "board": "Board",
+        "mine": "My records",
+        "other": "Other",
         "sort": "Sort",
         "ascending": "Ascending",
         "descending": "Descending"
+      },
+      "library": {
+        "pending": "The library opens after the record is saved.",
+        "missing": "The document root was not found.",
+        "failed": "The library could not be opened."
+      },
+      "minutes": {
+        "open": "Minutes",
+        "failed": "The meeting was saved. The minutes page could not be opened."
       },
       "filters": {
         "title": "Filters",
@@ -2379,12 +2419,71 @@
         "deleteError": "An error occurred while deleting the record",
         "itemLoadError": "An error occurred while loading the record",
         "itemIdNotFound": "Record ID not found",
+        "editLocked": "This line is no longer a draft. A submitted line stays as it is.",
         "exportError": "An error occurred while exporting data",
         "validationError": "Validation error"
       },
       "cellFormat": {
         "yes": "Yes",
         "no": "No"
+      }
+    },
+    "forms": {
+      "crm-accounts-form": {
+        "formName": "Accounts",
+        "text": {
+          "Kimlik": "Identity",
+          "Kütüphane": "Library",
+          "Kişiler": "Contacts",
+          "Fırsatlar": "Opportunities",
+          "Görüşmeler": "Activities",
+          "Kişi ekle": "Add contact",
+          "Bu müşterinin kişisi yok": "This account has no contacts.",
+          "Ad": "Name",
+          "Rol": "Role",
+          "Telefon": "Phone",
+          "E-posta": "Email",
+          "Fırsat ekle": "Add opportunity",
+          "Bu müşterinin fırsatı yok": "This account has no opportunities.",
+          "Konu": "Subject",
+          "Aşama": "Stage",
+          "Tutar": "Amount",
+          "Kapanma": "Close date",
+          "Görüşme yaz": "Add activity",
+          "Bu müşterinin görüşmesi yok": "This account has no activities.",
+          "Tarih": "Date",
+          "Tür": "Type",
+          "Metin": "Text",
+          "Açık fırsat": "Open deals",
+          "Son temas": "Last contact",
+          "gün": " days",
+          "Temas yok": "No contact"
+        }
+      },
+      "crm-contacts-form": {
+        "formName": "Contacts",
+        "text": {
+          "Kişi": "Contact",
+          "Görüşmeler": "Activities",
+          "Görüşme yaz": "Add activity",
+          "Bu kişinin görüşmesi yok": "This contact has no activities.",
+          "Tarih": "Date",
+          "Tür": "Type",
+          "Metin": "Text"
+        }
+      },
+      "crm-opportunities-form": {
+        "formName": "Opportunities",
+        "text": {
+          "Fırsat": "Opportunity",
+          "Kütüphane": "Library",
+          "Görüşmeler": "Activities",
+          "Görüşme yaz": "Add activity",
+          "Bu fırsatın görüşmesi yok": "This opportunity has no activities.",
+          "Tarih": "Date",
+          "Tür": "Type",
+          "Metin": "Text"
+        }
       }
     }
   },
@@ -2462,6 +2561,7 @@
       "refresh5m": "5m",
       "refreshNow": "Refresh now",
       "person": "Person",
+      "asset": "Server",
       "from": "From",
       "to": "To",
       "zoomRange": "Chart zoom range"
@@ -7621,6 +7721,7 @@
         "AlarmRaised": "Alarm raised",
         "AlarmUpdated": "Alarm updated",
         "AlarmResolved": "Alarm resolved",
+        "CrmActivityDue": "Activity reminder",
         "default": "Notification"
       }
     },
@@ -12636,7 +12737,7 @@
     "import": {
       "open": "Import minutes",
       "title": "Import Word minutes",
-      "hint": "Only the BV meeting-minutes template is read. The meeting is opened as held and the file is stored in the library.",
+      "hint": "The BV and ASYS meeting-minutes templates are read. The meeting is opened as held and the file is stored in the library.",
       "hintDay": "The file becomes this day's minutes. A scheduled day is marked held. The agenda, attendance and existing assignments stay. People who are not on the list, and assignments from the file, are added.",
       "afterSave": "Save the meeting before importing minutes.",
       "replaceTitle": "Replace minutes",
@@ -12645,8 +12746,8 @@
       "attached": "The file is now this day's minutes.",
       "template": "Template",
       "file": "Word file",
-      "noTemplate": "No published BV minutes template.",
-      "unreadable": "This file could not be read as a BV minutes template.",
+      "noTemplate": "No published BV or ASYS minutes template.",
+      "unreadable": "This file could not be read as a BV or ASYS minutes template.",
       "summary": "{people} attendees, {actions} actions",
       "save": "Import",
       "savedTitle": "Minutes imported",
@@ -12656,6 +12757,82 @@
       "saveFailed": "The minutes could not be imported.",
       "tooLarge": "The file is over the 20 MB limit."
     }
+  },
+  "serverBakim": {
+    "title": "Server maintenance",
+    "subtitle": "Servers collected with Docker. A new server of the same type joins the charts on its own. Lines cover the selected range.",
+    "waiting": "No Docker server yet. It appears after an asset whose type collection method is docker.",
+    "server": "Server",
+    "time": "Time",
+    "range1h": "Last hour",
+    "range6h": "Last 6 hours",
+    "range1d": "Last day",
+    "componentCpu": "Container CPU",
+    "componentMemory": "Container memory",
+    "refresh": "Refresh",
+    "auto": "Refresh every 60 seconds",
+    "collectedAt": "Sample",
+    "machine": "Machine",
+    "unreachable": "The latest sample could not be read.",
+    "dockerError": "Docker could not be read",
+    "cpu": "CPU",
+    "memory": "Memory",
+    "disk": "Disk",
+    "diskHint": "Latest sample. Used and free space for each mount.",
+    "diskRoot": "root",
+    "diskUsed": "used",
+    "diskFree": "free",
+    "diskEmpty": "No disk sample.",
+    "gpu": "GPU",
+    "network": "Network",
+    "components": "Components",
+    "name": "Name",
+    "project": "Project",
+    "image": "Image",
+    "state": "State",
+    "restarts": "Restarts",
+    "rx": "Network in",
+    "tx": "Network out",
+    "empty": "No containers.",
+    "forbidden": "This page is for managers."
+  },
+  "backupPlan": {
+    "title": "Remote Silo",
+    "subtitle": "Remote Silo targets that receive backup copies. The schedule stays in the scheduler. An empty list keeps the nightly backup local. This page does not start the copy.",
+    "forbidden": "This page is for managers.",
+    "home": "Home",
+    "schedule": "Scheduled job",
+    "enabled": "Job enabled",
+    "time": "Time (Turkey)",
+    "hour": "Hour",
+    "minute": "Minute",
+    "timeout": "Timeout (minutes)",
+    "endpoint": "Full backup address",
+    "endpointHint": "Address the scheduler calls. On the office network this is the mngadmin container.",
+    "targets": "Remote targets",
+    "targetsHint": "With an empty list the nightly backup stays local. The secret is stored and is not shown again.",
+    "targetName": "Name",
+    "targetEndpoint": "Silo address",
+    "accessKey": "Access key",
+    "secretKey": "Secret key",
+    "secretKeep": "Leave empty to keep the stored key",
+    "prefix": "Prefix",
+    "keepDaily": "Daily",
+    "keepWeekly": "Weekly",
+    "keepMonthly": "Monthly",
+    "targetEnabled": "Target enabled",
+    "addTarget": "Add target",
+    "remove": "Remove",
+    "save": "Save",
+    "saved": "Remote targets were saved.",
+    "planSavedJobFailed": "Settings were saved. The scheduled job could not be updated.",
+    "loadError": "Backup settings could not be read.",
+    "saveError": "Backup settings could not be saved.",
+    "lastRun": "Last run",
+    "noRun": "Has not run yet.",
+    "noJob": "No job yet. Saving creates system-backup-daily.",
+    "jobReady": "Job system-backup-daily is stored.",
+    "noTargets": "No remote targets."
   },
   "errors": {
     "dg": {
@@ -12677,6 +12854,76 @@
       "internalError": "An unexpected server error occurred.",
       "field": "Field",
       "toastTitle": "Operation failed"
+    }
+  },
+  "dataset": {
+    "fields": {
+      "crm_accounts": {
+        "name": "Name",
+        "shortName": "Short name",
+        "sector": "Sector",
+        "status": "Relationship",
+        "owner": "Owner",
+        "workspaceIds": "Workspaces",
+        "note": "Note",
+        "logo": "Logo",
+        "diFolderId": "Library"
+      },
+      "crm_contacts": {
+        "accountId": "Account",
+        "name": "Name",
+        "role": "Role",
+        "phone": "Phone",
+        "email": "Email"
+      },
+      "crm_opportunities": {
+        "accountId": "Account",
+        "subject": "Subject",
+        "amount": "Amount",
+        "closeDate": "Close date",
+        "stage": "Stage",
+        "owner": "Owner"
+      },
+      "crm_activities": {
+        "accountId": "Account",
+        "contactId": "Contact",
+        "opportunityId": "Opportunity",
+        "kind": "Type",
+        "occurredAt": "Date",
+        "place": "Place",
+        "attendeeIds": "Attendees",
+        "body": "Text",
+        "minutesId": "Minutes",
+        "nextAt": "Next date",
+        "reminderSentAt": "Reminder sent"
+      }
+    },
+    "options": {
+      "crm_accounts": {
+        "status": {
+          "active": "Active",
+          "proposal": "Proposal",
+          "care": "Care",
+          "quiet": "Quiet"
+        }
+      },
+      "crm_opportunities": {
+        "stage": {
+          "first_meeting": "First meeting",
+          "need": "Need",
+          "proposal": "Proposal",
+          "negotiation": "Negotiation",
+          "won": "Won",
+          "lost": "Lost"
+        }
+      },
+      "crm_activities": {
+        "kind": {
+          "call": "Call",
+          "meeting": "Meeting",
+          "note": "Note"
+        }
+      }
     }
   }
 }

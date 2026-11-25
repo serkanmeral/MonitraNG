@@ -106,5 +106,25 @@ namespace MngKeeper.Domain.Entities
         [BsonElement("orgOwnsProfile")]
         [BsonIgnoreIfDefault]
         public bool OrgOwnsProfile { get; set; }
+
+        /// <summary>
+        /// Phone public key. Active Directory users are read-only in Keycloak,
+        /// so the public key stays on this person record. Directory sync must keep it.
+        /// </summary>
+        [BsonElement("mobileApprovedKey")]
+        public string? MobileApprovedKey { get; set; }
+
+        [BsonElement("mobilePendingKey")]
+        public string? MobilePendingKey { get; set; }
+
+        [BsonElement("mobileDisplayName")]
+        public string? MobileDisplayName { get; set; }
+
+        /// <summary>
+        /// When true, a passage from the phone must include a front-camera frame.
+        /// The frame is not an identity check. Directory sync must keep this flag.
+        /// </summary>
+        [BsonElement("mobilePhotoRequired")]
+        public bool MobilePhotoRequired { get; set; }
     }
 }

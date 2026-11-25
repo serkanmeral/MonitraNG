@@ -41,7 +41,7 @@ public partial class RuntimeContextService
         var workspaceId = WorkItemDataHelper.GetString(workItem, "workspaceId")
             ?? throw new OperationCoreException("WORK_ITEM_INVALID", "workspaceId missing.", "workspaceId yok.", 500);
         var workspace = await _metadataCache.GetWorkspaceAsync(workspaceId, token, cancellationToken);
-        _permissions.EnsureWorkItemView(workspace, workItem);
+        await _permissions.EnsureWorkItemView(workspace, workItem);
 
         var currentStateId = WorkItemDataHelper.GetString(workItem, "stateId") ?? string.Empty;
         var scopeStateIds = string.IsNullOrEmpty(currentStateId)

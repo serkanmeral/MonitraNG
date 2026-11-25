@@ -22,7 +22,7 @@ services:
       - MngGatewaySettings__Cors__AllowedOrigins__3=http://127.0.0.1:3000
       - MngGatewaySettings__Cors__AllowedOrigins__4=https://mng.ankarabt.com
       - MngGatewaySettings__Cors__AllowedOrigins__5=https://192.168.1.249
-      - Kestrel__Limits__MaxRequestBodySize=83886080
+      - Kestrel__Limits__MaxRequestBodySize=104857600
 
   mngkeeper:
     ports:
@@ -37,7 +37,7 @@ services:
     ports:
       - "5010:5010"
     environment:
-      - Kestrel__Limits__MaxRequestBodySize=83886080
+      - Kestrel__Limits__MaxRequestBodySize=104857600
 
   mngreactor:
     ports:
@@ -57,6 +57,13 @@ services:
       - MngReactorSettings__SecEvents__OpenSearchUrl=http://opensearch:9200
 
   mngengine:
+    user: "0:0"
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=utility
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
     ports:
       - "5037:5037"
 
@@ -100,9 +107,9 @@ services:
     image: clamav/clamav:1.4
     container_name: clamav
     environment:
-      - CLAMD_CONF_StreamMaxLength=50M
-      - CLAMD_CONF_MaxScanSize=50M
-      - CLAMD_CONF_MaxFileSize=50M
+      - CLAMD_CONF_StreamMaxLength=100M
+      - CLAMD_CONF_MaxScanSize=100M
+      - CLAMD_CONF_MaxFileSize=100M
       - CLAMD_CONF_AlertEncrypted=yes
       - CLAMD_CONF_AlertEncryptedArchive=yes
     networks:
@@ -127,7 +134,7 @@ services:
       - MngDocumentSettings__Antivirus__Enabled=true
       - MngDocumentSettings__Antivirus__Host=clamav
       - MngDocumentSettings__Antivirus__Port=3310
-      - Kestrel__Limits__MaxRequestBodySize=83886080
+      - Kestrel__Limits__MaxRequestBodySize=104857600
 
   collabora:
     environment:
@@ -146,6 +153,16 @@ services:
   mngnotifier:
     ports:
       - "5070:5070"
+
+  mngextensions:
+    environment:
+      - Jwt__Authority=http://keycloak:8080/keycloak/realms/monitra
+      - Jwt__RequireHttpsMetadata=false
+      - MngExtensionsSettings__OpenApiServerPath=https://mng.ankarabt.com/extensions
+      - MngExtensionsSettings__ServiceAccount__DomainName=abt
+      - MngExtensionsSettings__ServiceAccount__Username=abt_admin
+      - MngExtensionsSettings__Pdks__PublicAppBaseUrl=https://mng.ankarabt.com
+      - "MngExtensionsSettings__Pdks__AttendanceGroup=Abt Calisan"
 
   mngui:
     ports:

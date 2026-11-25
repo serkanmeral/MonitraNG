@@ -45,6 +45,7 @@ const {
   customTimeRange,
   crossFilterVariables,
   personId,
+  assetId,
   rangeFrom,
   rangeTo,
   calendarRange,
@@ -99,6 +100,7 @@ watch(
   () => {
     const defs = surfaceVariableDefs.value;
     const selfId = authStore.userInfo?.mng_person_id?.trim() || '';
+    if (defs.some((item) => item.kind === 'asset')) timePreset.value = '1h';
     if (defs.some((item) => item.kind === 'dateRange')) {
       const week = istanbulWeekRange();
       rangeFrom.value = week.from;
@@ -255,6 +257,7 @@ onUnmounted(() => {
           v-model:workspace-id="workspaceId"
           v-model:refresh-seconds="refreshSeconds"
           v-model:person-id="personId"
+          v-model:asset-id="assetId"
           v-model:range-from="rangeFrom"
           v-model:range-to="rangeTo"
           :variables="surfaceVariableDefs"

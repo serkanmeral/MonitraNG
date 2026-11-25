@@ -178,7 +178,7 @@ def field(access: str, key: str, label: str, field_type: str, **extra) -> str:
     return row_id
 
 
-def transition(key, source, target, label, order, required=None, groups=None, document_action=None, mevki_field=None):
+def transition(key, source, target, label, order, required=None, groups=None, document_action=None, mevki_field=None, mevki_fallback=None):
     body = {
         "transitionKey": key,
         "fromStateId": source,
@@ -193,6 +193,8 @@ def transition(key, source, target, label, order, required=None, groups=None, do
         permissions["groups"] = groups
     if mevki_field:
         permissions["mevkiField"] = mevki_field
+    if mevki_fallback is not None:
+        permissions["mevkiFallback"] = bool(mevki_fallback)
     if permissions:
         body["permissions"] = permissions
     if document_action:
@@ -426,8 +428,8 @@ def main() -> int:
         "isActive": True,
         "transitions": [
             transition("gonder", taslak, onay, "Onaya gonder", 0, ["izin_personelId", "izin_turId", "izin_baslangic", "izin_bitis"], document_action=kept_documents.get("gonder")),
-            transition("onayla", onay, onaylandi, "Onayla", 1, groups=["Yonetim"], mevki_field="izin_onayMevki", document_action=kept_documents.get("onayla")),
-            transition("reddet", onay, reddedildi, "Reddet", 2, groups=["Yonetim"], mevki_field="izin_onayMevki", document_action=kept_documents.get("reddet")),
+            transition("onayla", onay, onaylandi, "Onayla", 1, groups=["Yonetim"], mevki_field="izin_onayMevki", mevki_fallback=False, document_action=kept_documents.get("onayla")),
+            transition("reddet", onay, reddedildi, "Reddet", 2, groups=["Yonetim"], mevki_field="izin_onayMevki", mevki_fallback=False, document_action=kept_documents.get("reddet")),
             transition("iptal", onay, iptal, "Iptal", 3, document_action=kept_documents.get("iptal")),
             transition("iptal_taslak", taslak, iptal, "Iptal", 4, document_action=kept_documents.get("iptal_taslak")),
         ],
@@ -438,7 +440,7 @@ def main() -> int:
         "title", "description", "typeId", "priorityId",
         "izin_personelId", "izin_turId",
         "izin_baslangic", "izin_bitis", "izin_yarimGun", "izin_cogul",
-        "izin_dusenGun", "izin_aciklama", "izin_belgeId", "izin_yerineBakacak", "izin_onayMevki",
+        "izin_dusenGun", "izin_aciklama", "izin_belgeId", "izin_yerineBakacak",
     ]
     behaviors = {key: {"visible": True} for key in visible}
     behaviors["title"]["required"] = True
@@ -447,6 +449,7 @@ def main() -> int:
     behaviors["izin_baslangic"]["required"] = True
     behaviors["izin_bitis"]["required"] = True
     behaviors["izin_dusenGun"]["readonly"] = True
+    behaviors["izin_onayMevki"] = {"visible": False}
     form = {
         "name": "IZN - Talep formu",
         "workspaceId": workspace_id,
@@ -693,8 +696,61 @@ def main() -> int:
     return 0
 
 
+def relation_id(value):
+    if isinstance(value, dict):
+        return value.get("__dataId") or value.get("dataId") or value.get("id")
+    return value
+
+
+def apply_seat_only(access: str) -> None:
+    filt = urllib.parse.quote("name:eq:IZN - Ana akis")
+    _, found = request(
+        "GET",
+        f"/data/api/v1/data/op_state_flows?limit=1&expand=false&filter={filt}",
+        access,
+    )
+    rows = items(found)
+    if not rows:
+        raise RuntimeError("IZN - Ana akis yok")
+    row = rows[0]
+    transitions = row.get("transitions") or []
+    touched = 0
+    for step in transitions:
+        if step.get("transitionKey") not in ("onayla", "reddet"):
+            continue
+        permissions = dict(step.get("permissions") or {})
+        permissions["mevkiField"] = "izin_onayMevki"
+        permissions["mevkiFallback"] = False
+        step["permissions"] = permissions
+        touched += 1
+    if touched != 2:
+        raise RuntimeError(f"onay gecisleri bulunamadi: {touched}")
+    body = {
+        "name": row.get("name"),
+        "workspaceId": relation_id(row.get("workspaceId")),
+        "initialStateId": relation_id(row.get("initialStateId")),
+        "isDefault": row.get("isDefault", True),
+        "isActive": row.get("isActive", True),
+        "transitions": transitions,
+    }
+    flow_id = data_id(row)
+    request("PUT", f"/data/api/v1/data/op_state_flows/{flow_id}", access, body)
+    workspace_id = body["workspaceId"]
+    _, reload = request(
+        "POST",
+        f"/operations/api/v1/workspaces/{workspace_id}/metadata-cache/reload",
+        access,
+        {},
+    )
+    print(f"onay koltugu kilitlendi: {flow_id}")
+    print(f"onbellek yenilendi: {workspace_id} {reload}")
+
+
 if __name__ == "__main__":
     try:
+        if len(sys.argv) > 1 and sys.argv[1] == "seat-only":
+            apply_seat_only(token())
+            sys.exit(0)
         sys.exit(main())
     except Exception as ex:
         print(ex, file=sys.stderr)

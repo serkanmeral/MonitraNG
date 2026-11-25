@@ -2,6 +2,7 @@
 import { ref, onMounted } from "vue";
 import { Form } from "vee-validate";
 import { useAuthStore } from "@/stores/auth";
+import { takePassageReturn } from "@/utils/pdksReturn";
 
 const props = defineProps<{
   /** Set when the host is a tenant login address, e.g. abt.localhost. */
@@ -9,6 +10,7 @@ const props = defineProps<{
 }>();
 
 const router = useRouter();
+const route = useRoute();
 const authStore = useAuthStore();
 
 const password = ref("");
@@ -56,7 +58,12 @@ async function validate() {
     }
 
     await authStore.login(selectedUsername, password.value, selectedDomain);
-    
+
+    const passageReturn = takePassageReturn(route.query.return);
+    if (passageReturn) {
+      await router.push(passageReturn);
+      return;
+    }
     router.push({ path: "/" });
   } catch (error) {
     if (error instanceof Error) {

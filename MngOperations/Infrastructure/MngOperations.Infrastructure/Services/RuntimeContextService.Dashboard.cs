@@ -375,6 +375,7 @@ public partial class RuntimeContextService
         else if (mode == "closed")
             cards = cards.Where(card => card.ClosedAt is not null).ToList();
 
+        cards = await _leaveAudience.FilterCardsAsync(workspace, cards, cancellationToken);
         await AttachChildCountsAsync(cards, token, cancellationToken);
         return cards;
     }

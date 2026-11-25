@@ -25,6 +25,7 @@ const props = defineProps<{
   relationConfig?: {
     idField?: string; // Which field to use as value (default: '__dataId')
     displayField?: string; // Which field to display in dropdown
+    filter?: string;
   };
   form?: any; // Form object (for field label translation)
   datasetName?: string; // Dataset name (for field label translation)
@@ -39,7 +40,7 @@ const emit = defineEmits<{
 }>();
 
 const datasetStore = useDatasetStore();
-const { getFieldLabel } = useFieldLabel();
+const { getFieldLabel, getOptionLabel } = useFieldLabel();
 
 // Get field label with translation support
 const fieldLabel = computed(() => {
@@ -88,7 +89,7 @@ const directoryPicker = computed(() => resolveDirectoryPicker(props.field.fieldT
 const staticSelectItems = computed(() => {
   if (props.field.fieldType !== 'select') return [];
   return parseAfStaticSelectItems(props.field).map((item) => ({
-    title: item.label,
+    title: getOptionLabel(props.datasetName, props.field.name, item.value, item.label),
     value: item.value,
   }));
 });
@@ -206,6 +207,7 @@ const relationPicker = useAfRelationPicker(() => ({
   valueField: relationIdField.value,
   labelField: relationDisplayField.value,
   pageSize: useSelectForChoice.value ? 200 : 25,
+  filter: props.relationConfig?.filter || null,
   excludeId: props.excludeRelationId ?? null,
 }));
 
@@ -233,7 +235,7 @@ watch(() => props.field.fieldType, () => {
 }, { immediate: true });
 
 watch(
-  () => [props.field.fieldType, props.field.relationDataset, props.excludeRelationId],
+  () => [props.field.fieldType, props.field.relationDataset, props.excludeRelationId, props.relationConfig?.filter],
   () => {
     if (props.field.fieldType === 'relation') loadRelationOptions();
   }

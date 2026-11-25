@@ -209,11 +209,10 @@ services:
       - mng_common_mng_network
     restart: "no"
 
-  # MinIO (S3-Compatible Object Storage)
-  # Docker Hub ve Quay minio/minio 2026'da kapandı. Cafe ile aynı Chainguard imajı.
-  # İmaj nonroot; veri hacmi için root. curl yok, sağlık kontrolü mc.
+  # Silo (S3-compatible object storage). Pinned release; the minio_data volume stays mounted at /data.
+  # Standard image keeps a shell and mc. Health probe is the Silo binary, not mc ready.
   minio:
-    image: cgr.dev/chainguard/minio:latest
+    image: docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z
     container_name: minio
     user: "0:0"
     command: server /data --console-address ":9091"
@@ -221,19 +220,19 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-admin}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
     ports:
-      - "9090:9000"      # MinIO API
-      - "9091:9091"      # MinIO Console
+      - "9090:9000"      # API
+      - "9091:9091"      # Console
     volumes:
       - minio_data:/data
     networks:
       - mng_network
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD", "silo", "healthcheck", "ready"]
       interval: 30s
       timeout: 10s
       retries: 5
-      start_period: 20s
+      start_period: 60s
 
   # Portainer (Container Management)
   portainer:

@@ -31,6 +31,11 @@ $Services = @{
         CsprojPath = "MngNotifier\Presentation\MngNotifier.Api\MngNotifier.Api.csproj"
         Name = "MngNotifier"
     }
+    "MngExtensions" = @{
+        Type = "Backend"
+        CsprojPath = "MngExtensions\Presentation\MngExtensions.Api\MngExtensions.Api.csproj"
+        Name = "MngExtensions"
+    }
     "MngLLM" = @{
         Type = "Backend"
         CsprojPath = "MngLLM\Presentation\MngLLM.Api\MngLLM.Api.csproj"

@@ -60,7 +60,32 @@ export const useFieldLabel = () => {
     return field?.title || fieldName;
   };
 
+  const getOptionLabel = (
+    datasetName: string | undefined,
+    fieldName: string | undefined,
+    value: string,
+    fallback: string
+  ): string => {
+    if (datasetName && fieldName && value) {
+      const key = `dataset.options.${datasetName}.${fieldName}.${value}`;
+      const translated = t(key);
+      if (translated !== key) return translated;
+    }
+    return fallback;
+  };
+
+  const getConfigText = (formCode: string | undefined, fallback?: string | null): string => {
+    const source = fallback == null ? '' : String(fallback);
+    if (!formCode || !source.trim()) return source;
+    const segment = source.trim().replace(/\.$/, '');
+    const key = `automated-forms.forms.${formCode}.text.${segment}`;
+    const translated = t(key);
+    return translated !== key ? translated : source;
+  };
+
   return {
     getFieldLabel,
+    getOptionLabel,
+    getConfigText,
   };
 };

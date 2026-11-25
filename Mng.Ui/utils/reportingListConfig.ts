@@ -230,12 +230,44 @@ function readReportingCellValue(row: Record<string, unknown>, fieldName: string)
   return cur;
 }
 
+function calendarDay(value: unknown): { year: number; month: number; day: number } | null {
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return null;
+    if (value.getUTCHours() === 0 && value.getUTCMinutes() === 0 && value.getUTCSeconds() === 0) {
+      return { year: value.getUTCFullYear(), month: value.getUTCMonth() + 1, day: value.getUTCDate() };
+    }
+    return { year: value.getFullYear(), month: value.getMonth() + 1, day: value.getDate() };
+  }
+  if (typeof value !== 'string') return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (!year || month < 1 || month > 12 || day < 1 || day > 31) return null;
+  return { year, month, day };
+}
+
+/** İşe giriş gibi bir takvim gününden bugüne tamamlanan yıl. Yıl dönümü gelmemişse bir eksiktir. */
+export function completedCalendarYears(value: unknown, today = new Date()): number | null {
+  const start = calendarDay(value);
+  if (!start) return null;
+  let years = today.getFullYear() - start.year;
+  const month = today.getMonth() + 1;
+  const day = today.getDate();
+  if (month < start.month || (month === start.month && day < start.day)) years -= 1;
+  return years < 0 ? 0 : years;
+}
+
 /** Relation / persons expand sonrası hücre ham değeri. */
 export function readReportingColumnValue(
   row: Record<string, unknown>,
   col: OdakHubListColumnConfig
 ): unknown {
   normalizeReportingListColumn(col);
+  if (col.derive?.kind === 'completedYears') {
+    return completedCalendarYears(readReportingCellValue(row, col.derive.from));
+  }
   const display = col.relationDisplayField?.trim();
   if (display) {
     const rel = row[col.fieldName];
@@ -306,6 +338,12 @@ export function columnConfigByField(
 export function isReportingBoolField(fields: FieldDefinition[], fieldName: string): boolean {
   const root = fieldName.includes('.') ? fieldName.split('.')[0] : fieldName;
   return fields.find((f) => f.name === root)?.fieldType === 'bool';
+}
+
+export function isReportingNumberField(fields: FieldDefinition[], fieldName: string): boolean {
+  const root = fieldName.includes('.') ? fieldName.split('.')[0] : fieldName;
+  const type = fields.find((f) => f.name === root)?.fieldType;
+  return type === 'number' || type === 'incremental';
 }
 
 /** DG fields sorgusu — relation sütunlarında kök alan. */

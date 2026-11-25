@@ -326,11 +326,11 @@ function closeDeleteDialog() {
 
       <!-- Bağlantı bilgisi (connection_info) - tip seçildikten sonra collection_method'a göre -->
       <v-expand-transition>
-        <div v-if="form.type" class="mb-4">
+        <div v-if="form.type && collectionMethod !== 'DOCKER'" class="mb-4">
           <div class="text-subtitle-2 text-medium-emphasis mb-2">Bağlantı bilgisi</div>
           <v-row dense>
             <!-- SSH, WMI, SNMP: host + port -->
-            <template v-if="collectionMethod !== 'HTTP' && collectionMethod !== 'REST'">
+            <template v-if="collectionMethod !== 'HTTP' && collectionMethod !== 'REST' && collectionMethod !== 'DOCKER'">
               <v-col cols="12" sm="6">
                 <v-text-field
                   :model-value="getConnHost()"

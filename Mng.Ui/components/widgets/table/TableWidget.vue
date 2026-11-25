@@ -18,6 +18,8 @@ import {
   siemEventOutcomeChipColor,
 } from '@/utils/widgets/widgetTableFormats';
 import { useLocaleStore } from '@/stores/locale';
+import { catalogIconPresentation, catalogTextPresentation } from '@/utils/ocCatalogDisplay';
+import { getTmStatusTablerIconComponent } from '@/utils/tmStatusTablerIcons';
 
 const props = defineProps<{
   widget: Widget;
@@ -43,13 +45,15 @@ interface TableColumn {
   filterable?: boolean;
   width?: string;
   align?: 'left' | 'center' | 'right';
-  format?: 'text' | 'number' | 'currency' | 'date' | 'boolean' | 'severity' | 'severity-chip' | 'status-chip' | 'datetime-relative' | 'alarm-summary' | 'siem-event-action' | 'siem-event-outcome' | 'chip' | 'route-link' | 'custom';
+  format?: 'text' | 'number' | 'bytes' | 'currency' | 'date' | 'boolean' | 'severity' | 'severity-chip' | 'status-chip' | 'datetime-relative' | 'alarm-summary' | 'siem-event-action' | 'siem-event-outcome' | 'chip' | 'route-link' | 'catalog-label' | 'custom';
   formatOptions?: {
     currency?: string;
     decimalPlaces?: number;
     dateFormat?: string;
     color?: string;
     hrefField?: string;
+    colorField?: string;
+    iconField?: string;
   };
   fieldType?: string; // Dataset field type (person, personGroups, etc.)
   isArray?: boolean; // Is field an array
@@ -281,6 +285,19 @@ function formatSiemEventActionCell(item: Record<string, unknown>, column: TableC
   return formatSiemEventAction(cellRawValue(item, column), item);
 }
 
+function formatByteSize(value: number): string {
+  if (!Number.isFinite(value)) return '-';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let size = value;
+  let index = 0;
+  while (size >= 1024 && index < units.length - 1) {
+    size /= 1024;
+    index += 1;
+  }
+  const digits = index === 0 ? 0 : 1;
+  return `${size.toFixed(digits)} ${units[index]}`;
+}
+
 // Format value based on column config
 function formatValue(value: any, column: TableColumn): string {
   if (value === null || value === undefined) return '-';
@@ -315,6 +332,9 @@ function formatValue(value: any, column: TableColumn): string {
 
   // Handle regular formats
   switch (column.format) {
+    case 'bytes':
+      return formatByteSize(Number(value));
+
     case 'number':
       const num = Number(value);
       if (isNaN(num)) return String(value);
@@ -388,7 +408,8 @@ const filteredItems = computed(() => {
   return tableItems.value.filter((item) => {
     return tableConfig.value.columns.some((col) => {
       const value = getNestedValue(item, col.key);
-      return String(value || '').toLowerCase().includes(searchLower);
+      const shown = col.format === 'bytes' ? formatByteSize(Number(value)) : String(value || '');
+      return shown.toLowerCase().includes(searchLower);
     });
   });
 });
@@ -421,6 +442,53 @@ function routeLinkHref(item: Record<string, unknown>, column: TableColumn): stri
   const href = getNestedValue(item, field);
   return typeof href === 'string' ? href.trim() : '';
 }
+
+function catalogColorValue(item: Record<string, unknown>, column: TableColumn): string {
+  const field = column.formatOptions?.colorField;
+  if (!field) return '';
+  const value = getNestedValue(item, field);
+  return typeof value === 'string' ? value : '';
+}
+
+function catalogIconName(item: Record<string, unknown>, column: TableColumn): string {
+  const name = String(cellRawValue(item, column) ?? '').trim();
+  if (!name || name === '—' || name === '-') return '';
+  const field = column.formatOptions?.iconField;
+  if (!field) return '';
+  const value = getNestedValue(item, field);
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function catalogTablerIcon(item: Record<string, unknown>, column: TableColumn) {
+  return getTmStatusTablerIconComponent(catalogIconName(item, column));
+}
+
+function finiteNumber(value: unknown, fallback: number): number {
+  const number = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(number) ? number : fallback;
+}
+
+function formatSummaryNumber(value: number): string {
+  if (Number.isInteger(value)) return String(value);
+  return String(Math.round(value * 100) / 100);
+}
+
+const summaryLine = computed(() => {
+  const config = props.widget.config as Record<string, unknown> | undefined;
+  const summary = config?.summary;
+  if (!summary || typeof summary !== 'object' || !props.data) return null;
+  const labels = summary as { countLabel?: string; sumLabel?: string };
+  const raw = (props.data as { summary?: { count?: unknown; points?: unknown } }).summary;
+  const count = finiteNumber(raw?.count, tableItems.value.length);
+  const points = finiteNumber(
+    raw?.points,
+    tableItems.value.reduce((sum, row) => sum + finiteNumber((row as Record<string, unknown>).points, 0), 0),
+  );
+  return {
+    countText: `${formatSummaryNumber(count)} ${labels.countLabel || 'iş'}`,
+    pointsText: `${formatSummaryNumber(points)} ${labels.sumLabel || 'puan'}`,
+  };
+});
 
 const lbl = (key: string) => {
   const i18nKey = `widgets.table.${key}`;
@@ -533,6 +601,31 @@ const emptyLabel = computed(() => {
                   {{ formatSiemEventOutcome(cellRawValue(item, column)) }}
                 </v-chip>
               </template>
+              <template v-else-if="column.format === 'catalog-label'">
+                <span class="d-inline-flex align-center ga-1">
+                  <span
+                    v-if="catalogTablerIcon(item, column)"
+                    class="d-inline-flex align-center"
+                    :class="catalogTextPresentation(catalogColorValue(item, column)).className"
+                    :style="catalogTextPresentation(catalogColorValue(item, column)).style"
+                  >
+                    <component :is="catalogTablerIcon(item, column)" :size="16" />
+                  </span>
+                  <v-icon
+                    v-else-if="catalogIconName(item, column)"
+                    :icon="catalogIconName(item, column)"
+                    size="16"
+                    :color="catalogIconPresentation(catalogColorValue(item, column)).color"
+                    :style="catalogIconPresentation(catalogColorValue(item, column)).style"
+                  />
+                  <span
+                    :class="catalogTextPresentation(catalogColorValue(item, column)).className"
+                    :style="catalogTextPresentation(catalogColorValue(item, column)).style"
+                  >
+                    {{ cellRawValue(item, column) || '—' }}
+                  </span>
+                </span>
+              </template>
               <template v-else-if="column.format === 'chip' || column.format === 'route-link'">
                 <a
                   v-if="column.format === 'route-link' && routeLinkHref(item, column)"
@@ -617,6 +710,10 @@ const emptyLabel = computed(() => {
           </div>
         </template>
       </v-data-table>
+      <div v-if="summaryLine" class="table-widget-summary d-flex justify-end ga-6 px-4 py-3 text-body-2 font-weight-medium">
+        <span>{{ summaryLine.countText }}</span>
+        <span>{{ summaryLine.pointsText }}</span>
+      </div>
     </v-card-text>
   </v-card>
 </template>
@@ -629,6 +726,10 @@ const emptyLabel = computed(() => {
 
 .table-widget :deep(.v-data-table) {
   border: none;
+}
+
+.table-widget-summary {
+  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }
 
 .table-widget :deep(.table-cross-filter tbody tr) {

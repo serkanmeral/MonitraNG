@@ -58,6 +58,8 @@ const dayRows = ref<DayRow[]>([]);
 const breakRows = ref<BreakRow[]>([]);
 const seenStamp = ref<number | null>(null);
 
+const fullscreen = ref(false);
+const canFullscreen = ref(false);
 const panelOpen = ref(false);
 const step = ref<'login' | 'place'>('login');
 const username = ref('');
@@ -96,6 +98,31 @@ const dateText = computed(() =>
     month: 'long',
   }).format(now.value),
 );
+
+function isFullscreen() {
+  const doc = document as Document & { webkitFullscreenElement?: Element | null };
+  return !!(document.fullscreenElement || doc.webkitFullscreenElement);
+}
+
+function syncFullscreen() {
+  fullscreen.value = isFullscreen();
+}
+
+async function toggleFullscreen() {
+  const doc = document as Document & { webkitExitFullscreen?: () => Promise<void> | void };
+  const root = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
+  try {
+    if (isFullscreen()) {
+      if (document.exitFullscreen) await document.exitFullscreen();
+      else await doc.webkitExitFullscreen?.();
+      return;
+    }
+    if (root.requestFullscreen) await root.requestFullscreen();
+    else await root.webkitRequestFullscreen?.();
+  } catch {
+    fullscreen.value = isFullscreen();
+  }
+}
 
 function welcomeKind(direction?: string | null) {
   if (direction === 'out') return 'Çıkış';
@@ -371,6 +398,10 @@ async function loadBrand() {
 }
 
 onMounted(() => {
+  const root = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void };
+  canFullscreen.value = typeof root.requestFullscreen === 'function' || typeof root.webkitRequestFullscreen === 'function';
+  document.addEventListener('fullscreenchange', syncFullscreen);
+  document.addEventListener('webkitfullscreenchange', syncFullscreen);
   binding.value = readBinding();
   locationTitle.value = binding.value?.locationTitle || '';
   doorTitle.value = binding.value?.doorTitle || '';
@@ -382,6 +413,8 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  document.removeEventListener('fullscreenchange', syncFullscreen);
+  document.removeEventListener('webkitfullscreenchange', syncFullscreen);
   if (timer) clearInterval(timer);
   if (boardTimer) clearTimeout(boardTimer);
   if (clockTimer) clearInterval(clockTimer);
@@ -396,9 +429,14 @@ onUnmounted(() => {
         <img v-if="logoSrc" :src="logoSrc" alt="" />
         <span v-if="brandTitle">{{ brandTitle }}</span>
       </div>
-      <div class="kapi-clock">
-        <p class="kapi-clock-time">{{ clockText }}</p>
-        <p class="kapi-clock-date">{{ dateText }}</p>
+      <div class="kapi-brand-side">
+        <div class="kapi-clock">
+          <p class="kapi-clock-time">{{ clockText }}</p>
+          <p class="kapi-clock-date">{{ dateText }}</p>
+        </div>
+        <button v-if="canFullscreen" type="button" class="kapi-full" @click="toggleFullscreen">
+          {{ fullscreen ? 'Tam ekrandan çık' : 'Tam ekran' }}
+        </button>
       </div>
     </header>
     <section class="kapi-top">
@@ -555,6 +593,26 @@ onUnmounted(() => {
   justify-content: space-between;
   gap: 16px;
   padding: 16px 24px 0;
+}
+.kapi-brand-side {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.kapi-full {
+  border: 1px solid #334155;
+  background: transparent;
+  color: #e2e8f0;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.kapi-full:hover {
+  border-color: #94a3b8;
 }
 .kapi-brand-name {
   display: flex;

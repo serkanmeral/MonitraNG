@@ -2,17 +2,19 @@ import { fetchFromDataGateway } from '@/services/apiService';
 import type { DashboardLayout } from '@/stores/apps/dashboard';
 
 export const PERSONNEL_DASHBOARD_SLUG = 'personel';
-const BOARD_VERSION = 8;
+const BOARD_VERSION = 9;
 const CATEGORY_NAME = 'Personel';
 
 interface ColumnSeed {
   key: string;
   title: string;
-  format?: 'text' | 'number' | 'chip' | 'date' | 'datetime-relative' | 'route-link';
+  format?: 'text' | 'number' | 'chip' | 'date' | 'datetime-relative' | 'route-link' | 'catalog-label';
   align?: 'left' | 'center' | 'right';
   color?: string;
   hrefField?: string;
   dateFormat?: string;
+  colorField?: string;
+  iconField?: string;
 }
 
 interface WidgetSeed {
@@ -26,6 +28,7 @@ interface WidgetSeed {
   color?: string;
   emptyText?: string;
   columns?: ColumnSeed[];
+  summary?: { countLabel: string; sumLabel: string };
   list?: {
     titleField: string;
     subtitleField: string;
@@ -75,11 +78,14 @@ const WIDGETS: WidgetSeed[] = [
     order: 20,
     serviceRef: 'mngui:personnel/work-open',
     emptyText: 'Açık iş yok',
+    summary: { countLabel: 'iş', sumLabel: 'puan' },
     columns: [
       { key: 'key', title: 'Kod', format: 'route-link', color: 'primary', hrefField: 'profileHref' },
       { key: 'title', title: 'İş' },
       { key: 'workspace', title: 'Çalışma alanı' },
-      { key: 'state', title: 'Durum' },
+      { key: 'state', title: 'Durum', format: 'catalog-label', colorField: 'stateColor', iconField: 'stateIcon' },
+      { key: 'priority', title: 'Öncelik', format: 'catalog-label', colorField: 'priorityColor', iconField: 'priorityIcon' },
+      { key: 'points', title: 'Puan', format: 'number', align: 'right' },
       { key: 'opened', title: 'Açılış' },
       { key: 'due', title: 'Vade' },
     ],
@@ -92,9 +98,12 @@ const WIDGETS: WidgetSeed[] = [
     order: 30,
     serviceRef: 'mngui:personnel/work-closed',
     emptyText: 'Bu aralıkta kapanan iş yok',
+    summary: { countLabel: 'iş', sumLabel: 'puan' },
     columns: [
       { key: 'key', title: 'Kod', format: 'route-link', color: 'primary', hrefField: 'profileHref' },
       { key: 'title', title: 'İş' },
+      { key: 'state', title: 'Durum', format: 'catalog-label', colorField: 'stateColor', iconField: 'stateIcon' },
+      { key: 'priority', title: 'Öncelik', format: 'catalog-label', colorField: 'priorityColor', iconField: 'priorityIcon' },
       { key: 'points', title: 'Puan', format: 'number', align: 'right' },
       { key: 'closedAt', title: 'Kapandı', format: 'datetime-relative' },
     ],
@@ -163,18 +172,22 @@ export async function ensurePersonnelDashboard(): Promise<string> {
 
   const currentVersion = Number((existing.layout as { meta?: { personnelBoardVersion?: number } } | undefined)?.meta?.personnelBoardVersion ?? 0);
   if (currentVersion !== BOARD_VERSION) {
-    for (const seed of WIDGETS) {
-      const id = widgetIds.get(seed.name);
-      if (!id) continue;
-      await fetchFromDataGateway(`/api/v1/data/@widgets/${encodeURIComponent(id)}`, 'PUT', widgetBody(seed, categoryId));
+    try {
+      for (const seed of WIDGETS) {
+        const id = widgetIds.get(seed.name);
+        if (!id) continue;
+        await fetchFromDataGateway(`/api/v1/data/@widgets/${encodeURIComponent(id)}`, 'PUT', widgetBody(seed, categoryId));
+      }
+      await fetchFromDataGateway(`/api/v1/data/@dashboards/${encodeURIComponent(recordId(existing))}`, 'PUT', {
+        name: 'personel-hareket',
+        title: 'Personel hareketi',
+        slug: PERSONNEL_DASHBOARD_SLUG,
+        layout,
+        isActive: true,
+      });
+    } catch {
+      // A manager can open the board without permission to rewrite its widgets.
     }
-    await fetchFromDataGateway(`/api/v1/data/@dashboards/${encodeURIComponent(recordId(existing))}`, 'PUT', {
-      name: 'personel-hareket',
-      title: 'Personel hareketi',
-      slug: PERSONNEL_DASHBOARD_SLUG,
-      layout,
-      isActive: true,
-    });
   }
   return recordId(existing);
 }
@@ -275,14 +288,21 @@ function presentationConfig(seed: WidgetSeed): Record<string, unknown> {
     pageSize: 8,
     search: { enabled: false },
     emptyText: seed.emptyText,
+    summary: seed.summary,
     columns: (seed.columns ?? []).map((column) => ({
       key: column.key,
       title: column.title,
       format: column.format,
       align: column.align,
       formatOptions:
-        column.color || column.hrefField || column.dateFormat
-          ? { color: column.color, hrefField: column.hrefField, dateFormat: column.dateFormat }
+        column.color || column.hrefField || column.dateFormat || column.colorField || column.iconField
+          ? {
+              color: column.color,
+              hrefField: column.hrefField,
+              dateFormat: column.dateFormat,
+              colorField: column.colorField,
+              iconField: column.iconField,
+            }
           : undefined,
     })),
   };

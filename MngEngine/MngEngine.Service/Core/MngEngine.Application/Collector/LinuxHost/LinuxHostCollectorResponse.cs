@@ -1,13 +1,10 @@
 ﻿using MngEngine.Application.Collector.Common;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using MngEngine.Application.Features.Ingest;
 
 namespace MngEngine.Application.Collector.LinuxHost
 {
     public record LinuxHostCollectorResponse : BaseCollectorResponse
     {
+        public List<IngestMetric> Metrics { get; init; } = [];
     }
 }

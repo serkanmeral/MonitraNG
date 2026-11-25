@@ -22,6 +22,7 @@ const COLLECTION_METHODS = [
   { title: 'SNMP v3', value: 'SNMP_V3' },
   { title: 'REST', value: 'REST' },
   { title: 'HTTP', value: 'HTTP' },
+  { title: 'Docker', value: 'DOCKER' },
   { title: 'OPC UA', value: 'OPC_UA' },
 ];
 

@@ -15,5 +15,6 @@ public static class ServiceRegistration
 
         // Backup Service
         services.AddScoped<IBackupService, BackupService>();
+        services.AddScoped<IBackupPlanService, BackupPlanService>();
     }
 }

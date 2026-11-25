@@ -1,6 +1,7 @@
 import { fetchFromDataGateway, fetchFromMngKeeper } from '@/services/apiService';
 import type { WidgetDataResponse } from '@/services/widgetDataService';
 import { useAuthStore } from '@/stores/auth';
+import { enrichCatalogDisplayIcon } from '@/utils/ocCatalogDisplay';
 import { istanbulDateRangeToTime } from '@/utils/widgets/dashboardSurfaceVariables';
 
 interface GatewayTransport {
@@ -35,6 +36,7 @@ interface ActivityBundle {
   closedItems: Record<string, unknown>[];
   openCount: number;
   closedCount: number;
+  openPoints: number;
   points: number;
   documents: Record<string, unknown>[];
 }
@@ -116,14 +118,21 @@ export async function fetchPersonnelServiceRef(
   if (kind === 'work-closed-count') {
     return { data: [{ value: bundle.closedCount }], total: 1 };
   }
-  const rows =
-    kind === 'meetings'
-      ? bundle.meetings
-      : kind === 'work-open'
-        ? bundle.openItems
-        : kind === 'work-closed'
-          ? bundle.closedItems
-      : [];
+  if (kind === 'work-open') {
+    return {
+      data: bundle.openItems,
+      total: bundle.openItems.length,
+      summary: { count: bundle.openCount, points: bundle.openPoints },
+    };
+  }
+  if (kind === 'work-closed') {
+    return {
+      data: bundle.closedItems,
+      total: bundle.closedItems.length,
+      summary: { count: bundle.closedCount, points: bundle.points },
+    };
+  }
+  const rows = kind === 'meetings' ? bundle.meetings : [];
   return { data: rows, total: rows.length };
 }
 
@@ -167,6 +176,7 @@ async function buildBundle(
     closedItems: work.closedItems,
     openCount: work.openCount,
     closedCount: work.closedCount,
+    openPoints: work.openPoints,
     points: work.points,
     documents: [],
   };
@@ -341,17 +351,33 @@ async function loadMeetingEvents(
     }));
 }
 
-let workNames: Promise<{ workspaces: Map<string, string>; states: Map<string, string> }> | null = null;
+interface CatalogEntry {
+  name: string;
+  color: string;
+  icon: string;
+  category: string;
+  level: string;
+}
 
-function loadWorkNames(transport: GatewayTransport): Promise<{ workspaces: Map<string, string>; states: Map<string, string> }> {
+interface WorkNames {
+  workspaces: Map<string, string>;
+  states: Map<string, CatalogEntry>;
+  priorities: Map<string, CatalogEntry>;
+}
+
+let workNames: Promise<WorkNames> | null = null;
+
+function loadWorkNames(transport: GatewayTransport): Promise<WorkNames> {
   if (!workNames) {
     workNames = Promise.all([
       dgList(transport, 'op_workspaces', { limit: 300, expand: false }),
       dgList(transport, 'op_states', { limit: 500, expand: false }),
+      dgList(transport, 'op_priorities', { limit: 100, expand: false }),
     ])
-      .then(([workspaces, states]) => ({
+      .then(([workspaces, states, priorities]) => ({
         workspaces: nameMap(workspaces),
-        states: nameMap(states),
+        states: catalogMap(states),
+        priorities: catalogMap(priorities),
       }))
       .catch((error) => {
         workNames = null;
@@ -371,17 +397,58 @@ function nameMap(rows: Record<string, unknown>[]): Map<string, string> {
   return map;
 }
 
-function workRow(
-  row: Record<string, unknown>,
-  names: { workspaces: Map<string, string>; states: Map<string, string> },
-): Record<string, unknown> {
+function catalogMap(rows: Record<string, unknown>[]): Map<string, CatalogEntry> {
+  const map = new Map<string, CatalogEntry>();
+  for (const row of rows) {
+    const id = text(row.__dataId ?? row.dataId);
+    const name = text(row.name ?? row.title);
+    if (!id || !name) continue;
+    map.set(id, {
+      name,
+      color: text(row.color),
+      icon: text(row.icon),
+      category: text(row.category),
+      level: text(row.level),
+    });
+  }
+  return map;
+}
+
+function catalogLabel(
+  id: string,
+  map: Map<string, CatalogEntry>,
+  kind: 'state' | 'priority',
+): { name: string; color: string; icon: string } {
+  const hit = id ? map.get(id) : undefined;
+  if (!hit) return { name: '—', color: '', icon: '' };
+  const enriched = enrichCatalogDisplayIcon(
+    { id, name: hit.name, color: hit.color || null, icon: hit.icon || null },
+    kind,
+    { category: hit.category, level: hit.level },
+  );
+  return {
+    name: enriched?.name || hit.name,
+    color: text(enriched?.color),
+    icon: text(enriched?.icon),
+  };
+}
+
+function workRow(row: Record<string, unknown>, names: WorkNames): Record<string, unknown> {
   const id = text(row.__dataId ?? row.dataId);
+  const state = catalogLabel(relationId(row.stateId), names.states, 'state');
+  const priority = catalogLabel(relationId(row.priorityId), names.priorities, 'priority');
   return {
     id,
     key: text(row.key),
     title: text(row.title) || 'İş',
     workspace: names.workspaces.get(relationId(row.workspaceId)) || '—',
-    state: names.states.get(relationId(row.stateId)) || '—',
+    state: state.name,
+    stateColor: state.color,
+    stateIcon: state.icon,
+    priority: priority.name,
+    priorityColor: priority.color,
+    priorityIcon: priority.icon,
+    points: storyPoints(row),
     opened: istanbulDateLabel(text(row.createdAt ?? row.__createdAt)),
     due: istanbulDateLabel(text(row.dueDate)),
     profileHref: id ? `/apps/operation-core/work-items/${encodeURIComponent(id)}/profile` : '',
@@ -417,7 +484,7 @@ function truthy(value: unknown): boolean {
 }
 
 function emptyBundle(): ActivityBundle {
-  return { meetings: [], openItems: [], closedItems: [], openCount: 0, closedCount: 0, points: 0, documents: [] };
+  return { meetings: [], openItems: [], closedItems: [], openCount: 0, closedCount: 0, openPoints: 0, points: 0, documents: [] };
 }
 
 async function resolvePerson(transport: GatewayTransport, requestedPersonId: string): Promise<PersonIdentity> {
@@ -513,6 +580,7 @@ async function loadWork(
   closedItems: Record<string, unknown>[];
   openCount: number;
   closedCount: number;
+  openPoints: number;
   points: number;
 }> {
   const rows = await dgList(transport, 'op_work_items', {
@@ -522,6 +590,7 @@ async function loadWork(
   });
   const names = await loadWorkNames(transport);
   const open = rows.filter((row) => !text(row.closedAt));
+  const openPoints = open.reduce((sum, row) => sum + storyPoints(row), 0);
   const openItems = open.slice(0, ROW_CAP).map((row) => workRow(row, names));
   const closed = rows
     .filter((row) => text(row.closedAt) && inRange(text(row.closedAt), from, to))
@@ -529,10 +598,9 @@ async function loadWork(
   const points = closed.reduce((sum, row) => sum + storyPoints(row), 0);
   const closedItems = closed.slice(0, ROW_CAP).map((row) => ({
     ...workRow(row, names),
-    points: storyPoints(row),
     closedAt: text(row.closedAt),
   }));
-  return { openItems, closedItems, openCount: open.length, closedCount: closed.length, points };
+  return { openItems, closedItems, openCount: open.length, closedCount: closed.length, openPoints, points };
 }
 
 async function loadDocuments(

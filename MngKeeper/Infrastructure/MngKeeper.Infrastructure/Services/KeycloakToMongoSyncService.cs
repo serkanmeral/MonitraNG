@@ -239,14 +239,15 @@ public class KeycloakToMongoSyncService : IKeycloakToMongoSyncService
         result.RealmName = domain.RealmName;
         var realm = domain.RealmName;
         var syncedAt = DateTime.UtcNow;
+        var fullUserSync = trigger == DirectorySyncTrigger.Manual;
 
         _logger.LogInformation(
-            "[DirectorySync] LDAP refresh then Keycloak→Mongo sync started domain={DomainId} realm={Realm} trigger={Trigger}",
-            resolvedDomainId, realm, trigger);
+            "[DirectorySync] LDAP refresh then Keycloak→Mongo sync started domain={DomainId} realm={Realm} trigger={Trigger} fullUserSync={FullUserSync}",
+            resolvedDomainId, realm, trigger, fullUserSync);
 
         try
         {
-            await _keycloakService.SyncLdapFederationAsync(realm, cancellationToken);
+            await _keycloakService.SyncLdapFederationAsync(realm, fullUserSync, cancellationToken);
 
             var kcGroups = await _keycloakService.ListRealmGroupsAsync(realm, cancellationToken);
             _logger.LogInformation(

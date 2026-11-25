@@ -9,16 +9,8 @@
 # Devre dışı servisler "ankarabt-disabled" profilinde; bu profil verilmeden başlamazlar.
 
 services:
-  # Docker Hub ve Quay minio/minio 2026'da kapandı. Chainguard aynı sunucu komutunu çalıştırır.
-  minio:
-    image: cgr.dev/chainguard/minio:latest
-    user: "0:0"
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
-      start_period: 20s
+  # Nesne deposu temel dosyadaki sabit Silo sürümüdür. Bu override imajı ve sağlık kontrolünü ezmez.
+  # Portalda çalışan canlı depo bu dosyayla yeniden başlatılmaz.
 
   # Redmine'ın postgres konteyneri "postgres" adını kullanıyor. Servis adı postgres kalır
   # (Keycloak JDBC hostname'i); yalnızca konteyner adı değişir.

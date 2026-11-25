@@ -1,0 +1,344 @@
+[
+  {
+    "formName": "Müşteriler",
+    "formCode": "crm-accounts-form",
+    "description": "CRM müşteri duvarı ve kartı. Kişiler, fırsatlar ve görüşmeler kartın içindedir.",
+    "datasetName": "crm_accounts",
+    "isActive": true,
+    "sideMenuConfig": { "enabled": false },
+    "listConfig": {
+      "enableSearch": true,
+      "defaultSortBy": "name",
+      "defaultSortOrder": "asc",
+      "mine": { "field": "owner", "default": false },
+      "listQuery": { "name": "wall", "parameters": { "today": "$now" } },
+      "listView": {
+        "mode": "default",
+        "presentation": "cards",
+        "card": {
+          "imageField": "logo",
+          "titleFields": ["name"],
+          "lineFields": ["openCount", "daysSinceActivity"],
+          "cornerField": "status",
+          "virtualFields": [
+            { "name": "openCount", "title": "Açık fırsat", "emptyText": "0" },
+            { "name": "daysSinceActivity", "title": "Son temas", "suffix": " gün", "emptyText": "Temas yok" }
+          ]
+        }
+      },
+      "columns": [
+        { "fieldName": "name", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "shortName", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "sector", "visible": true, "order": 3, "sortable": true, "filterable": true },
+        { "fieldName": "status", "visible": true, "order": 4, "sortable": true, "filterable": true },
+        { "fieldName": "owner", "visible": true, "order": 5, "sortable": false, "filterable": false }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["name", "shortName", "logo", "sector", "status", "owner", "workspaceIds", "note"],
+      "fieldOrder": ["name", "shortName", "logo", "sector", "status", "owner", "workspaceIds", "note"],
+      "groupOrder": ["Kimlik"],
+      "summaryFields": ["name", "status"],
+      "fieldDefaults": { "owner": "$user" },
+      "library": { "idField": "diFolderId", "nameField": "shortName" },
+      "tabs": [
+        { "title": "Kimlik", "groups": ["Kimlik"] },
+        { "title": "Kişiler", "lines": "contacts" },
+        { "title": "Fırsatlar", "lines": "opportunities" },
+        { "title": "Görüşmeler", "lines": "activities" },
+        { "title": "Kütüphane", "library": true }
+      ],
+      "fieldLayout": {
+        "name": { "columnSpan": 8, "group": "Kimlik" },
+        "shortName": { "columnSpan": 4, "group": "Kimlik" },
+        "logo": { "columnSpan": 12, "group": "Kimlik" },
+        "sector": { "columnSpan": 6, "group": "Kimlik" },
+        "status": { "columnSpan": 6, "group": "Kimlik" },
+        "owner": { "columnSpan": 6, "group": "Kimlik" },
+        "workspaceIds": { "columnSpan": 12, "group": "Kimlik" },
+        "note": { "columnSpan": 12, "group": "Kimlik", "textWidget": "textarea" }
+      },
+      "relationFieldConfig": {
+        "workspaceIds": { "idField": "__dataId", "displayField": "name" }
+      },
+      "relatedLists": [
+        {
+          "key": "contacts",
+          "dataset": "crm_contacts",
+          "linkField": "accountId",
+          "title": "Kişiler",
+          "addLabel": "Kişi ekle",
+          "emptyText": "Bu müşterinin kişisi yok.",
+          "columns": [
+            { "field": "name", "title": "Ad" },
+            { "field": "role", "title": "Rol" },
+            { "field": "phone", "title": "Telefon" },
+            { "field": "email", "title": "E-posta" }
+          ],
+          "visibleFields": ["name", "role", "phone", "email"],
+          "groupOrder": ["Kişi"],
+          "fieldLayout": {
+            "name": { "columnSpan": 6, "group": "Kişi" },
+            "role": { "columnSpan": 6, "group": "Kişi" },
+            "phone": { "columnSpan": 6, "group": "Kişi" },
+            "email": { "columnSpan": 6, "group": "Kişi" }
+          }
+        },
+        {
+          "key": "opportunities",
+          "dataset": "crm_opportunities",
+          "linkField": "accountId",
+          "title": "Fırsatlar",
+          "addLabel": "Fırsat ekle",
+          "emptyText": "Bu müşterinin fırsatı yok.",
+          "columns": [
+            { "field": "subject", "title": "Konu" },
+            { "field": "stage", "title": "Aşama" },
+            { "field": "amount", "title": "Tutar", "format": "currency" },
+            { "field": "closeDate", "title": "Kapanma" }
+          ],
+          "visibleFields": ["subject", "stage", "amount", "closeDate", "owner"],
+          "userFields": ["owner"],
+          "groupOrder": ["Fırsat"],
+          "fieldLayout": {
+            "subject": { "columnSpan": 12, "group": "Fırsat" },
+            "stage": { "columnSpan": 6, "group": "Fırsat" },
+            "amount": { "columnSpan": 6, "group": "Fırsat" },
+            "closeDate": { "columnSpan": 6, "group": "Fırsat" },
+            "owner": { "columnSpan": 6, "group": "Fırsat" }
+          }
+        },
+        {
+          "key": "activities",
+          "dataset": "crm_activities",
+          "linkField": "accountId",
+          "title": "Görüşmeler",
+          "presentation": "timeline",
+          "sortField": "occurredAt",
+          "addLabel": "Görüşme yaz",
+          "emptyText": "Bu müşterinin görüşmesi yok.",
+          "columns": [
+            { "field": "occurredAt", "title": "Tarih" },
+            { "field": "kind", "title": "Tür" },
+            { "field": "body", "title": "Metin" }
+          ],
+          "visibleFields": ["kind", "occurredAt", "place", "attendeeIds", "body", "nextAt", "contactId", "opportunityId"],
+          "groupOrder": ["Görüşme"],
+          "minutes": {
+            "whenField": "kind",
+            "whenValue": "meeting",
+            "pageField": "minutesId",
+            "placeField": "place",
+            "peopleField": "attendeeIds",
+            "accountField": "accountId",
+            "folderName": "Görüşme notları"
+          },
+          "fieldLayout": {
+            "kind": { "columnSpan": 6, "group": "Görüşme" },
+            "occurredAt": { "columnSpan": 6, "group": "Görüşme" },
+            "place": { "columnSpan": 6, "group": "Görüşme", "showWhen": { "field": "kind", "equals": "meeting" } },
+            "attendeeIds": { "columnSpan": 12, "group": "Görüşme", "showWhen": { "field": "kind", "equals": "meeting" }, "choiceWidget": "select" },
+            "body": { "columnSpan": 12, "group": "Görüşme", "textWidget": "textarea" },
+            "nextAt": { "columnSpan": 6, "group": "Görüşme" },
+            "contactId": { "columnSpan": 6, "group": "Görüşme" },
+            "opportunityId": { "columnSpan": 6, "group": "Görüşme" }
+          },
+          "relationFieldConfig": {
+            "contactId": { "idField": "__dataId", "displayField": "name" },
+            "opportunityId": { "idField": "__dataId", "displayField": "subject" },
+            "attendeeIds": { "idField": "__dataId", "displayField": "name", "filterField": "accountId", "filterFrom": "accountId" }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "formName": "Kişiler",
+    "formCode": "crm-contacts-form",
+    "description": "CRM kişileri. Görüşme bu karttan da yazılır ve müşteri alanı kişiden kopyalanır.",
+    "datasetName": "crm_contacts",
+    "isActive": true,
+    "sideMenuConfig": { "enabled": false },
+    "listConfig": {
+      "enableSearch": true,
+      "defaultSortBy": "name",
+      "defaultSortOrder": "asc",
+      "columns": [
+        { "fieldName": "name", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "accountId", "visible": true, "order": 2, "sortable": false, "filterable": true, "displayField": "name" },
+        { "fieldName": "role", "visible": true, "order": 3, "sortable": true, "filterable": true },
+        { "fieldName": "phone", "visible": true, "order": 4, "sortable": false, "filterable": true },
+        { "fieldName": "email", "visible": true, "order": 5, "sortable": false, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["accountId", "name", "role", "phone", "email"],
+      "fieldOrder": ["accountId", "name", "role", "phone", "email"],
+      "groupOrder": ["Kişi"],
+      "summaryFields": ["name"],
+      "tabs": [
+        { "title": "Kişi", "groups": ["Kişi"] },
+        { "title": "Görüşmeler", "lines": "activities" }
+      ],
+      "fieldLayout": {
+        "accountId": { "columnSpan": 12, "group": "Kişi" },
+        "name": { "columnSpan": 6, "group": "Kişi" },
+        "role": { "columnSpan": 6, "group": "Kişi" },
+        "phone": { "columnSpan": 6, "group": "Kişi" },
+        "email": { "columnSpan": 6, "group": "Kişi" }
+      },
+      "relationFieldConfig": {
+        "accountId": { "idField": "__dataId", "displayField": "name" }
+      },
+      "relatedLists": [
+        {
+          "key": "activities",
+          "dataset": "crm_activities",
+          "linkField": "contactId",
+          "defaultsFromParent": ["accountId"],
+          "title": "Görüşmeler",
+          "presentation": "timeline",
+          "sortField": "occurredAt",
+          "addLabel": "Görüşme yaz",
+          "emptyText": "Bu kişinin görüşmesi yok.",
+          "columns": [
+            { "field": "occurredAt", "title": "Tarih" },
+            { "field": "kind", "title": "Tür" },
+            { "field": "body", "title": "Metin" }
+          ],
+          "visibleFields": ["accountId", "kind", "occurredAt", "place", "attendeeIds", "body", "nextAt", "opportunityId"],
+          "groupOrder": ["Görüşme"],
+          "minutes": {
+            "whenField": "kind",
+            "whenValue": "meeting",
+            "pageField": "minutesId",
+            "placeField": "place",
+            "peopleField": "attendeeIds",
+            "accountField": "accountId",
+            "folderName": "Görüşme notları"
+          },
+          "fieldLayout": {
+            "accountId": { "columnSpan": 12, "group": "Görüşme" },
+            "kind": { "columnSpan": 6, "group": "Görüşme" },
+            "occurredAt": { "columnSpan": 6, "group": "Görüşme" },
+            "place": { "columnSpan": 6, "group": "Görüşme", "showWhen": { "field": "kind", "equals": "meeting" } },
+            "attendeeIds": { "columnSpan": 12, "group": "Görüşme", "showWhen": { "field": "kind", "equals": "meeting" }, "choiceWidget": "select" },
+            "body": { "columnSpan": 12, "group": "Görüşme", "textWidget": "textarea" },
+            "nextAt": { "columnSpan": 6, "group": "Görüşme" },
+            "opportunityId": { "columnSpan": 6, "group": "Görüşme" }
+          },
+          "relationFieldConfig": {
+            "accountId": { "idField": "__dataId", "displayField": "name" },
+            "opportunityId": { "idField": "__dataId", "displayField": "subject" },
+            "attendeeIds": { "idField": "__dataId", "displayField": "name", "filterField": "accountId", "filterFrom": "accountId" }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "formName": "Fırsatlar",
+    "formCode": "crm-opportunities-form",
+    "description": "CRM fırsatları. Varsayılan yüzey aşama panosudur. Kart kolon değişince aşama yazılır.",
+    "datasetName": "crm_opportunities",
+    "isActive": true,
+    "sideMenuConfig": { "enabled": false },
+    "listConfig": {
+      "enableSearch": true,
+      "defaultSortBy": "closeDate",
+      "defaultSortOrder": "asc",
+      "mine": { "field": "owner", "default": true },
+      "listView": {
+        "mode": "default",
+        "presentation": "board",
+        "board": {
+          "groupField": "stage",
+          "titleField": "subject",
+          "amountField": "amount",
+          "subtitleField": "accountId"
+        }
+      },
+      "columns": [
+        { "fieldName": "subject", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "accountId", "visible": true, "order": 2, "sortable": false, "filterable": true, "displayField": "name" },
+        { "fieldName": "stage", "visible": true, "order": 3, "sortable": true, "filterable": true },
+        { "fieldName": "amount", "visible": true, "order": 4, "sortable": true, "filterable": false, "format": { "type": "currency", "decimalPlaces": 2, "thousandSeparator": true, "currencySymbol": "₺" } },
+        { "fieldName": "closeDate", "visible": true, "order": 5, "sortable": true, "filterable": true },
+        { "fieldName": "owner", "visible": true, "order": 6, "sortable": false, "filterable": false }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["accountId", "subject", "stage", "amount", "closeDate", "owner"],
+      "fieldOrder": ["accountId", "subject", "stage", "amount", "closeDate", "owner"],
+      "groupOrder": ["Fırsat"],
+      "summaryFields": ["subject", "stage"],
+      "fieldDefaults": { "owner": "$user" },
+      "library": {
+        "idField": "diFolderId",
+        "nameField": "shortName",
+        "viaField": "accountId",
+        "viaDataset": "crm_accounts"
+      },
+      "tabs": [
+        { "title": "Fırsat", "groups": ["Fırsat"] },
+        { "title": "Görüşmeler", "lines": "activities" },
+        { "title": "Kütüphane", "library": true }
+      ],
+      "fieldLayout": {
+        "accountId": { "columnSpan": 12, "group": "Fırsat" },
+        "subject": { "columnSpan": 12, "group": "Fırsat" },
+        "stage": { "columnSpan": 6, "group": "Fırsat" },
+        "amount": { "columnSpan": 6, "group": "Fırsat" },
+        "closeDate": { "columnSpan": 6, "group": "Fırsat" },
+        "owner": { "columnSpan": 6, "group": "Fırsat" }
+      },
+      "relationFieldConfig": {
+        "accountId": { "idField": "__dataId", "displayField": "name" }
+      },
+      "relatedLists": [
+        {
+          "key": "activities",
+          "dataset": "crm_activities",
+          "linkField": "opportunityId",
+          "defaultsFromParent": ["accountId"],
+          "title": "Görüşmeler",
+          "presentation": "timeline",
+          "sortField": "occurredAt",
+          "addLabel": "Görüşme yaz",
+          "emptyText": "Bu fırsatın görüşmesi yok.",
+          "columns": [
+            { "field": "occurredAt", "title": "Tarih" },
+            { "field": "kind", "title": "Tür" },
+            { "field": "body", "title": "Metin" }
+          ],
+          "visibleFields": ["accountId", "kind", "occurredAt", "place", "attendeeIds", "body", "nextAt", "contactId"],
+          "groupOrder": ["Görüşme"],
+          "minutes": {
+            "whenField": "kind",
+            "whenValue": "meeting",
+            "pageField": "minutesId",
+            "placeField": "place",
+            "peopleField": "attendeeIds",
+            "accountField": "accountId",
+            "folderName": "Görüşme notları"
+          },
+          "fieldLayout": {
+            "accountId": { "columnSpan": 12, "group": "Görüşme" },
+            "kind": { "columnSpan": 6, "group": "Görüşme" },
+            "occurredAt": { "columnSpan": 6, "group": "Görüşme" },
+            "place": { "columnSpan": 6, "group": "Görüşme", "showWhen": { "field": "kind", "equals": "meeting" } },
+            "attendeeIds": { "columnSpan": 12, "group": "Görüşme", "showWhen": { "field": "kind", "equals": "meeting" }, "choiceWidget": "select" },
+            "body": { "columnSpan": 12, "group": "Görüşme", "textWidget": "textarea" },
+            "nextAt": { "columnSpan": 6, "group": "Görüşme" },
+            "contactId": { "columnSpan": 6, "group": "Görüşme" }
+          },
+          "relationFieldConfig": {
+            "accountId": { "idField": "__dataId", "displayField": "name" },
+            "contactId": { "idField": "__dataId", "displayField": "name" },
+            "attendeeIds": { "idField": "__dataId", "displayField": "name", "filterField": "accountId", "filterFrom": "accountId" }
+          }
+        }
+      ]
+    }
+  }
+]

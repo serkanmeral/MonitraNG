@@ -80,6 +80,7 @@
         "sicil",
         "ad",
         "soyad",
+        "tcKimlikNo",
         "cinsiyet",
         "dogumTarihi",
         "iseGiris",
@@ -92,6 +93,7 @@
         "sicil",
         "ad",
         "soyad",
+        "tcKimlikNo",
         "cinsiyet",
         "dogumTarihi",
         "iseGiris",
@@ -135,6 +137,10 @@
           "group": "Kimlik"
         },
         "soyad": {
+          "columnSpan": 6,
+          "group": "Kimlik"
+        },
+        "tcKimlikNo": {
           "columnSpan": 6,
           "group": "Kimlik"
         },

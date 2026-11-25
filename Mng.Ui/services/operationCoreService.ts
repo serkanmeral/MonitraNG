@@ -27,6 +27,7 @@ import type {
   OcTimelineEntry,
   OcTimelinePage,
   OcWorkItemCard,
+  OcWorkItemLabelChip,
   OcCreateWorkItemLinkRequest,
   OcWorkItemLink,
   OcWorkItemLinkSummary,
@@ -2180,6 +2181,8 @@ function mapWorkItemCard(raw: Record<string, unknown>): OcWorkItemCard {
     typeId: pickStr(raw, 'typeId', 'TypeId'),
     sprintId: pickStr(raw, 'sprintId', 'SprintId') ?? null,
     childCount: Number(raw.childCount ?? raw.ChildCount ?? 0) || 0,
+    parentItemId: pickStr(raw, 'parentItemId', 'ParentItemId') ?? null,
+    parentKey: pickStr(raw, 'parentKey', 'ParentKey') ?? null,
     dueDate: pickStr(raw, 'dueDate', 'DueDate') ?? null,
     createdAt: pickStr(raw, 'createdAt', 'CreatedAt') ?? null,
     createdBy: pickStr(raw, 'createdBy', 'CreatedBy') ?? null,
@@ -2189,7 +2192,26 @@ function mapWorkItemCard(raw: Record<string, unknown>): OcWorkItemCard {
     sla: mapSlaSnapshot(raw.sla ?? raw.Sla),
     fields,
     fieldDisplays: fieldDisplays && Object.keys(fieldDisplays).length > 0 ? fieldDisplays : undefined,
+    labels: mapLabelChips(raw.labels ?? raw.Labels),
   };
+}
+
+function mapLabelChips(raw: unknown): OcWorkItemLabelChip[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const chips: OcWorkItemLabelChip[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const row = item as Record<string, unknown>;
+    const id = pickStr(row, 'id', 'Id');
+    const name = pickStr(row, 'name', 'Name');
+    if (!id || !name) continue;
+    chips.push({
+      id,
+      name,
+      color: pickStr(row, 'color', 'Color') ?? null,
+    });
+  }
+  return chips.length > 0 ? chips : undefined;
 }
 
 function mapSlaSnapshot(raw: unknown): OcSlaSnapshot | null {
@@ -2351,6 +2373,7 @@ function mapQueryExecuteResponse(raw: Record<string, unknown>): OcQueryExecuteRe
     skip: Number(raw.skip ?? raw.Skip ?? 0),
     take: Number(raw.take ?? raw.Take ?? 0),
     total: Number(raw.total ?? raw.Total ?? 0),
+    hierarchy: Boolean(raw.hierarchy ?? raw.Hierarchy ?? false),
     people: parsePeopleMap(raw.people ?? raw.People),
     groups: parsePeopleMap(raw.groups ?? raw.Groups),
   };
@@ -2427,6 +2450,9 @@ export async function ocGetBoardListPage(
   const sprintScope = request.sprintScope?.trim();
   if (sprintScope && sprintScope !== 'all') {
     body.sprintScope = sprintScope;
+  }
+  if (request.parentItemId?.trim()) {
+    body.parentItemId = request.parentItemId.trim();
   }
 
   const raw = (await fetchFromOperations(

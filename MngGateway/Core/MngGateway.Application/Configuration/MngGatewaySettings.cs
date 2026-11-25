@@ -62,6 +62,7 @@ public class BackendServices
     public string MngWorkflow { get; set; } = "http://mngworkflow:5085";
     public string MngAlarm { get; set; } = "http://mngalarm:5087";
     public string MngOperations { get; set; } = "http://mngoperations:5086";
+    public string MngExtensions { get; set; } = "http://mngextensions:5092";
     public string KeyCloak { get; set; } = "http://keycloak:8080";
 }
 

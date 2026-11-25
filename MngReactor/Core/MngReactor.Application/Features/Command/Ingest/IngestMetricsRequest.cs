@@ -23,4 +23,6 @@ public record IngestMetric
     public required string CollectibleCode { get; init; }
     public required object Value { get; init; }
     public string? Unit { get; init; }
+    /// <summary>Series key: container name, disk mount, or network interface.</summary>
+    public string? Subject { get; init; }
 }

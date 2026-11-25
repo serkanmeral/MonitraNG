@@ -1,8 +1,8 @@
 {
   "code": "software",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "name": "Yazılım geliştirme",
-  "description": "Geliştirme ve test akışı. Üst iş ve iş tipleri.",
+  "description": "Geliştirme, bekleme ve test akışı. Üst iş ve iş tipleri.",
   "suggestedWorkspaceType": "team",
   "suggestedPrefix": "YZG",
   "states": [
@@ -10,6 +10,7 @@
     { "key": "state.dev", "name": "Geliştirmede", "category": "in_progress", "color": "primary" },
     { "key": "state.review", "name": "İncelemede", "category": "in_progress", "color": "info" },
     { "key": "state.test", "name": "Testte", "category": "in_progress", "color": "warning" },
+    { "key": "state.waiting", "name": "Beklemede", "category": "in_progress", "color": "warning" },
     { "key": "state.done", "name": "Tamamlandı", "category": "closed", "color": "success" },
     { "key": "state.rejected", "name": "Reddedildi", "category": "closed", "color": "error" }
   ],
@@ -24,9 +25,14 @@
         { "key": "transition.rejectNew", "fromStateKey": "state.new", "toStateKey": "state.rejected", "label": "Reddet", "requireComment": true },
         { "key": "transition.test", "fromStateKey": "state.dev", "toStateKey": "state.test", "label": "Teste gönder", "requiredFields": ["assignee"] },
         { "key": "transition.rejectDev", "fromStateKey": "state.dev", "toStateKey": "state.rejected", "label": "Reddet", "requireComment": true },
+        { "key": "transition.waitDev", "fromStateKey": "state.dev", "toStateKey": "state.waiting", "label": "Beklet", "requireComment": true },
         { "key": "transition.testFail", "fromStateKey": "state.test", "toStateKey": "state.dev", "label": "Testi geçemedi", "requiredFields": ["assignee"], "requireComment": true },
         { "key": "transition.complete", "fromStateKey": "state.test", "toStateKey": "state.done", "label": "Tamamla" },
         { "key": "transition.rejectTest", "fromStateKey": "state.test", "toStateKey": "state.rejected", "label": "Reddet", "requireComment": true },
+        { "key": "transition.waitTest", "fromStateKey": "state.test", "toStateKey": "state.waiting", "label": "Beklet", "requireComment": true },
+        { "key": "transition.resumeDev", "fromStateKey": "state.waiting", "toStateKey": "state.dev", "label": "Geliştirmeye dön", "requiredFields": ["assignee"] },
+        { "key": "transition.resumeTest", "fromStateKey": "state.waiting", "toStateKey": "state.test", "label": "Teste dön", "requiredFields": ["assignee"] },
+        { "key": "transition.rejectWait", "fromStateKey": "state.waiting", "toStateKey": "state.rejected", "label": "Reddet", "requireComment": true },
         { "key": "transition.reopen", "fromStateKey": "state.done", "toStateKey": "state.new", "label": "Yeniden aç", "requiredFields": ["assignee"] },
         { "key": "transition.reopenRejected", "fromStateKey": "state.rejected", "toStateKey": "state.new", "label": "Yeniden aç", "requiredFields": ["assignee"] }
       ]
@@ -55,7 +61,7 @@
       "flowKey": "flow.default",
       "formKey": "form.default",
       "typeKey": "type.work",
-      "columnStateKeys": ["state.new", "state.dev", "state.test", "state.done", "state.rejected"],
+      "columnStateKeys": ["state.new", "state.dev", "state.test", "state.waiting", "state.done", "state.rejected"],
       "visibleFields": ["key", "title", "stateId", "assignee", "priorityId", "storyPoints"],
       "listColumns": [
         { "key": "key", "label": "No" },
@@ -89,9 +95,14 @@
         "transition.rejectNew",
         "transition.test",
         "transition.rejectDev",
+        "transition.waitDev",
         "transition.testFail",
         "transition.complete",
         "transition.rejectTest",
+        "transition.waitTest",
+        "transition.resumeDev",
+        "transition.resumeTest",
+        "transition.rejectWait",
         "transition.reopen",
         "transition.reopenRejected"
       ]

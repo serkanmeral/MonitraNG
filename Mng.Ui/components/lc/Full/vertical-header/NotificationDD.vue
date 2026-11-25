@@ -88,6 +88,7 @@ const KNOWN_TYPES = new Set([
   'AlarmRaised',
   'AlarmUpdated',
   'AlarmResolved',
+  'CrmActivityDue',
 ]);
 
 function typeLabel(type?: string | null): string {

@@ -1,6 +1,7 @@
 using MngKeeper.Application.Interfaces;
 using MngKeeper.Application.Features.Domain.Commands.CreateDomain;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Configuration;
 using System.Net.Http.Headers;
@@ -637,6 +638,106 @@ namespace MngKeeper.Infrastructure.Services
             {
                 _logger.LogError(ex, "Error getting user attributes for {Username} in realm {RealmName}", username, realmName);
                 return null;
+            }
+        }
+
+        public async Task<KeycloakUserAttributeBag?> GetUserAttributeBagByIdAsync(string realmName, string userId)
+        {
+            try
+            {
+                await EnsureAdminTokenAsync();
+                _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _adminToken);
+                var response = await _httpClient.GetAsync(BuildEndpointPath($"admin/realms/{realmName}/users/{userId}"));
+                if (!response.IsSuccessStatusCode)
+                {
+                    return null;
+                }
+
+                var json = await response.Content.ReadAsStringAsync();
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+                var bag = new KeycloakUserAttributeBag
+                {
+                    FirstName = root.TryGetProperty("firstName", out var first) ? first.GetString() : null,
+                    LastName = root.TryGetProperty("lastName", out var last) ? last.GetString() : null,
+                    Username = root.TryGetProperty("username", out var name) ? name.GetString() : null
+                };
+                if (root.TryGetProperty("attributes", out var attributes) && attributes.ValueKind == JsonValueKind.Object)
+                {
+                    foreach (var attr in attributes.EnumerateObject())
+                    {
+                        if (attr.Value.ValueKind == JsonValueKind.Array && attr.Value.GetArrayLength() > 0)
+                            bag.Attributes[attr.Name] = attr.Value[0].GetString() ?? string.Empty;
+                        else if (attr.Value.ValueKind == JsonValueKind.String)
+                            bag.Attributes[attr.Name] = attr.Value.GetString() ?? string.Empty;
+                    }
+                }
+                return bag;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error reading attributes for user {UserId} in realm {RealmName}", userId, realmName);
+                return null;
+            }
+        }
+
+        public async Task<bool> MergeUserAttributesAsync(
+            string realmName,
+            string userId,
+            IReadOnlyDictionary<string, string?> updates)
+        {
+            try
+            {
+                await EnsureAdminTokenAsync();
+                _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _adminToken);
+                var path = BuildEndpointPath($"admin/realms/{realmName}/users/{userId}");
+                var response = await _httpClient.GetAsync(path);
+                if (!response.IsSuccessStatusCode)
+                {
+                    return false;
+                }
+
+                var json = await response.Content.ReadAsStringAsync();
+                var user = JsonNode.Parse(json)?.AsObject();
+                if (user == null)
+                {
+                    return false;
+                }
+
+                user.Remove("access");
+                var attributes = user["attributes"] as JsonObject ?? new JsonObject();
+                foreach (var update in updates)
+                {
+                    if (update.Value == null)
+                    {
+                        attributes.Remove(update.Key);
+                    }
+                    else
+                    {
+                        attributes[update.Key] = new JsonArray(update.Value);
+                    }
+                }
+                user["attributes"] = attributes;
+
+                var content = new StringContent(user.ToJsonString(), Encoding.UTF8, "application/json");
+                var put = await _httpClient.PutAsync(path, content);
+                if (!put.IsSuccessStatusCode)
+                {
+                    var error = await put.Content.ReadAsStringAsync();
+                    _logger.LogError(
+                        "Failed to merge attributes for user {UserId} in realm {RealmName}. Status: {Status}. {Error}",
+                        userId,
+                        realmName,
+                        put.StatusCode,
+                        error);
+                    return false;
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error merging attributes for user {UserId} in realm {RealmName}", userId, realmName);
+                return false;
             }
         }
 
@@ -1409,7 +1510,7 @@ namespace MngKeeper.Infrastructure.Services
                 .ToList();
         }
 
-        public async Task SyncLdapFederationAsync(string realmName, CancellationToken cancellationToken = default)
+        public async Task SyncLdapFederationAsync(string realmName, bool fullUserSync, CancellationToken cancellationToken = default)
         {
             await EnsureAdminTokenAsync();
             _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _adminToken);
@@ -1457,10 +1558,12 @@ namespace MngKeeper.Infrastructure.Services
                         cancellationToken);
                 }
 
+                var userSyncAction = fullUserSync ? "triggerFullSync" : "triggerChangedUsersSync";
+                var userSyncLabel = fullUserSync ? "all users" : "changed users";
                 await PostLdapSyncAsync(
                     realmName,
-                    $"admin/realms/{realmName}/user-storage/{storageId}/sync?action=triggerChangedUsersSync",
-                    $"changed users on '{storageName}'",
+                    $"admin/realms/{realmName}/user-storage/{storageId}/sync?action={userSyncAction}",
+                    $"{userSyncLabel} on '{storageName}'",
                     cancellationToken);
             }
         }

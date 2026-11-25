@@ -56,6 +56,7 @@ interface ChartConfig {
   }>;
   // For grouped/stacked charts
   groupBy?: string; // Field to group by (e.g., "publisher", "author")
+  seriesBy?: string;
   aggregate?: {
     field: string; // Field to aggregate (e.g., "price", "pageCount")
     function: 'sum' | 'avg' | 'count' | 'min' | 'max'; // Aggregation function
@@ -83,6 +84,7 @@ const chartConfig = computed((): ChartConfig => {
     xAxis: config?.xAxis || {},
     yAxis: config?.yAxis || {},
     series: config?.series || [],
+    seriesBy: config?.seriesBy,
     groupBy: config?.groupBy,
     aggregate: config?.aggregate,
     options: {
@@ -106,6 +108,24 @@ const chartSeries = computed(() => {
 
   const data = props.data.data;
   const cfg = chartConfig.value;
+
+  if (cfg.seriesBy && cfg.type !== 'pie' && cfg.type !== 'donut' && cfg.type !== 'radialBar') {
+    const skip = new Set(['timestamp', 'Timestamp', 'value', 'Value', 'meta', 'Meta', '_id', '__dataId']);
+    const fields: string[] = [];
+    for (const row of data) {
+      for (const key of Object.keys(row)) {
+        if (!skip.has(key) && !fields.includes(key)) fields.push(key);
+      }
+    }
+    return fields.map((field) => ({
+      name: field,
+      data: data.map((item: any) => {
+        const value = item[field];
+        if (value == null || value === '') return null;
+        return typeof value === 'number' ? value : Number(value);
+      }),
+    }));
+  }
 
   // Pie and Donut charts need special format (array of numbers)
   if (cfg.type === 'pie' || cfg.type === 'donut') {
@@ -551,6 +571,12 @@ function groupAndAggregate(
 }
 
 const lbl = (key: string) => props.t?.(`widgets.chart.${key}`) || key;
+
+const headlines = computed(() => {
+  const rows = (props.data as { summary?: Array<{ label?: string; text?: string }> } | null)?.summary;
+  if (!Array.isArray(rows)) return [];
+  return rows.filter((row) => row?.text);
+});
 </script>
 
 <template>
@@ -579,15 +605,23 @@ const lbl = (key: string) => props.t?.(`widgets.chart.${key}`) || key;
           <div class="text-body-1 mt-2">{{ lbl('noData') }}</div>
         </div>
 
-        <!-- Chart: key ensures re-mount when type changes (line/bar/area vs pie/donut use different series shape) -->
-        <apexchart
-          v-else
-          :key="`${chartConfig.type}-${widget.dataId || widget.__dataId || '0'}`"
-          :type="chartConfig.type"
-          :height="chartConfig.height || 350"
-          :options="chartOptions"
-          :series="chartSeries"
-        />
+        <template v-else>
+          <div v-if="headlines.length" class="d-flex flex-wrap ga-4 px-1 pb-2">
+            <div v-for="(line, index) in headlines" :key="`${line.label}-${index}`">
+              <div v-if="line.label" class="text-caption text-medium-emphasis">{{ line.label }}</div>
+              <div class="text-subtitle-1 font-weight-medium">{{ line.text }}</div>
+            </div>
+          </div>
+
+          <!-- Chart: key ensures re-mount when type changes (line/bar/area vs pie/donut use different series shape) -->
+          <apexchart
+            :key="`${chartConfig.type}-${widget.dataId || widget.__dataId || '0'}`"
+            :type="chartConfig.type"
+            :height="chartConfig.height || 350"
+            :options="chartOptions"
+            :series="chartSeries"
+          />
+        </template>
       </v-card-text>
     </v-card>
   </div>

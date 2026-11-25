@@ -29,7 +29,9 @@ const widgetStore = useWidgetStore();
 const orgStore = useOrganizationStore();
 const assetTypeStore = useAssetTypeDefinitionsStore();
 
-type AssetScope = 'byType' | 'manual';
+type AssetScope = 'byType' | 'manual' | 'surface';
+type WidgetKind = 'chart' | 'card' | 'map' | 'gauge' | 'table';
+type ValueUnit = 'raw' | 'percent' | 'mib' | 'gib';
 const step = ref(1);
 
 const TIME_RANGE_OPTIONS = [
@@ -50,10 +52,22 @@ const REFRESH_OPTIONS = [
 ] as const;
 const assetScope = ref<AssetScope>('byType');
 const assetTypeId = ref<string>('');
+const assetTypeIds = ref<string[]>([]);
 const selectedAssetIds = ref<string[]>([]);
 const collectibleCode = ref<string>('');
-const widgetType = ref<'chart' | 'card' | 'map' | 'gauge'>('chart');
+const compareCode = ref<string>('');
+const widgetType = ref<WidgetKind>('chart');
 const chartType = ref<'line' | 'bar' | 'area' | 'pie' | 'donut'>('line');
+const seriesBySubject = ref(false);
+const usedFree = ref(false);
+const valueUnit = ref<ValueUnit>('raw');
+const tableCodes = ref<string[]>([]);
+const VALUE_UNITS: Array<{ value: ValueUnit; divisor: number; label: string }> = [
+  { value: 'raw', divisor: 0, label: '' },
+  { value: 'percent', divisor: 0, label: '%' },
+  { value: 'mib', divisor: 1024 ** 2, label: 'MiB' },
+  { value: 'gib', divisor: 1024 ** 3, label: 'GiB' },
+];
 const timeRangeMinutes = ref<number | null>(60);
 const limit = ref(500);
 const refreshIntervalSeconds = ref<number>(60);
@@ -120,14 +134,19 @@ const allAssets = computed(() => {
 });
 
 // Asset type'a göre asset listesi
-watch(assetTypeId, async (id) => {
-  if (!id) {
+watch(assetTypeIds, async (ids) => {
+  const typeIds = (ids ?? []).filter((id) => !!id);
+  assetTypeId.value = typeIds[0] ?? '';
+  if (typeIds.length === 0) {
     assetsByType.value = [];
     return;
   }
   try {
+    const typeFilter = typeIds.length === 1
+      ? `type:eq:${typeIds[0]}`
+      : `type:in:[${typeIds.map((id) => `"${id}"`).join(',')}]`;
     const res = await fetchFromDataGateway(
-      `/api/v1/data/mon_assets?filter=type:eq:${encodeURIComponent(id)},status:eq:active&limit=500`
+      `/api/v1/data/mon_assets?filter=${encodeURIComponent(`${typeFilter},status:eq:active`)}&limit=500`
     );
     const arr = Array.isArray(res) ? res : res?.items ?? res?.data ?? [];
     assetsByType.value = arr;
@@ -162,12 +181,17 @@ function collectibleLabel(code: string): string {
 // Collectible listesi (görünen ad: collectibleLabel)
 const collectibleOptions = computed(() => {
   let raw: Array<{ code: string; name?: string }> = [];
-  if (assetScope.value === 'byType' && assetTypeId.value) {
-    const type = assetTypeStore.types.find((t) => t.__dataId === assetTypeId.value);
-    raw = (type?.collectibles ?? []).map((c) => ({
-      code: typeof c === 'string' ? c : (c as any).code ?? (c as any).name ?? '',
-      name: typeof c === 'object' && c && (c as any).name ? (c as any).name : undefined,
-    })).filter((c) => c.code);
+  if ((assetScope.value === 'byType' || assetScope.value === 'surface') && assetTypeIds.value.length > 0) {
+    const selected = new Set(assetTypeIds.value);
+    raw = assetTypeStore.types
+      .filter((type) => selected.has(type.__dataId))
+      .flatMap((type) => (type?.collectibles ?? []).map((c) => ({
+        code: typeof c === 'string' ? c : (c as any).code ?? (c as any).name ?? '',
+        name: typeof c === 'object' && c && (c as any).name ? (c as any).name : undefined,
+      })))
+      .filter((c) => c.code);
+    const seen = new Set<string>();
+    raw = raw.filter((c) => (seen.has(c.code) ? false : (seen.add(c.code), true)));
   }
   if (assetScope.value === 'manual' && selectedAssetIds.value.length > 0) {
     const codes = new Set<string>();
@@ -229,7 +253,7 @@ function isAssetSelected(id: string) {
 
 function canGoNextStep(): boolean {
   if (step.value === 1) {
-    if (assetScope.value === 'byType') return !!assetTypeId.value;
+    if (assetScope.value === 'byType' || assetScope.value === 'surface') return assetTypeIds.value.length > 0;
     return selectedAssetIds.value.length > 0;
   }
   // Adım 2: Harita için collectible zorunlu değil; Chart/Card için Adım 3'te kontrol edilir
@@ -237,6 +261,10 @@ function canGoNextStep(): boolean {
   if (step.value === 3) {
     const base = !!title.value.trim() && !!name.value.trim();
     if (widgetType.value === 'map') return base;
+    if (widgetType.value === 'table') return base && tableCodes.value.length > 0;
+    if (usedFree.value && (chartType.value === 'pie' || chartType.value === 'donut')) {
+      return base && !!collectibleCode.value && !!compareCode.value;
+    }
     if (widgetType.value === 'gauge') return base && !!collectibleCode.value;
     return base && !!collectibleCode.value;
   }
@@ -271,11 +299,19 @@ function populateFromInitial() {
   if (!w?.config) return;
   const cfg = w.config as any;
   assetScope.value = (cfg.assetScope as AssetScope) || 'byType';
-  assetTypeId.value = cfg.assetTypeId ?? '';
+  assetTypeIds.value = Array.isArray(cfg.assetTypeIds)
+    ? cfg.assetTypeIds.filter((id: unknown) => typeof id === 'string' && id)
+    : (cfg.assetTypeId ? [cfg.assetTypeId] : []);
+  assetTypeId.value = assetTypeIds.value[0] ?? '';
   selectedAssetIds.value = Array.isArray(cfg.assetIds) ? [...cfg.assetIds] : [];
   collectibleCode.value = cfg.collectibleCode ?? '';
-  widgetType.value = (w.type === 'gauge' ? 'gauge' : w.type === 'map' ? 'map' : w.type === 'chart' ? 'chart' : 'card') as 'chart' | 'card' | 'map' | 'gauge';
+  compareCode.value = cfg.compareCode ?? '';
+  widgetType.value = (w.type === 'gauge' ? 'gauge' : w.type === 'map' ? 'map' : w.type === 'chart' ? 'chart' : w.type === 'table' ? 'table' : 'card') as WidgetKind;
   chartType.value = (cfg.type === 'bar' ? 'bar' : cfg.type === 'area' ? 'area' : cfg.type === 'pie' ? 'pie' : cfg.type === 'donut' ? 'donut' : 'line') as 'line' | 'bar' | 'area' | 'pie' | 'donut';
+  seriesBySubject.value = cfg.seriesBy === 'subject';
+  usedFree.value = cfg.presentation === 'usedFree';
+  valueUnit.value = (cfg.valueUnit as ValueUnit) || 'raw';
+  tableCodes.value = Array.isArray(cfg.metricColumns) ? cfg.metricColumns.map((column: any) => column.code).filter(Boolean) : [];
   timeRangeMinutes.value = cfg.timeRangeMinutes ?? 60;
   limit.value = cfg.limit ?? 500;
   refreshIntervalSeconds.value = cfg.refreshIntervalSeconds ?? 60;
@@ -306,14 +342,6 @@ function populateFromInitial() {
   name.value = w.name ?? '';
   description.value = w.description ?? '';
   category.value = (w.category as any)?.__dataId ?? (w.category as any)?.dataId ?? (typeof w.category === 'string' ? w.category : '') ?? '';
-  if (assetScope.value === 'byType' && assetTypeId.value) {
-    fetchFromDataGateway(
-      `/api/v1/data/mon_assets?filter=type:eq:${encodeURIComponent(assetTypeId.value)},status:eq:active&limit=500`
-    ).then((res) => {
-      const arr = Array.isArray(res) ? res : res?.items ?? res?.data ?? [];
-      assetsByType.value = arr;
-    }).catch(() => { assetsByType.value = []; });
-  }
 }
 
 watch(() => props.initial, (w) => {
@@ -329,6 +357,80 @@ onMounted(async () => {
   await widgetStore.ensureMonitoringCategory();
   if (props.initial) populateFromInitial();
 });
+
+function chartConfig() {
+  const unit = VALUE_UNITS.find((item) => item.value === valueUnit.value) ?? VALUE_UNITS[0];
+  const pie = chartType.value === 'pie' || chartType.value === 'donut';
+  const free = pie && usedFree.value;
+  const assetIds = resolvedAssetIds.value;
+  return {
+    type: chartType.value,
+    height: 300,
+    showHeadline: true,
+    ...(compareCode.value && !free ? { compareCode: compareCode.value } : {}),
+    ...(unit.divisor > 0 ? { valueDivisor: unit.divisor, valueUnit: valueUnit.value } : valueUnit.value === 'percent' ? { valueUnit: 'percent' } : {}),
+    xAxis: pie ? { field: 'label' } : { field: 'timestamp', label: mt('serverBakim.time', 'Zaman') },
+    yAxis: { field: 'value', label: unit.label || collectibleCode.value },
+    ...(free
+      ? {
+          presentation: 'usedFree',
+          compareCode: compareCode.value,
+          rootLabel: mt('serverBakim.diskRoot', 'kök'),
+          usedLabel: mt('serverBakim.diskUsed', 'dolu'),
+          freeLabel: mt('serverBakim.diskFree', 'boş'),
+          options: {
+            showLegend: true,
+            showDataLabels: true,
+            colors: ['#1565C0', '#BBDEFB', '#EF6C00', '#FFE0B2', '#2E7D32', '#C8E6C9'],
+          },
+        }
+      : seriesBySubject.value
+        ? { seriesBy: 'subject' }
+        : assetScope.value === 'byType' && !pie
+          ? { expandByAsset: true }
+          : isMultiSeries.value
+            ? {
+                multiSeries: true,
+                series: assetIds.map((id) => ({
+                  name: assetIdToName.value.get(id) ?? id,
+                  field: id,
+                  type: chartType.value,
+                })),
+              }
+            : {}),
+  };
+}
+
+function tableConfig() {
+  const metricColumns = tableCodes.value.map((code) => ({
+    code,
+    field: code.replace(/\./g, '_'),
+    title: collectibleLabel(code),
+    bytes: code.includes('memory'),
+    decimals: code.endsWith('cpu') || code.includes('.cpu') ? 1 : undefined,
+  }));
+  return {
+    presentation: 'latestColumns',
+    metricColumns,
+    itemValue: 'name',
+    density: 'comfortable',
+    columns: [
+      { key: 'name', title: mt('serverBakim.name', 'Ad'), sortable: true },
+      ...metricColumns.map((column) => ({
+        key: column.field,
+        title: column.title,
+        sortable: true,
+        ...(column.bytes
+          ? { format: 'bytes' }
+          : typeof column.decimals === 'number'
+            ? { format: 'number', formatOptions: { decimalPlaces: column.decimals } }
+            : {}),
+      })),
+    ],
+    sorting: { enabled: true, defaultSortBy: 'component_cpu', defaultSortOrder: 'desc' },
+    pagination: { enabled: true, itemsPerPage: 15 },
+  };
+}
 
 async function save() {
   if (!canGoNextStep()) return;
@@ -355,7 +457,8 @@ async function save() {
         monitoring: true,
         map: true,
         assetScope: assetScope.value,
-        assetTypeId: assetScope.value === 'byType' ? assetTypeId.value : undefined,
+        assetTypeId: assetScope.value === 'byType' ? assetTypeIds.value[0] : undefined,
+        assetTypeIds: assetScope.value === 'byType' && assetTypeIds.value.length ? [...assetTypeIds.value] : undefined,
         assetIds: assetIds.length > 0 ? assetIds : undefined,
         refreshIntervalSeconds: refreshIntervalSeconds.value || 0,
         defaultZoom: mapDefaultZoom.value,
@@ -373,12 +476,14 @@ async function save() {
   }
 
   const filterParts: string[] = [];
-  if (assetIds.length === 1) {
-    filterParts.push(`meta.assetId:eq:${assetIds[0]}`);
-  } else if (assetIds.length > 1) {
-    filterParts.push(`meta.assetId:in:${assetIds.join(',')}`);
+  if (assetScope.value === 'manual') {
+    if (assetIds.length === 1) filterParts.push(`meta.assetId:eq:${assetIds[0]}`);
+    else if (assetIds.length > 1) {
+      const list = assetIds.map((id) => `"${id}"`).join(',');
+      filterParts.push(`meta.assetId:in:[${list}]`);
+    }
   }
-  if (collectibleCode.value) {
+  if (widgetType.value !== 'table' && collectibleCode.value) {
     filterParts.push(`meta.collectibleCode:eq:${collectibleCode.value}`);
   }
 
@@ -403,26 +508,16 @@ async function save() {
     config: {
       monitoring: true,
       assetScope: assetScope.value,
-      assetTypeId: assetScope.value === 'byType' ? assetTypeId.value : undefined,
+      assetTypeId: assetScope.value === 'manual' ? undefined : assetTypeIds.value[0] || undefined,
+      assetTypeIds: assetScope.value === 'manual' || assetTypeIds.value.length === 0 ? undefined : [...assetTypeIds.value],
       assetIds: assetScope.value === 'manual' ? assetIds : undefined,
-      collectibleCode: collectibleCode.value,
+      collectibleCode: widgetType.value === 'table' ? undefined : collectibleCode.value,
       timeRangeMinutes: timeRangeMinutes.value ?? 60,
       limit: limit.value,
       refreshIntervalSeconds: refreshIntervalSeconds.value || 0,
-      ...(widgetType.value === 'chart' && {
-        type: chartType.value,
-        height: 300,
-        xAxis: { field: 'timestamp', label: 'Zaman' },
-        yAxis: { field: 'value', label: collectibleCode.value },
-        ...(isMultiSeries.value && {
-          multiSeries: true,
-          series: assetIds.map((id) => ({
-            name: assetIdToName.value.get(id) ?? id,
-            field: id,
-            type: chartType.value,
-          })),
-        }),
-      }),
+      followSurfaceTime: true,
+      ...(widgetType.value === 'chart' && chartConfig()),
+      ...(widgetType.value === 'table' && tableConfig()),
       ...(widgetType.value === 'card' && {
         valueField: 'value',
         format: cardFormat.value,
@@ -508,23 +603,31 @@ async function save() {
               <div class="text-subtitle-2 mb-2">{{ mt('monitoring.widgets.assetScope', 'Asset kapsamı') }}</div>
               <v-radio-group v-model="assetScope" hide-details>
                 <v-radio :label="mt('monitoring.widgets.byType', 'Tipe göre (tüm asset\'ler)')" value="byType" />
+                <v-radio :label="mt('monitoring.widgets.surfaceAsset', 'Dashboard\'da seçilen sunucu')" value="surface" />
                 <v-radio :label="mt('monitoring.widgets.manualSelect', 'Manuel seçim')" value="manual" />
               </v-radio-group>
             </div>
 
-            <div v-if="assetScope === 'byType'" class="mb-4">
+            <div v-if="assetScope === 'byType' || assetScope === 'surface'" class="mb-4">
               <v-select
-                v-model="assetTypeId"
+                v-model="assetTypeIds"
                 :items="assetTypeStore.types"
                 item-title="name"
                 item-value="__dataId"
                 :label="mt('monitoring.widgets.assetType', 'Asset tipi')"
                 variant="outlined"
                 density="compact"
+                multiple
+                chips
+                closable-chips
                 clearable
               />
-              <div v-if="assetTypeId && assetsByType.length > 0" class="text-caption text-medium-emphasis mt-2">
-                {{ assetsByType.length }} {{ mt('monitoring.widgets.assetsFound', 'asset bulundu') }}
+              <div v-if="assetScope === 'byType' && assetTypeId && assetsByType.length > 0" class="text-caption text-medium-emphasis mt-2">
+                {{ assetsByType.length }} {{ mt('monitoring.widgets.assetsFound', 'asset bulundu') }}.
+                {{ mt('monitoring.widgets.byTypeHint', 'Yeni bir asset aynı tipe eklenince grafiğe kendiliğinden girer.') }}
+              </div>
+              <div v-if="assetScope === 'surface'" class="text-caption text-medium-emphasis mt-2">
+                {{ mt('monitoring.widgets.surfaceHint', 'Dashboard araç çubuğundaki sunucu bu widget\'ı süzer.') }}
               </div>
             </div>
 
@@ -619,6 +722,7 @@ async function save() {
                     { value: 'card', title: mt('monitoring.widgets.typeCard', 'Card') },
                     { value: 'map', title: mt('monitoring.widgets.typeMap', 'Harita') },
                     { value: 'gauge', title: mt('monitoring.widgets.typeGauge', 'Gauge') },
+                    { value: 'table', title: mt('monitoring.widgets.typeTable', 'Tablo') },
                   ]"
                   item-title="title"
                   item-value="value"
@@ -644,7 +748,65 @@ async function save() {
                   density="compact"
                 />
               </v-col>
-              <v-col v-if="widgetType === 'chart' && isMultiSeries" cols="12">
+              <v-col v-if="widgetType === 'chart' && chartType !== 'pie' && chartType !== 'donut'" cols="12">
+                <v-switch
+                  v-model="seriesBySubject"
+                  color="primary"
+                  hide-details
+                  density="compact"
+                  :label="mt('monitoring.widgets.seriesBySubject', 'Seriyi konuyla ayır (disk, GPU, konteyner)')"
+                />
+              </v-col>
+              <v-col v-if="widgetType === 'chart' && (chartType === 'pie' || chartType === 'donut')" cols="12" md="6">
+                <v-switch
+                  v-model="usedFree"
+                  color="primary"
+                  hide-details
+                  density="compact"
+                  :label="mt('monitoring.widgets.usedFree', 'Dolu ve boş (ikinci kod toplamdır)')"
+                />
+              </v-col>
+              <v-col v-if="widgetType === 'chart' && (usedFree || (chartType !== 'pie' && chartType !== 'donut'))" cols="12" md="6">
+                <v-select
+                  v-model="compareCode"
+                  :items="collectibleOptions"
+                  item-title="name"
+                  item-value="code"
+                  :label="mt('monitoring.widgets.compareCode', 'Toplam kodu')"
+                  variant="outlined"
+                  density="compact"
+                />
+              </v-col>
+              <v-col v-if="widgetType === 'chart'" cols="12" md="6">
+                <v-select
+                  v-model="valueUnit"
+                  :items="[
+                    { value: 'raw', title: mt('monitoring.widgets.unitRaw', 'Olduğu gibi') },
+                    { value: 'percent', title: '%' },
+                    { value: 'mib', title: 'MiB' },
+                    { value: 'gib', title: 'GiB' },
+                  ]"
+                  item-title="title"
+                  item-value="value"
+                  :label="mt('monitoring.widgets.valueUnit', 'Birim')"
+                  variant="outlined"
+                  density="compact"
+                />
+              </v-col>
+              <v-col v-if="widgetType === 'table'" cols="12">
+                <v-select
+                  v-model="tableCodes"
+                  :items="collectibleOptions"
+                  item-title="name"
+                  item-value="code"
+                  :label="mt('monitoring.widgets.tableColumns', 'Tablo kolonları')"
+                  variant="outlined"
+                  density="compact"
+                  multiple
+                  chips
+                />
+              </v-col>
+              <v-col v-if="widgetType === 'chart' && isMultiSeries && !seriesBySubject" cols="12">
                 <v-alert
                   type="info"
                   density="compact"

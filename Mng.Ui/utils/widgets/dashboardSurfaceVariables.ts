@@ -1,12 +1,16 @@
 /** Page-level filters a dashboard declares. Widgets read them through SurfaceContext. */
 
-export type DashboardSurfaceVariableKind = 'person' | 'dateRange';
+export type DashboardSurfaceVariableKind = 'person' | 'dateRange' | 'asset';
 
 export interface DashboardSurfaceVariableDef {
   key: string;
   kind: DashboardSurfaceVariableKind;
   /** Person variable stays on the signed-in user unless the viewer is a manager or admin. */
   lockToSelf?: boolean;
+  /** Asset picker lists this mon_asset_types id. Empty lists every asset that is not decommissioned. */
+  assetTypeId?: string;
+  /** When set, the asset picker includes every listed type. assetTypeId remains the first type for older widgets. */
+  assetTypeIds?: string[];
 }
 
 const ISTANBUL_OFFSET_MS = 3 * 60 * 60 * 1000;
@@ -23,10 +27,18 @@ export function readSurfaceVariables(meta: unknown): DashboardSurfaceVariableDef
   for (const item of raw) {
     if (!item || typeof item !== 'object') continue;
     const row = item as Record<string, unknown>;
-    const kind = row.kind === 'person' || row.kind === 'dateRange' ? row.kind : null;
+    const kind = row.kind === 'person' || row.kind === 'dateRange' || row.kind === 'asset' ? row.kind : null;
     const key = typeof row.key === 'string' ? row.key.trim() : '';
     if (!kind || !key) continue;
-    defs.push({ key, kind, lockToSelf: row.lockToSelf !== false && kind === 'person' });
+    defs.push({
+      key,
+      kind,
+      lockToSelf: row.lockToSelf !== false && kind === 'person',
+      assetTypeId: typeof row.assetTypeId === 'string' ? row.assetTypeId : undefined,
+      assetTypeIds: Array.isArray(row.assetTypeIds)
+        ? row.assetTypeIds.filter((id): id is string => typeof id === 'string' && id.length > 0)
+        : undefined,
+    });
   }
   return defs;
 }

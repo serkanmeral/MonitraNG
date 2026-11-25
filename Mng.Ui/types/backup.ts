@@ -8,8 +8,19 @@ export interface BackupResponse {
   completedAt?: string
   durationMs?: number
   sizeBytes?: number
+  remoteCopies?: BackupRemoteCopy[]
   errorMessage?: string
   backupPath: string
+}
+
+export interface BackupRemoteCopy {
+  name: string
+  status: string
+  fileCount: number
+  fileBytes: number
+  durationMs: number
+  path: string
+  errorMessage?: string | null
 }
 
 export interface BackupListResponse {
@@ -20,4 +31,14 @@ export interface BackupListResponse {
 export interface BackupRequest {
   databaseType?: 'mongodb' | 'postgresql'
   databaseName?: string
+}
+
+export interface FullBackupResponse {
+  id: string
+  status: string
+  totalBackups: number
+  successfulBackups: number
+  failedBackups: number
+  errorMessage?: string | null
+  domainsBackedUp: string[]
 }

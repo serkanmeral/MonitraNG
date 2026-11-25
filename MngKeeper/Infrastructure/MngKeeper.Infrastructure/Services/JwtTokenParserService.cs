@@ -32,6 +32,9 @@ namespace MngKeeper.Infrastructure.Services
                 var claims = new TokenClaims();
                 
                 // Extract standard claims
+                if (payloadJson.TryGetProperty("sub", out var subjectElement))
+                    claims.UserId = subjectElement.GetString();
+
                 if (payloadJson.TryGetProperty("preferred_username", out var usernameElement))
                     claims.Username = usernameElement.GetString();
                 

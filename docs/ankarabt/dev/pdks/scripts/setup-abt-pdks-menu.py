@@ -6,6 +6,7 @@ PDKS
   Gün listesi
   Anlık durum
   Rapor
+  Kişi kaydı
 
 Forms live in @automated_forms. Their own side-menu switch stays off.
 Re-running updates the same formCode and pageCode.
@@ -181,6 +182,10 @@ def main() -> None:
     report["to"] = "/apps/pdks/rapor"
     report["permissions"] = {"groups": VIEW}
     upsert_menu(access, report)
+    person = group("pdks.kisi", "Kişi kaydı", "UserIcon", 5, pdks_id, 2)
+    person["to"] = "/apps/pdks/kisi"
+    person["permissions"] = {"groups": VIEW}
+    upsert_menu(access, person)
     print("pdks menusu hazir")
 
 

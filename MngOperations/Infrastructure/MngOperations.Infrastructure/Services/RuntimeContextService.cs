@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using MngOperations.Application.Approvals;
 using MngOperations.Application.Configuration;
 using MngOperations.Application.Contracts.Runtime;
 using MngOperations.Application.Diagnostics;
@@ -28,6 +29,7 @@ public partial class RuntimeContextService : IRuntimeContextService
     private readonly IMngDataGatewayClient _dg;
     private readonly IMetadataCache _metadataCache;
     private readonly IPermissionEvaluator _permissions;
+    private readonly ILeaveAudienceService _leaveAudience;
     private readonly IFieldBehaviorResolver _fieldBehaviors;
     private readonly IPersonDirectory _personDirectory;
     private readonly IGroupDirectory _groupDirectory;
@@ -40,6 +42,7 @@ public partial class RuntimeContextService : IRuntimeContextService
         IMngDataGatewayClient dg,
         IMetadataCache metadataCache,
         IPermissionEvaluator permissions,
+        ILeaveAudienceService leaveAudience,
         IFieldBehaviorResolver fieldBehaviors,
         IPersonDirectory personDirectory,
         IGroupDirectory groupDirectory,
@@ -51,6 +54,7 @@ public partial class RuntimeContextService : IRuntimeContextService
         _dg = dg;
         _metadataCache = metadataCache;
         _permissions = permissions;
+        _leaveAudience = leaveAudience;
         _fieldBehaviors = fieldBehaviors;
         _personDirectory = personDirectory;
         _groupDirectory = groupDirectory;
@@ -96,7 +100,7 @@ public partial class RuntimeContextService : IRuntimeContextService
             ?? throw new OperationCoreException("WORK_ITEM_INVALID", "workspaceId missing.", "workspaceId yok.", 500);
 
         var workspace = await _metadataCache.GetWorkspaceAsync(workspaceId, token, cancellationToken);
-        _permissions.EnsureWorkItemView(workspace, workItem);
+        await _permissions.EnsureWorkItemView(workspace, workItem);
 
         // İş kaydına bağlı (yalnız workItemId gerektiren) bağımsız veri çağrılarını erken başlat;
         // aşağıdaki metadata + field-behavior çözümlemesiyle örtüşsünler (profil warm darboğazı).
@@ -497,7 +501,7 @@ public partial class RuntimeContextService : IRuntimeContextService
             ?? throw new OperationCoreException("WORK_ITEM_INVALID", "workspaceId missing.", "workspaceId yok.", 500);
 
         var workspace = await _metadataCache.GetWorkspaceAsync(workspaceId, token, cancellationToken);
-        _permissions.EnsureWorkItemView(workspace, workItem);
+        await _permissions.EnsureWorkItemView(workspace, workItem);
 
         var filter = $"workItemId:eq:{workItemId}";
         var segments = await _dg.GetAsync<Dictionary<string, object?>>(
@@ -557,7 +561,7 @@ public partial class RuntimeContextService : IRuntimeContextService
             ?? throw new OperationCoreException("WORK_ITEM_INVALID", "workspaceId missing.", "workspaceId yok.", 500);
 
         var workspace = await _metadataCache.GetWorkspaceAsync(workspaceId, token, cancellationToken);
-        _permissions.EnsureWorkItemView(workspace, workItem);
+        await _permissions.EnsureWorkItemView(workspace, workItem);
 
         var sourceFilter = $"sourceDataset:eq:{OcDatasets.WorkItems},sourceRecordId:eq:{workItemId}";
         const int timelineSourceFetchLimit = 120;
@@ -1010,6 +1014,10 @@ public partial class RuntimeContextService : IRuntimeContextService
 
         AddSprintScope(and, request.SprintScope);
 
+        var childrenOf = request.ParentItemId?.Trim();
+        if (!string.IsNullOrWhiteSpace(childrenOf))
+            and.Add(new Dictionary<string, object?> { ["parentItemId"] = childrenOf });
+
         if (request.Filters != null)
         {
             foreach (var f in request.Filters)
@@ -1045,6 +1053,11 @@ public partial class RuntimeContextService : IRuntimeContextService
             }
         }
 
+        var audience = await _leaveAudience.LoadAsync(workspace, cancellationToken);
+        var audienceMatch = LeaveVisibility.Match(audience);
+        if (audienceMatch != null)
+            and.Add(audienceMatch);
+
         var match = new Dictionary<string, object?>(StringComparer.Ordinal) { ["$and"] = and };
 
         // --- sort ---
@@ -1079,6 +1092,39 @@ public partial class RuntimeContextService : IRuntimeContextService
             sortExpr = "-lastStateChangeAt";
         }
 
+        if (!string.IsNullOrWhiteSpace(childrenOf))
+        {
+            sortExpr = "key";
+            sprintNameSort = false;
+            querySkip = 0;
+            queryTake = Math.Clamp(request.Take, 1, 100);
+        }
+
+        BoardListHierarchy? hierarchy = null;
+        if (string.IsNullOrWhiteSpace(childrenOf))
+        {
+            var sprintDescending = sprintNameSort
+                && string.Equals(sort!.Direction, "desc", StringComparison.OrdinalIgnoreCase);
+            hierarchy = await TryLoadBoardListHierarchyAsync(
+                match,
+                sortExpr,
+                sprintNameSort,
+                sprintDescending,
+                workspaceId,
+                request.Search,
+                token,
+                cancellationToken);
+        }
+
+        DataGatewayPage? page = null;
+        List<WorkItemCardDto> cards;
+        if (hierarchy != null)
+        {
+            var pageIds = hierarchy.RootIds.Skip(skip).Take(take).ToList();
+            cards = await LoadBoardCardsByIdsAsync(pageIds, token, cancellationToken);
+        }
+        else
+        {
         var queryParts = new List<string>
         {
             $"sort={Uri.EscapeDataString(sortExpr)}",
@@ -1089,9 +1135,9 @@ public partial class RuntimeContextService : IRuntimeContextService
         if (!string.IsNullOrWhiteSpace(request.Search))
             queryParts.Add($"search={Uri.EscapeDataString(request.Search.Trim())}");
 
-        var page = await _dg.QueryPageAsync(OcDatasets.WorkItems, match, string.Join("&", queryParts), token, cancellationToken);
+        page = await _dg.QueryPageAsync(OcDatasets.WorkItems, match, string.Join("&", queryParts), token, cancellationToken);
 
-        var cards = page.Items.Select(MapWorkItemCard).ToList();
+        cards = page.Items.Select(MapWorkItemCard).ToList();
         if (sprintNameSort)
         {
             var sprintNames = await LoadSprintNamesAsync(workspaceId, token, cancellationToken);
@@ -1105,18 +1151,34 @@ public partial class RuntimeContextService : IRuntimeContextService
                 cards.Reverse();
             cards = cards.Skip(skip).Take(take).ToList();
         }
+        }
 
         var poolFields = await _metadataCache.GetWorkspacePoolFieldsAsync(workspaceId, token, cancellationToken);
         cards = (await EnrichBoardListCardsAsync(cards, listColumns, poolFields, token, cancellationToken)).ToList();
         await ResolveBoardListLabelsAsync(cards, listColumns, token, cancellationToken);
-        await AttachChildCountsAsync(cards, token, cancellationToken);
+        if (hierarchy != null)
+        {
+            foreach (var card in cards)
+            {
+                if (hierarchy.ChildCounts.TryGetValue(card.Id, out var count))
+                    card.ChildCount = count;
+            }
+            await AttachParentKeysAsync(cards, token, cancellationToken);
+        }
+        else
+        {
+            await AttachChildCountsAsync(cards, token, cancellationToken);
+        }
         var people = await ResolvePeopleForCardsAsync(cards, token, cancellationToken);
         var groups = await ResolveGroupsForCardsAsync(cards, token, cancellationToken);
+        var reportedTotal = hierarchy != null
+            ? hierarchy.RootIds.Count
+            : page?.Total ?? cards.Count;
 
         if (perfSw != null)
         {
             perfSw.Stop();
-            LogPerf("board_list", $"board={boardId} rows={cards.Count} total={page.Total}", perfSw.ElapsedMilliseconds);
+            LogPerf("board_list", $"board={boardId} rows={cards.Count} total={reportedTotal}", perfSw.ElapsedMilliseconds);
         }
 
         return new QueryExecuteResponse
@@ -1126,10 +1188,167 @@ public partial class RuntimeContextService : IRuntimeContextService
             Items = cards,
             Skip = skip,
             Take = take,
-            Total = (int)Math.Min(page.Total, int.MaxValue),
+            Total = (int)Math.Min(reportedTotal, int.MaxValue),
+            Hierarchy = hierarchy != null,
             People = people,
             Groups = groups
         };
+    }
+
+    private sealed class BoardListHierarchy
+    {
+        public required List<string> RootIds { get; init; }
+        public required Dictionary<string, int> ChildCounts { get; init; }
+    }
+
+    /// <summary>
+    /// Süzgece uyan küme bin kaydı geçmiyorsa kök satırları sıralı döner.
+    /// Üstü de kümede olan alt iş kök değildir. Küme kesilirse null: liste düz kalır.
+    /// </summary>
+    private async Task<BoardListHierarchy?> TryLoadBoardListHierarchyAsync(
+        Dictionary<string, object?> match,
+        string sortExpr,
+        bool sprintNameSort,
+        bool sprintDescending,
+        string workspaceId,
+        string? search,
+        string token,
+        CancellationToken cancellationToken)
+    {
+        const int cap = 1000;
+        var parts = new List<string>
+        {
+            "fields=__dataId,parentItemId,sprintId,key",
+            $"sort={Uri.EscapeDataString(sprintNameSort ? "key" : sortExpr)}",
+            "skip=0",
+            $"limit={cap}",
+            "expand=false"
+        };
+        if (!string.IsNullOrWhiteSpace(search))
+            parts.Add($"search={Uri.EscapeDataString(search.Trim())}");
+
+        var page = await _dg.QueryPageAsync(
+            OcDatasets.WorkItems,
+            match,
+            string.Join("&", parts),
+            token,
+            cancellationToken);
+        if (page.Total > page.Items.Count)
+            return null;
+
+        var rows = page.Items
+            .Select(row => (
+                Id: WorkItemDataHelper.GetDataId(row),
+                Parent: WorkItemDataHelper.GetString(row, "parentItemId"),
+                Sprint: WorkItemDataHelper.GetString(row, "sprintId"),
+                Key: WorkItemDataHelper.GetString(row, "key") ?? string.Empty))
+            .Where(row => !string.IsNullOrWhiteSpace(row.Id))
+            .ToList();
+
+        if (sprintNameSort)
+        {
+            var sprintNames = await LoadSprintNamesAsync(workspaceId, token, cancellationToken);
+            var nameComparer = StringComparer.Create(new CultureInfo("tr-TR"), ignoreCase: true);
+            rows = rows
+                .OrderBy(row => SprintNameSortKey(row.Sprint, sprintNames), nameComparer)
+                .ThenBy(row => row.Key, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (sprintDescending)
+                rows.Reverse();
+        }
+
+        var matching = new HashSet<string>(rows.Select(row => row.Id), StringComparer.OrdinalIgnoreCase);
+        var roots = new List<string>();
+        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in rows)
+        {
+            if (string.IsNullOrWhiteSpace(row.Parent) || !matching.Contains(row.Parent))
+                roots.Add(row.Id);
+            else
+                counts[row.Parent] = counts.GetValueOrDefault(row.Parent) + 1;
+        }
+
+        return new BoardListHierarchy { RootIds = roots, ChildCounts = counts };
+    }
+
+    private async Task<List<WorkItemCardDto>> LoadBoardCardsByIdsAsync(
+        IReadOnlyList<string> ids,
+        string token,
+        CancellationToken cancellationToken)
+    {
+        if (ids.Count == 0)
+            return new List<WorkItemCardDto>();
+
+        var match = new Dictionary<string, object?>
+        {
+            ["__dataId"] = new Dictionary<string, object?> { ["$in"] = ids.Cast<object?>().ToList() }
+        };
+        var page = await _dg.QueryPageAsync(
+            OcDatasets.WorkItems,
+            match,
+            $"limit={Math.Clamp(ids.Count, 1, 200)}&expand=false",
+            token,
+            cancellationToken);
+        var byId = page.Items
+            .Select(MapWorkItemCard)
+            .Where(card => !string.IsNullOrWhiteSpace(card.Id))
+            .GroupBy(card => card.Id, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+        var ordered = new List<WorkItemCardDto>();
+        foreach (var id in ids)
+        {
+            if (byId.TryGetValue(id, out var card))
+                ordered.Add(card);
+        }
+        return ordered;
+    }
+
+    private async Task AttachParentKeysAsync(
+        IList<WorkItemCardDto> cards,
+        string token,
+        CancellationToken cancellationToken)
+    {
+        var parentIds = cards
+            .Select(card => card.ParentItemId)
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Select(id => id!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (parentIds.Count == 0)
+            return;
+
+        try
+        {
+            var match = new Dictionary<string, object?>
+            {
+                ["__dataId"] = new Dictionary<string, object?> { ["$in"] = parentIds.Cast<object?>().ToList() }
+            };
+            var page = await _dg.QueryPageAsync(
+                OcDatasets.WorkItems,
+                match,
+                $"fields=__dataId,key&limit={Math.Clamp(parentIds.Count, 1, 200)}&expand=false",
+                token,
+                cancellationToken);
+            var keys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var row in page.Items)
+            {
+                var id = WorkItemDataHelper.GetDataId(row);
+                var key = WorkItemDataHelper.GetString(row, "key");
+                if (!string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(key))
+                    keys[id] = key.Trim();
+            }
+
+            foreach (var card in cards)
+            {
+                if (!string.IsNullOrWhiteSpace(card.ParentItemId)
+                    && keys.TryGetValue(card.ParentItemId, out var key))
+                    card.ParentKey = key;
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Parent key lookup failed for {Count} work items.", parentIds.Count);
+        }
     }
 
     // Çekirdek (top-level) kart alanları; bunun dışı pool alanı kabul edilir (extraFields.<key>).
@@ -1343,6 +1562,11 @@ public partial class RuntimeContextService : IRuntimeContextService
 
         var rows = await _dg.ExecuteQueryAsync(dataset, queryKey, resolved, token, cancellationToken);
         var cards = ApplySprintScope(rows.Select(MapWorkItemCard).ToList(), sprintScope).ToList();
+        if (!string.IsNullOrEmpty(workspaceId))
+        {
+            var audienceWorkspace = await _metadataCache.GetWorkspaceAsync(workspaceId, token, cancellationToken);
+            cards = await _leaveAudience.FilterCardsAsync(audienceWorkspace, cards, cancellationToken);
+        }
         await AttachChildCountsAsync(cards, token, cancellationToken);
         return cards;
     }
@@ -1490,6 +1714,7 @@ public partial class RuntimeContextService : IRuntimeContextService
             PriorityId = WorkItemDataHelper.GetString(row, "priorityId"),
             TypeId = WorkItemDataHelper.GetString(row, "typeId"),
             SprintId = EmptyToNull(WorkItemDataHelper.GetString(row, "sprintId")),
+            ParentItemId = EmptyToNull(WorkItemDataHelper.GetString(row, "parentItemId")),
             DueDate = EmptyToNull(WorkItemDataHelper.GetString(row, "dueDate")),
             CreatedAt = WorkItemDataHelper.GetDateTime(row, "createdAt"),
             CreatedBy = WorkItemDataHelper.GetString(row, "createdBy"),

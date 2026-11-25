@@ -15,6 +15,7 @@ using MngKeeper.Application.Interfaces;
 using MngKeeper.Application.Directory;
 using MngKeeper.Application.DTOs;
 using MngKeeper.Domain.Enums;
+using MngKeeper.Application.Mobile;
 
 namespace MngKeeper.Api.Controllers
 {
@@ -31,6 +32,7 @@ namespace MngKeeper.Api.Controllers
         private readonly IPasswordResetTokenRepository _passwordResetTokenRepository;
         private readonly INotifierService _notifierService;
         private readonly IConfiguration _configuration;
+        private readonly IMobileDeviceService _mobileDevices;
         private readonly ILogger<UserController> _logger;
 
         public UserController(
@@ -42,6 +44,7 @@ namespace MngKeeper.Api.Controllers
             IPasswordResetTokenRepository passwordResetTokenRepository,
             INotifierService notifierService,
             IConfiguration configuration,
+            IMobileDeviceService mobileDevices,
             ILogger<UserController> logger)
         {
             _mediator = mediator;
@@ -52,6 +55,7 @@ namespace MngKeeper.Api.Controllers
             _passwordResetTokenRepository = passwordResetTokenRepository;
             _notifierService = notifierService;
             _configuration = configuration;
+            _mobileDevices = mobileDevices;
             _logger = logger;
         }
 
@@ -714,6 +718,58 @@ namespace MngKeeper.Api.Controllers
             }
 
             return File(response.FileContent, response.ContentType, response.FileName);
+        }
+
+        [HttpGet("{userId}/device")]
+        [AuthenticatedAuthorization]
+        public Task<IActionResult> ViewDevice(string userId) =>
+            DeviceAction(userId, (claims, id) => _mobileDevices.ViewAsync(claims, id));
+
+        [HttpPost("{userId}/device/photo")]
+        [AuthenticatedAuthorization]
+        public Task<IActionResult> SetDevicePhoto(string userId, [FromBody] DevicePhotoRequest? request) =>
+            DeviceAction(userId, (claims, id) => _mobileDevices.SetPhotoAsync(claims, id, request?.Required == true));
+
+        [HttpPost("{userId}/device/approve")]
+        [AuthenticatedAuthorization]
+        public Task<IActionResult> ApproveDevice(string userId) =>
+            DeviceAction(userId, (claims, id) => _mobileDevices.ApproveAsync(claims, id));
+
+        [HttpPost("{userId}/device/reject")]
+        [AuthenticatedAuthorization]
+        public Task<IActionResult> RejectDevice(string userId) =>
+            DeviceAction(userId, (claims, id) => _mobileDevices.RejectAsync(claims, id));
+
+        [HttpPost("{userId}/device/remove")]
+        [AuthenticatedAuthorization]
+        public Task<IActionResult> RemoveDevice(string userId) =>
+            DeviceAction(userId, (claims, id) => _mobileDevices.RemoveAsync(claims, id));
+
+        [HttpPost("{userId}/device/regenerate")]
+        [AuthenticatedAuthorization]
+        public Task<IActionResult> RegenerateDevice(string userId) =>
+            DeviceAction(userId, (claims, id) => _mobileDevices.RegenerateAsync(claims, id));
+
+        private async Task<IActionResult> DeviceAction(
+            string userId,
+            Func<TokenClaims, string, Task<MobileDeviceAdminResult>> action)
+        {
+            var claims = HttpContext.Items["TokenClaims"] as TokenClaims;
+            if (claims == null)
+            {
+                return Unauthorized();
+            }
+            var result = await action(claims, userId);
+            if (!result.IsSuccess)
+            {
+                return StatusCode(result.StatusCode, new { error = result.Error });
+            }
+            return Ok(new { hasApproved = result.HasApproved, hasPending = result.HasPending, photoRequired = result.PhotoRequired });
+        }
+
+        public sealed class DevicePhotoRequest
+        {
+            public bool Required { get; set; }
         }
     }
 }

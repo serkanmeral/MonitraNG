@@ -67,6 +67,12 @@ public class BackupStatus
     public long? SizeBytes { get; set; }
 
     /// <summary>
+    /// One row per remote Silo that received this backup.
+    /// </summary>
+    [BsonElement("remoteCopies")]
+    public List<BackupRemoteCopy> RemoteCopies { get; set; } = new();
+
+    /// <summary>
     /// Error message if backup failed
     /// </summary>
     [BsonElement("errorMessage")]
@@ -77,4 +83,28 @@ public class BackupStatus
     /// </summary>
     [BsonElement("createdBy")]
     public string CreatedBy { get; set; } = string.Empty;
+}
+
+public class BackupRemoteCopy
+{
+    [BsonElement("name")]
+    public string Name { get; set; } = string.Empty;
+
+    [BsonElement("status")]
+    public string Status { get; set; } = string.Empty;
+
+    [BsonElement("fileCount")]
+    public int FileCount { get; set; }
+
+    [BsonElement("fileBytes")]
+    public long FileBytes { get; set; }
+
+    [BsonElement("durationMs")]
+    public long DurationMs { get; set; }
+
+    [BsonElement("path")]
+    public string Path { get; set; } = string.Empty;
+
+    [BsonElement("errorMessage")]
+    public string? ErrorMessage { get; set; }
 }

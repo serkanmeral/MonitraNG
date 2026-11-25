@@ -34,6 +34,21 @@ public sealed class OrgSeatLookup : IOrgSeatLookup
         return OrgSeatApprover.ResolveOccupant(_seats, mevkiId);
     }
 
+    public async Task<string?> ResolveManagerSeatAsync(string? personId, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(personId))
+            return null;
+
+        _seats ??= await LoadAsync(cancellationToken);
+        return OrgSeatApprover.ResolveManagerSeat(_seats, personId);
+    }
+
+    public async Task<IReadOnlyList<OrgSeatRef>> GetSeatsAsync(CancellationToken cancellationToken = default)
+    {
+        _seats ??= await LoadAsync(cancellationToken);
+        return _seats;
+    }
+
     private async Task<IReadOnlyList<OrgSeatRef>> LoadAsync(CancellationToken cancellationToken)
     {
         try
@@ -48,7 +63,8 @@ public sealed class OrgSeatLookup : IOrgSeatLookup
                 .Select(row => new OrgSeatRef(
                     row.DataId?.Trim() ?? string.Empty,
                     ReadId(row.Parent),
-                    ReadId(row.Occupant)))
+                    ReadId(row.Occupant),
+                    ReadIds(row.Staff)))
                 .Where(seat => !string.IsNullOrWhiteSpace(seat.Id))
                 .ToList();
         }
@@ -100,5 +116,29 @@ public sealed class OrgSeatLookup : IOrgSeatLookup
 
         [JsonPropertyName("oturan")]
         public JsonElement Occupant { get; set; }
+
+        [JsonPropertyName("calisanlar")]
+        public JsonElement Staff { get; set; }
+    }
+
+    private static IReadOnlyList<string> ReadIds(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.Array)
+        {
+            var list = new List<string>();
+            foreach (var item in element.EnumerateArray())
+            {
+                var id = ReadId(item);
+                if (!string.IsNullOrWhiteSpace(id))
+                    list.Add(id);
+            }
+
+            return list;
+        }
+
+        var single = ReadId(element);
+        return string.IsNullOrWhiteSpace(single)
+            ? Array.Empty<string>()
+            : new[] { single };
     }
 }

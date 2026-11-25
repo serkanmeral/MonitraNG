@@ -292,13 +292,44 @@ public class EngineConfigSyncProcessing : IEngineConfigSync
                 }
             }
             if (connInfo is JsonObject connObj)
-                return connObj;
+            {
+                var copy = JsonNode.Parse(connObj.ToJsonString()) as JsonObject;
+                if (copy != null)
+                    await DecryptSensitiveFieldsAsync(copy);
+                return copy;
+            }
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Could not decrypt connection_info");
         }
         return null;
+    }
+
+    private async Task DecryptSensitiveFieldsAsync(JsonObject obj)
+    {
+        foreach (var key in new[] { "password", "privateKey", "community" })
+        {
+            if (obj[key] is not JsonValue value)
+                continue;
+            string text;
+            try { text = value.GetValue<string>(); }
+            catch (Exception) { continue; }
+            if (string.IsNullOrWhiteSpace(text) || text.Length < 80)
+                continue;
+            try
+            {
+                var plain = await _cryptProcessing.Decrypt(text);
+                if (!string.IsNullOrEmpty(plain))
+                    obj[key] = plain;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "connection_info {Key} bırakıldı", key);
+            }
+        }
+        if (obj["auth"] is JsonObject auth)
+            await DecryptSensitiveFieldsAsync(auth);
     }
 
     private static List<EngineConfigCollectible> BuildCollectibles(JsonObject asset)

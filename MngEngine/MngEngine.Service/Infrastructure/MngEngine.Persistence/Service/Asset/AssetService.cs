@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Caching.Memory;
 using MngEngine.Application.Collector.Common;
+using MngEngine.Application.Collector.DockerHost;
 using MngEngine.Application.Collector.HttpHost;
 using MngEngine.Application.Collector.LinuxHost;
 using MngEngine.Application.Collector.SnmpHost;
@@ -148,12 +149,22 @@ namespace MngEngine.Persistence.Service.Asset
                 }
                 else if (method == "ssh" || string.IsNullOrEmpty(method))
                 {
+                    var auth = connInfo["auth"] as System.Text.Json.Nodes.JsonObject;
+                    if (string.IsNullOrWhiteSpace(userName) && auth != null)
+                        userName = GetStr(auth["userName"]) ?? GetStr(auth["username"]) ?? "";
+                    if (string.IsNullOrWhiteSpace(password) && auth != null)
+                        password = GetStr(auth["password"]) ?? GetStr(auth["Password"]) ?? "";
                     if (string.IsNullOrWhiteSpace(address) || string.IsNullOrWhiteSpace(userName))
                     {
                         _logger.Warning("Asset {AssetId} atlanıyor: SSH için ConnectionInfo.address ve ConnectionInfo.userName gerekli", assetId);
                         continue;
                     }
+                    asset.ConnectionInfo = new ConnectionInfo { Address = address, UserName = userName ?? "", Password = password ?? "", Port = port };
                     reqList.Add(new LinuxHostCollectorRequest { Asset = asset, AgentId = agentId });
+                }
+                else if (method == "docker")
+                {
+                    reqList.Add(new DockerCollectorRequest { Asset = asset, AgentId = agentId });
                 }
                 else if (method == "http" || method == "rest")
                 {

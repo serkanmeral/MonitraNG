@@ -7,12 +7,14 @@
     "publish_mode": "none",
     "indexList": [
       { "name": "idx_sicil", "fields": { "sicil": 1 }, "unique": true },
+      { "name": "idx_tcKimlikNo", "fields": { "tcKimlikNo": 1 }, "unique": true, "sparse": true },
       { "name": "idx_durum", "fields": { "durum": 1 } }
     ],
     "fields": [
       { "fieldType": "text", "name": "sicil", "title": "Sicil", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 40 } },
       { "fieldType": "text", "name": "ad", "title": "Ad", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 80 } },
       { "fieldType": "text", "name": "soyad", "title": "Soyad", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 80 } },
+      { "fieldType": "text", "name": "tcKimlikNo", "title": "TC Kimlik No", "mandatory": false, "unique": true, "isArray": false, "validation": { "minLength": 11, "maxLength": 11, "pattern": "^[1-9][0-9]{10}$", "message": "TC Kimlik No 11 haneli olmalı ve 0 ile başlamamalıdır." } },
       { "fieldType": "datetime", "name": "iseGiris", "title": "Ise giris", "mandatory": true, "unique": false, "isArray": false },
       { "fieldType": "datetime", "name": "dogumTarihi", "title": "Dogum tarihi", "mandatory": false, "unique": false, "isArray": false },
       {
@@ -328,7 +330,7 @@
       },
       {
         "name": "talep_hakki",
-        "description": "Talebi acan kisi, personelin kendisi, yoneticisi veya ayardaki IK grubundaysa hakVar true. Bayraklar kapaliysa o yol sayilmaz. IK grubu bos ise IK yolu kapali.",
+        "description": "Kisi kendi adina, semada altindakiler adina, IK veya Yonetim grubu herkes adina talep acabilir. Altlik org_mevkiler agacindan gelir. Bayraklar kapaliysa kendi veya alt yol sayilmaz.",
         "parameters": [
           { "name": "personelId", "type": "text", "required": true },
           { "name": "actorId", "type": "text", "required": true },
@@ -347,6 +349,11 @@
               "pActor": ":actorId",
               "pGruplar": ":actorGroups"
           } },
+          { "$lookup": {
+              "from": "org_mevkiler",
+              "pipeline": [ { "$project": { "_id": 0, "id": "$__dataId", "ust": 1, "oturan": 1, "calisanlar": 1 } } ],
+              "as": "koltuklar"
+          } },
           { "$addFields": {
               "gruplar": { "$map": {
                   "input": { "$split": [ { "$ifNull": [ "$pGruplar", "" ] }, "," ] },
@@ -354,8 +361,69 @@
                   "in": { "$toLower": { "$trim": { "input": "$$g" } } }
               } },
               "ikAd": { "$toLower": { "$trim": { "input": { "$ifNull": [ "$ayar.ikGrup", "" ] } } } },
-              "kisi": { "$arrayElemAt": [ { "$cond": [ { "$isArray": "$keeperKisiId" }, "$keeperKisiId", [ { "$ifNull": [ "$keeperKisiId", "" ] } ] ] }, 0 ] },
-              "yonetici": { "$arrayElemAt": [ { "$cond": [ { "$isArray": "$yoneticiId" }, "$yoneticiId", [ { "$ifNull": [ "$yoneticiId", "" ] } ] ] }, 0 ] }
+              "yonetimAd": { "$toLower": { "$trim": { "input": { "$ifNull": [ "$ayar.yoneticiBosGrup", "" ] } } } },
+              "kisiHam": { "$arrayElemAt": [ { "$cond": [ { "$isArray": "$keeperKisiId" }, "$keeperKisiId", [ { "$ifNull": [ "$keeperKisiId", "" ] } ] ] }, 0 ] }
+          } },
+          { "$addFields": {
+              "kisi": { "$cond": [
+                { "$eq": [ { "$type": "$kisiHam" }, "object" ] },
+                { "$ifNull": [ "$kisiHam.__dataId", "" ] },
+                { "$ifNull": [ "$kisiHam", "" ] }
+              ] },
+              "koltuklar": { "$map": {
+                  "input": "$koltuklar",
+                  "as": "k",
+                  "in": {
+                    "id": "$$k.id",
+                    "ust": { "$cond": [
+                      { "$eq": [ { "$type": "$$k.ust" }, "object" ] },
+                      { "$ifNull": [ "$$k.ust.__dataId", "" ] },
+                      { "$ifNull": [ "$$k.ust", "" ] }
+                    ] },
+                    "oturan": { "$let": {
+                      "vars": { "raw": { "$cond": [ { "$isArray": "$$k.oturan" }, { "$arrayElemAt": [ "$$k.oturan", 0 ] }, "$$k.oturan" ] } },
+                      "in": { "$cond": [
+                        { "$eq": [ { "$type": "$$raw" }, "object" ] },
+                        { "$ifNull": [ "$$raw.__dataId", "" ] },
+                        { "$ifNull": [ "$$raw", "" ] }
+                      ] }
+                    } },
+                    "calisanlar": { "$map": {
+                        "input": { "$cond": [ { "$isArray": "$$k.calisanlar" }, "$$k.calisanlar", [] ] },
+                        "as": "c",
+                        "in": { "$cond": [
+                          { "$eq": [ { "$type": "$$c" }, "object" ] },
+                          { "$ifNull": [ "$$c.__dataId", "" ] },
+                          { "$ifNull": [ "$$c", "" ] }
+                        ] }
+                    } }
+                  }
+              } }
+          } },
+          { "$addFields": {
+              "kendiKutusu": { "$first": { "$filter": {
+                  "input": "$koltuklar",
+                  "as": "k",
+                  "cond": { "$or": [
+                    { "$eq": [ "$$k.oturan", "$kisi" ] },
+                    { "$in": [ "$kisi", "$$k.calisanlar" ] }
+                  ] }
+              } } }
+          } },
+          { "$addFields": {
+              "baslangic": { "$cond": [
+                { "$in": [ "$kisi", { "$ifNull": [ "$kendiKutusu.calisanlar", [] ] } ] },
+                { "$ifNull": [ "$kendiKutusu.id", "" ] },
+                { "$ifNull": [ "$kendiKutusu.ust", "" ] }
+              ] }
+          } },
+          { "$graphLookup": {
+              "from": "org_mevkiler",
+              "startWith": "$baslangic",
+              "connectFromField": "ust",
+              "connectToField": "__dataId",
+              "as": "zincir",
+              "maxDepth": 64
           } },
           { "$project": {
               "_id": 0,
@@ -367,13 +435,31 @@
                 ] },
                 { "$and": [
                   { "$ne": [ "$ayar.talepYonetici", false ] },
-                  { "$ne": [ { "$ifNull": [ "$yonetici", "" ] }, "" ] },
-                  { "$eq": [ "$yonetici", "$pActor" ] }
+                  { "$gt": [ { "$strLenCP": { "$ifNull": [ "$baslangic", "" ] } }, 0 ] },
+                  { "$anyElementTrue": { "$map": {
+                      "input": "$zincir",
+                      "as": "z",
+                      "in": { "$let": {
+                        "vars": { "raw": { "$cond": [ { "$isArray": "$$z.oturan" }, { "$arrayElemAt": [ "$$z.oturan", 0 ] }, "$$z.oturan" ] } },
+                        "in": { "$eq": [
+                          { "$cond": [
+                            { "$eq": [ { "$type": "$$raw" }, "object" ] },
+                            { "$ifNull": [ "$$raw.__dataId", "" ] },
+                            { "$ifNull": [ "$$raw", "" ] }
+                          ] },
+                          "$pActor"
+                        ] }
+                      } }
+                  } } }
                 ] },
                 { "$and": [
                   { "$ne": [ "$ayar.talepIk", false ] },
                   { "$gt": [ { "$strLenCP": "$ikAd" }, 0 ] },
                   { "$in": [ "$ikAd", "$gruplar" ] }
+                ] },
+                { "$and": [
+                  { "$gt": [ { "$strLenCP": "$yonetimAd" }, 0 ] },
+                  { "$in": [ "$yonetimAd", "$gruplar" ] }
                 ] }
               ] }
           } }

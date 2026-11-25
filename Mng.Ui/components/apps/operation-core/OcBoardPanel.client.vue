@@ -23,6 +23,7 @@ import {
   ocErrorCode,
 
   ocExtractOperationsMessage,
+  ocGetBoardListPage,
   ocGetDashboardRecord,
   ocListPoolFieldsForWorkspace,
 } from '@/services/operationCoreService';
@@ -540,8 +541,7 @@ const typeFilterOptions = computed(() =>
   Array.from(typeById.value.values()).map((c) => ({ value: c.id, title: c.name || c.id }))
 );
 
-const listRows = computed(() =>
-  store.listItems.map((item) => {
+function toListRow(item: OcWorkItemCard, depth: number): Record<string, unknown> {
     const stateLabel = resolveState(item.stateId, null)?.name ?? item.stateId ?? null;
     // Çözülmüş katalog/kişi değerlerini burada (cache'li computed) önceden hesapla;
     // şablon slotları her render'da resolveState/Priority/Type'ı yeniden çağırmasın.
@@ -564,10 +564,14 @@ const listRows = computed(() =>
       createdByName: resolveAssigneeName(item.createdBy),
       // SLA chip + person sütunları slot ile render edilir; ham kartı taşı.
       __card: item as OcWorkItemCard,
+      labelChips: item.labels ?? [],
+      depth,
+      childCount: depth === 0 ? item.childCount ?? 0 : 0,
+      parentKey: depth === 0 ? item.parentKey || '' : '',
     };
     for (const key of listColumnKeys.value) {
-      // createdBy (kişi) ve sla (chip) slot ile render edilir — satır metni gerekmez.
-      if (key === 'createdBy' || key === 'sla') continue;
+      // createdBy (kişi), sla ve etiketler slot ile render edilir — satır metni gerekmez.
+      if (key === 'createdBy' || key === 'sla' || key === 'labels') continue;
       if (computedColumnByKey.value.has(key)) {
         row[key] = computedCellValue(key, item);
       } else if (isSystemListColumn(key)) {
@@ -601,8 +605,73 @@ const listRows = computed(() =>
       }
     }
     return row;
-  })
-);
+}
+
+const expandedIds = ref<string[]>([]);
+const childrenByParent = ref<Record<string, OcWorkItemCard[]>>({});
+const childLoading = ref<Record<string, boolean>>({});
+
+const listRows = computed(() => {
+  const rows: Record<string, unknown>[] = [];
+  for (const item of store.listItems) {
+    rows.push(toListRow(item, 0));
+    if (!store.listHierarchy || !expandedIds.value.includes(item.id)) continue;
+    for (const child of childrenByParent.value[item.id] ?? []) {
+      rows.push(toListRow(child, 1));
+    }
+  }
+  return rows;
+});
+
+function isExpanded(id: string) {
+  return expandedIds.value.includes(id);
+}
+
+function listRowProps(data: { item: { depth?: number } }) {
+  return data.item.depth === 1 ? { class: 'oc-list-child-row' } : {};
+}
+
+function clearChildRows() {
+  expandedIds.value = [];
+  childrenByParent.value = {};
+  childLoading.value = {};
+}
+
+async function toggleChildren(id: string) {
+  if (!store.listHierarchy || !id) return;
+  if (expandedIds.value.includes(id)) {
+    expandedIds.value = expandedIds.value.filter((item) => item !== id);
+    return;
+  }
+  expandedIds.value = [...expandedIds.value, id];
+  if (childrenByParent.value[id]) return;
+  const idBoard = boardId.value;
+  if (!idBoard) return;
+  childLoading.value = { ...childLoading.value, [id]: true };
+  try {
+    const res = await ocGetBoardListPage(idBoard, {
+      ...buildListRequest(),
+      skip: 0,
+      take: 100,
+      sort: { field: 'key', direction: 'asc' },
+      parentItemId: id,
+    });
+    childrenByParent.value = { ...childrenByParent.value, [id]: res.items };
+    if (res.people && Object.keys(res.people).length) {
+      store.boardPeople = { ...store.boardPeople, ...res.people };
+    }
+    if (res.groups && Object.keys(res.groups).length) {
+      store.boardGroups = { ...store.boardGroups, ...res.groups };
+    }
+  } catch (error) {
+    expandedIds.value = expandedIds.value.filter((item) => item !== id);
+    panelError(error, 'operationCore.board.transition.error');
+  } finally {
+    const next = { ...childLoading.value };
+    delete next[id];
+    childLoading.value = next;
+  }
+}
 
 // --- Server-side liste durumu ---
 const page = ref(1);
@@ -629,6 +698,7 @@ function resetListUiState() {
   searchInput.value = '';
   activeFilters.value = [];
   lastSignature = '';
+  clearChildRows();
   if (searchTimer) {
     clearTimeout(searchTimer);
     searchTimer = null;
@@ -657,6 +727,7 @@ async function fetchList(force = false) {
   const sig = JSON.stringify(req);
   if (!force && sig === lastSignature) return;
   lastSignature = sig;
+  clearChildRows();
   await store.loadBoardListPage(req, id);
 }
 
@@ -1147,20 +1218,48 @@ onUnmounted(() => {
           :items-per-page-options="itemsPerPageOptions"
           :sort-by="sortBy"
           item-value="id"
+          :row-props="listRowProps"
           density="comfortable"
           :loading="store.listLoading"
           class="oc-board-list-table"
           @update:options="onListOptions"
         >
           <template v-if="listColumnKeys.includes('key')" #item.key="{ item }">
-            <NuxtLink :to="item.profileTo" class="text-primary font-weight-medium text-decoration-none">
-              {{ item.key }}
-            </NuxtLink>
+            <span class="d-inline-flex align-center" :class="{ 'oc-list-child': item.depth === 1 }">
+              <button
+                v-if="item.childCount"
+                type="button"
+                class="oc-child-toggle"
+                @click.stop.prevent="toggleChildren(String(item.id))"
+              >
+                <v-progress-circular v-if="childLoading[item.id]" indeterminate size="14" width="2" />
+                <v-icon v-else size="18">{{ isExpanded(String(item.id)) ? 'mdi-chevron-down' : 'mdi-chevron-right' }}</v-icon>
+              </button>
+              <span v-else-if="store.listHierarchy" class="oc-child-toggle" />
+              <NuxtLink :to="item.profileTo" class="text-primary font-weight-medium text-decoration-none">
+                {{ item.key }}
+              </NuxtLink>
+            </span>
           </template>
           <template v-if="listColumnKeys.includes('title')" #item.title="{ item }">
-            <NuxtLink :to="item.profileTo" class="text-decoration-none text-reset">
-              {{ item.title }}
-            </NuxtLink>
+            <span
+              class="d-inline-flex align-center ga-2"
+              :class="{ 'oc-list-child': item.depth === 1 && !listColumnKeys.includes('key') }"
+            >
+              <button
+                v-if="item.childCount && !listColumnKeys.includes('key')"
+                type="button"
+                class="oc-child-toggle"
+                @click.stop.prevent="toggleChildren(String(item.id))"
+              >
+                <v-progress-circular v-if="childLoading[item.id]" indeterminate size="14" width="2" />
+                <v-icon v-else size="18">{{ isExpanded(String(item.id)) ? 'mdi-chevron-down' : 'mdi-chevron-right' }}</v-icon>
+              </button>
+              <span v-if="item.parentKey" class="text-caption text-medium-emphasis">{{ item.parentKey }}</span>
+              <NuxtLink :to="item.profileTo" class="text-decoration-none text-reset">
+                {{ item.title }}
+              </NuxtLink>
+            </span>
           </template>
           <template v-if="listColumnKeys.includes('stateId')" #item.stateId="{ item }">
             <OcBoardCatalogLabel :item="item.stateItem" />
@@ -1176,6 +1275,20 @@ onUnmounted(() => {
           </template>
           <template v-if="listColumnKeys.includes('createdBy')" #item.createdBy="{ item }">
             <span>{{ item.createdByName }}</span>
+          </template>
+          <template v-if="listColumnKeys.includes('labels')" #item.labels="{ item }">
+            <div v-if="item.labelChips?.length" class="d-flex flex-wrap ga-1 py-1">
+              <v-chip
+                v-for="tag in item.labelChips"
+                :key="tag.id"
+                size="x-small"
+                variant="tonal"
+                :color="tag.color || undefined"
+              >
+                {{ tag.name }}
+              </v-chip>
+            </div>
+            <span v-else>—</span>
           </template>
           <template v-if="listColumnKeys.includes('sla')" #item.sla="{ item }">
             <OcSlaStatusChip
@@ -1362,6 +1475,29 @@ onUnmounted(() => {
 
 .oc-board-list-table :deep(table) > tbody > tr > td:last-child {
   z-index: 1;
+}
+
+.oc-child-toggle {
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgba(var(--v-theme-on-surface), 0.7);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 22px;
+  cursor: pointer;
+}
+
+.oc-list-child {
+  padding-left: 26px;
+}
+
+.oc-board-list-table :deep(tr.oc-list-child-row) > td {
+  background: rgba(var(--v-theme-on-surface), 0.035);
 }
 
 .oc-board-list-table :deep(table) > thead > tr > th:last-child {

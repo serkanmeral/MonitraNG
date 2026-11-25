@@ -1,7 +1,7 @@
 """Install expense forms and the side menu under AnkaraBT.
 
 Masraf
-  Masraflarım, Kalemlerim, Bekleyen kalemler, Ödenecekler
+  Masraflarım, Bekleyen onaylar, Ödenecekler, Rapor
   Tanımlamalar
     Türler, Merkezler, KDV
 
@@ -40,6 +40,15 @@ APPROVE = {
     "Abt Calisan": {"view": False, "create": False, "update": False, "delete": False, "export": False},
     "Yonetim": {"view": True, "create": False, "update": True, "delete": False, "export": True},
     "idari isler": {"view": True, "create": False, "update": True, "delete": False, "export": True},
+}
+REPORT = {
+    "admins": {"view": True, "create": False, "update": False, "delete": False, "export": True},
+    "managers": {"view": False, "create": False, "update": False, "delete": False, "export": False},
+    "users": {"view": False, "create": False, "update": False, "delete": False, "export": False},
+    "guests": {"view": False, "create": False, "update": False, "delete": False, "export": False},
+    "Abt Calisan": {"view": False, "create": False, "update": False, "delete": False, "export": False},
+    "Yonetim": {"view": True, "create": False, "update": False, "delete": False, "export": True},
+    "idari isler": {"view": True, "create": False, "update": False, "delete": False, "export": True},
 }
 PAY = {
     "admins": {"view": True, "create": False, "update": False, "delete": False, "export": True},
@@ -126,6 +135,16 @@ def upsert_form(access: str, form: dict) -> None:
     print(f"form olustu: {code}")
 
 
+def delete_menu(access: str, page_code: str) -> None:
+    existing = find_by(access, "@side_menu", "pageCode", page_code)
+    row_id = data_id(existing or {})
+    if not row_id:
+        print(f"menu yok: {page_code}")
+        return
+    request("DELETE", f"/data/api/v1/data/@side_menu/{row_id}", access)
+    print(f"menu silindi: {existing.get('title') or page_code}")
+
+
 def upsert_menu(access: str, body: dict) -> str:
     existing = find_by(access, "@side_menu", "pageCode", body["pageCode"])
     row_id = data_id(existing or {})
@@ -186,17 +205,18 @@ def main() -> None:
     if not parent_id:
         raise RuntimeError("AnkaraBT menu basligi yok")
 
+    delete_menu(access, "masraf.kalemler")
     masraf_id = upsert_menu(access, group("masraf", "Masraf", "ReceiptIcon", 311, parent_id, 1, SEE))
     pages = [
         ("masraf.talepler", "Masraflarım", "/apps/automated-forms/view/masraf-form", "ReceiptIcon", 1, STAFF),
-        ("masraf.kalemler", "Kalemlerim", "/apps/automated-forms/view/masraf-kalemleri-form", "ListIcon", 2, STAFF),
-        ("masraf.onay", "Bekleyen kalemler", "/apps/automated-forms/view/masraf-onay-form", "ChecklistIcon", 3, APPROVE),
+        ("masraf.onay", "Bekleyen onaylar", "/apps/automated-forms/view/masraf-onay-form", "ChecklistIcon", 3, APPROVE),
         ("masraf.odeme", "Ödenecekler", "/apps/automated-forms/view/masraf-odeme-form", "CashIcon", 4, PAY),
+        ("masraf.rapor", "Rapor", "/apps/masraf/rapor", "ReportIcon", 5, REPORT),
     ]
     for page_code, title, to, icon, order, permissions in pages:
         upsert_menu(access, leaf(page_code, title, to, icon, order, masraf_id, 2, permissions))
 
-    defs_id = upsert_menu(access, group("masraf.tanimlar", "Tanımlamalar", "SettingsIcon", 5, masraf_id, 2, DEFINE))
+    defs_id = upsert_menu(access, group("masraf.tanimlar", "Tanımlamalar", "SettingsIcon", 6, masraf_id, 2, DEFINE))
     dictionaries = [
         ("masraf.tanimlar.turler", "Türler", "/apps/automated-forms/view/masraf-turleri-form", "CategoryIcon", 1),
         ("masraf.tanimlar.merkezler", "Merkezler", "/apps/automated-forms/view/masraf-merkezleri-form", "BuildingIcon", 2),

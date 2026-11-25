@@ -4,6 +4,12 @@ import {
   type ReportingColumnLink,
 } from '@/utils/reportingColumnLink';
 
+export type OdakHubListColumnDerive = {
+  kind: 'completedYears';
+  /** Noktalı yol. Örn. personelId.iseGiris */
+  from: string;
+};
+
 export interface OdakHubListColumnConfig {
   fieldName: string;
   visible: boolean;
@@ -17,6 +23,8 @@ export interface OdakHubListColumnConfig {
   relationDisplayField?: string;
   /** Sanal sütun — DG fields sorgusuna dahil edilmez (ör. katılımcı sayısı). */
   virtual?: boolean;
+  /** Satırdan türetilen değer. Sanal sütunlarda DG alanı aranmaz. */
+  derive?: OdakHubListColumnDerive;
   format?: AfListColumnFormat;
   /** Reporting: hücre tıklanınca başka rapora deep link. */
   reportLink?: ReportingColumnLink;
@@ -66,6 +74,15 @@ export function defaultHubListConfigFromCatalog(
   };
 }
 
+function parseColumnDerive(raw: unknown): OdakHubListColumnDerive | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const source = raw as Record<string, unknown>;
+  const kind = String(source.kind ?? source.Kind ?? '');
+  const from = String(source.from ?? source.From ?? '').trim();
+  if (kind === 'completedYears' && from) return { kind: 'completedYears', from };
+  return undefined;
+}
+
 function normalizeHubListColumn(raw: unknown, fallbackOrder: number): OdakHubListColumnConfig | null {
   if (!raw || typeof raw !== 'object') return null;
   const o = raw as Record<string, unknown>;
@@ -74,6 +91,7 @@ function normalizeHubListColumn(raw: unknown, fallbackOrder: number): OdakHubLis
   const relationDisplayField = String(o.relationDisplayField ?? o.RelationDisplayField ?? '').trim() || undefined;
   const title = String(o.title ?? o.Title ?? '').trim() || undefined;
   const virtual = o.virtual === true || o.Virtual === true;
+  const derive = parseColumnDerive(o.derive ?? o.Derive);
   const reportLink = normalizeReportingColumnLink(o.reportLink ?? o.ReportLink);
   return {
     fieldName,
@@ -85,6 +103,7 @@ function normalizeHubListColumn(raw: unknown, fallbackOrder: number): OdakHubLis
     ...(title ? { title } : {}),
     ...(relationDisplayField ? { relationDisplayField } : {}),
     ...(virtual ? { virtual: true } : {}),
+    ...(derive ? { derive } : {}),
     ...(reportLink ? { reportLink } : {}),
     format: (o.format ?? o.Format) as AfListColumnFormat | undefined,
   };

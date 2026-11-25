@@ -24,6 +24,14 @@ namespace MngKeeper.Application.Interfaces
         Task<bool> ValidateUserPasswordAsync(string realmName, string username, string password);
         Task<Dictionary<string, string>?> GetUserAttributesAsync(string realmName, string username);
 
+        Task<KeycloakUserAttributeBag?> GetUserAttributeBagByIdAsync(string realmName, string userId);
+
+        /// <summary>Sets or removes attributes without dropping the user's other attributes.</summary>
+        Task<bool> MergeUserAttributesAsync(
+            string realmName,
+            string userId,
+            IReadOnlyDictionary<string, string?> updates);
+
         Task<KeycloakRealmUserSnapshot?> GetRealmUserByUsernameAsync(
             string realmName,
             string username,
@@ -34,10 +42,12 @@ namespace MngKeeper.Application.Interfaces
         Task<IReadOnlyList<string>> GetUserGroupNamesAsync(string realmName, string userId, CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Reads LDAP group membership into Keycloak, then imports changed LDAP users.
+        /// Reads LDAP group membership into Keycloak, then imports LDAP users.
+        /// <paramref name="fullUserSync"/> reads every user that matches the directory filter.
+        /// Otherwise only users whose own directory record changed since the last cursor are read.
         /// Realms without an LDAP provider return without error.
         /// </summary>
-        Task SyncLdapFederationAsync(string realmName, CancellationToken cancellationToken = default);
+        Task SyncLdapFederationAsync(string realmName, bool fullUserSync, CancellationToken cancellationToken = default);
 
         /// <summary>Keycloak/LDAP kullanıcı profil fotoğrafı (thumbnailPhoto vb.).</summary>
         Task<KeycloakUserPhotoData?> GetRealmUserPhotoAsync(
@@ -51,6 +61,14 @@ namespace MngKeeper.Application.Interfaces
         public string Name { get; set; } = string.Empty;
         public string Status { get; set; } = string.Empty;
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    }
+
+    public class KeycloakUserAttributeBag
+    {
+        public Dictionary<string, string> Attributes { get; set; } = new();
+        public string? FirstName { get; set; }
+        public string? LastName { get; set; }
+        public string? Username { get; set; }
     }
 
     public class UserInfo

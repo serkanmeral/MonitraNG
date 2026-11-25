@@ -1,6 +1,8 @@
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using MngOperations.Application.Contracts.Runtime;
 using MngOperations.Application.Utilities;
+using MngOperations.Domain.Constants;
 
 namespace MngOperations.Infrastructure.Services;
 
@@ -167,6 +169,7 @@ public partial class RuntimeContextService
                 PriorityId = card.PriorityId,
                 TypeId = card.TypeId,
                 SprintId = card.SprintId,
+                DueDate = card.DueDate,
                 CreatedAt = card.CreatedAt,
                 CreatedBy = card.CreatedBy,
                 UpdatedAt = card.UpdatedAt,
@@ -174,10 +177,94 @@ public partial class RuntimeContextService
                 ClosedAt = card.ClosedAt,
                 Sla = card.Sla,
                 Fields = card.Fields,
-                FieldDisplays = displays.Count > 0 ? displays : null
+                FieldDisplays = displays.Count > 0 ? displays : null,
+                Labels = card.Labels
             });
         }
 
         return enriched;
+    }
+
+    /// <summary>
+    /// Liste sütununda labels varsa chip için ad ve rengi op_tags'ten doldurur.
+    /// Sütun yoksa kimlikleri yanıta koymaz.
+    /// </summary>
+    private async Task ResolveBoardListLabelsAsync(
+        IList<WorkItemCardDto> cards,
+        IReadOnlyList<BoardListColumnDto> listColumns,
+        string token,
+        CancellationToken cancellationToken)
+    {
+        if (cards.Count == 0)
+            return;
+
+        var showLabels = listColumns.Any(column =>
+            string.Equals(column.Key, "labels", StringComparison.OrdinalIgnoreCase));
+        if (!showLabels)
+        {
+            foreach (var card in cards)
+                card.Labels = new List<WorkItemLabelChipDto>();
+            return;
+        }
+
+        var ids = cards
+            .SelectMany(card => card.Labels)
+            .Select(chip => chip.Id)
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        if (ids.Count == 0)
+            return;
+
+        Dictionary<string, (string Name, string? Color)> byId;
+        try
+        {
+            var match = new Dictionary<string, object?>
+            {
+                ["__dataId"] = new Dictionary<string, object?> { ["$in"] = ids }
+            };
+            var page = await _dg.QueryPageAsync(
+                OcDatasets.Tags,
+                match,
+                $"limit={Math.Clamp(ids.Count, 1, 500)}&expand=false",
+                token,
+                cancellationToken);
+            byId = new Dictionary<string, (string Name, string? Color)>(StringComparer.Ordinal);
+            foreach (var row in page.Items)
+            {
+                var id = WorkItemDataHelper.GetDataId(row);
+                if (string.IsNullOrWhiteSpace(id))
+                    continue;
+                var name = WorkItemDataHelper.GetString(row, "name");
+                var color = WorkItemDataHelper.GetString(row, "color");
+                byId[id] = (
+                    string.IsNullOrWhiteSpace(name) ? id : name.Trim(),
+                    string.IsNullOrWhiteSpace(color) ? null : color.Trim());
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Board list label resolve failed for {Count} tags.", ids.Count);
+            return;
+        }
+
+        foreach (var card in cards)
+        {
+            if (card.Labels.Count == 0)
+                continue;
+            card.Labels = card.Labels
+                .Select(chip =>
+                {
+                    if (!byId.TryGetValue(chip.Id, out var info))
+                        return chip;
+                    return new WorkItemLabelChipDto
+                    {
+                        Id = chip.Id,
+                        Name = info.Name,
+                        Color = info.Color
+                    };
+                })
+                .ToList();
+        }
     }
 }

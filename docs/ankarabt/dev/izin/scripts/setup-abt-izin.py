@@ -246,6 +246,95 @@ def install_forms(access: str) -> None:
             print(f"form olustu: {code}")
 
 
+def refresh_talep_hakki(access: str) -> None:
+    schemas = json.loads((ROOT / "izin_datasets.json").read_text(encoding="utf-8"))
+    query = next(
+        item
+        for schema in schemas
+        if schema.get("name") == "izin_personel"
+        for item in schema.get("queries") or []
+        if item.get("name") == "talep_hakki"
+    )
+    encoded = urllib.parse.quote("izin_personel")
+    _, detail = request("GET", f"/data/api/v1/datasets/{encoded}", access)
+    row = detail if isinstance(detail, dict) and detail.get("name") else items(detail)[0]
+    queries = list(row.get("queries") or [])
+    replaced = False
+    for index, item in enumerate(queries):
+        if item.get("name") == "talep_hakki":
+            queries[index] = query
+            replaced = True
+            break
+    if not replaced:
+        queries.append(query)
+    category = row.get("category")
+    if isinstance(category, dict):
+        category = category.get("__dataId") or category.get("dataId")
+    body = dataset_body({"queries": queries, **{key: row.get(key) for key in (
+        "description", "forceSchema", "logging", "validations", "queryActions", "indexList", "fields"
+    )}}, category)
+    publish = row.get("publishMode") or row.get("publish_mode") or "none"
+    body["publishMode"] = publish
+    request("PUT", f"/data/api/v1/datasets/{encoded}", access, body)
+    print("talep_hakki guncellendi")
+
+
+TC_FIELD = {
+    "fieldType": "text",
+    "name": "tcKimlikNo",
+    "title": "TC Kimlik No",
+    "mandatory": False,
+    "unique": True,
+    "isArray": False,
+    "validation": {
+        "minLength": 11,
+        "maxLength": 11,
+        "pattern": "^[1-9][0-9]{10}$",
+        "message": "TC Kimlik No 11 haneli olmalı ve 0 ile başlamamalıdır.",
+    },
+}
+TC_INDEX = {"name": "idx_tcKimlikNo", "fields": {"tcKimlikNo": 1}, "unique": True, "sparse": True}
+
+
+def add_tc_kimlik(access: str) -> None:
+    encoded = urllib.parse.quote("izin_personel")
+    _, detail = request("GET", f"/data/api/v1/datasets/{encoded}", access)
+    row = detail if isinstance(detail, dict) and detail.get("name") else items(detail)[0]
+    fields = list(row.get("fields") or [])
+    if not any(field.get("name") == "tcKimlikNo" for field in fields):
+        insert_at = next((index + 1 for index, field in enumerate(fields) if field.get("name") == "soyad"), len(fields))
+        fields.insert(insert_at, TC_FIELD)
+    indexes = list(row.get("indexList") or [])
+    if not any(index.get("name") == "idx_tcKimlikNo" for index in indexes):
+        indexes.append(TC_INDEX)
+    request("PUT", f"/data/api/v1/datasets/{encoded}", access, {"fields": fields, "indexList": indexes})
+    filt = urllib.parse.quote("formCode:eq:izin-personel-form")
+    _, found = request("GET", f"/data/api/v1/data/@automated_forms?limit=1&filter={filt}", access)
+    forms = items(found)
+    if not forms:
+        raise RuntimeError("personel karti formu yok")
+    form = forms[0]
+    config = dict(form.get("formConfig") or {})
+    for key in ("visibleFields", "fieldOrder"):
+        values = list(config.get(key) or [])
+        if "tcKimlikNo" not in values:
+            if "soyad" in values:
+                values.insert(values.index("soyad") + 1, "tcKimlikNo")
+            else:
+                values.append("tcKimlikNo")
+            config[key] = values
+    layout = dict(config.get("fieldLayout") or {})
+    layout["tcKimlikNo"] = {"columnSpan": 6, "group": "Kimlik"}
+    config["fieldLayout"] = layout
+    request(
+        "PUT",
+        f"/data/api/v1/data/@automated_forms/{data_id(form)}",
+        access,
+        {"formConfig": config},
+    )
+    print("tc kimlik alani hazir")
+
+
 def main() -> int:
     access = token()
     print("token alindi")
@@ -260,6 +349,12 @@ def main() -> int:
 
 if __name__ == "__main__":
     try:
+        if len(sys.argv) > 1 and sys.argv[1] == "talep-hakki":
+            refresh_talep_hakki(token())
+            sys.exit(0)
+        if len(sys.argv) > 1 and sys.argv[1] == "tc-kimlik":
+            add_tc_kimlik(token())
+            sys.exit(0)
         sys.exit(main())
     except Exception as ex:
         print(f"HATA: {ex}", file=sys.stderr)

@@ -439,6 +439,58 @@ public class FilesController : ControllerBase
         }
     }
 
+    /// <summary>
+    /// Deletes one stored file. A missing object is treated as already removed.
+    /// The path must belong to the caller's domain and to pdks_gecisler.
+    /// </summary>
+    [HttpDelete]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> Delete([FromQuery] string filePath)
+    {
+        const string deletePath = "/api/v1/files";
+        if (string.IsNullOrWhiteSpace(filePath))
+            return this.ErrorResponse(deletePath, "INVALID_REQUEST", "File path is required");
+
+        var pathParts = filePath.TrimStart('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (pathParts.Length < 5 || !pathParts[0].StartsWith("mng-") || pathParts[1] != "data" || pathParts[2] != "users")
+            return this.ErrorResponse(deletePath, "INVALID_PATH", "Invalid file path format");
+
+        var domainName = pathParts[0].Replace("mng-", "");
+        var currentDomain = _mongoContextService.GetCurrentDomainName();
+        if (domainName != currentDomain)
+            return this.ErrorResponse(deletePath, "FORBIDDEN", "Access denied: File belongs to different domain", statusCode: 403);
+
+        var datasetName = pathParts[3];
+        if (!string.Equals(datasetName, "pdks_gecisler", StringComparison.Ordinal))
+            return this.ErrorResponse(deletePath, "FORBIDDEN", "This file cannot be removed here", statusCode: 403);
+
+        var schema = await _datasetService.GetSchemaEntityByNameAsync(datasetName);
+        if (schema == null)
+            return this.ErrorResponse(deletePath, "DATASET_NOT_FOUND", $"Dataset '{datasetName}' not found", statusCode: 404);
+
+        var userGroups = _permissionService.GetUserGroups(HttpContext);
+        if (!_permissionService.CheckPermission(schema, "delete", userGroups, domainName))
+            return this.ErrorResponse(deletePath, "FORBIDDEN", $"You don't have 'delete' permission for dataset '{datasetName}'", statusCode: 403);
+
+        var bucketName = $"mng-{domainName}";
+        var objectPath = filePath.StartsWith($"/{bucketName}/", StringComparison.Ordinal)
+            ? filePath[$"/{bucketName}".Length..]
+            : filePath;
+        try
+        {
+            await _minioService.DeleteFileAsync(bucketName, objectPath, HttpContext.RequestAborted);
+        }
+        catch (Exception ex) when (ex.Message.Contains("exist", StringComparison.OrdinalIgnoreCase)
+            || ex.InnerException?.Message.Contains("exist", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            _logger.LogInformation("Passage frame was already gone: {FilePath}", filePath);
+        }
+
+        return NoContent();
+    }
+
     #region Helper Methods
 
     /// <summary>

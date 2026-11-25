@@ -55,6 +55,47 @@ public class PdksController : ControllerBase
         });
     }
 
+    [HttpGet("roster")]
+    [Authorize]
+    public async Task<IActionResult> Roster(CancellationToken cancellationToken)
+    {
+        var result = await _pdks.ListRosterAsync(PdksClaims.ReadActor(User), cancellationToken);
+        if (result.StatusCode != StatusCodes.Status200OK)
+            return StatusCode(result.StatusCode, new { message = result.Message });
+        return Ok(new { people = result.People });
+    }
+
+    [HttpGet("people/{personId}")]
+    [Authorize]
+    public async Task<IActionResult> Person(string personId, [FromQuery] string? from, [FromQuery] string? to, [FromQuery] string? locationKey, CancellationToken cancellationToken)
+    {
+        var result = await _pdks.GetJournalAsync(PdksClaims.ReadActor(User), personId, from, to, locationKey, cancellationToken);
+        if (result.StatusCode != StatusCodes.Status200OK)
+            return StatusCode(result.StatusCode, new { message = result.Message });
+
+        return Ok(new
+        {
+            personId = result.PersonId,
+            name = result.Name,
+            from = result.From,
+            to = result.To,
+            locationKey = result.LocationKey,
+            days = result.Days
+        });
+    }
+
+    [HttpGet("passages/{id}/photo")]
+    [Authorize]
+    public async Task<IActionResult> Photo(string id, CancellationToken cancellationToken)
+    {
+        var result = await _pdks.OpenPhotoAsync(PdksClaims.ReadActor(User), id, cancellationToken);
+        if (result.StatusCode != StatusCodes.Status200OK || result.Content is null)
+            return StatusCode(result.StatusCode, new { message = result.Message });
+
+        Response.Headers.CacheControl = "private, no-store";
+        return File(result.Content, "image/jpeg");
+    }
+
     [HttpGet("report")]
     [Authorize]
     public async Task<IActionResult> Report([FromQuery] string? from, [FromQuery] string? to, [FromQuery] string? locationKey, CancellationToken cancellationToken)

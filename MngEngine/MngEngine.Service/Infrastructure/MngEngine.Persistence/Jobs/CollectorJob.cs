@@ -1,5 +1,6 @@
 using MediatR;
 using MngEngine.Application.Collector.Common;
+using MngEngine.Application.Collector.DockerHost;
 using MngEngine.Application.Collector.HttpHost;
 using MngEngine.Application.Collector.LinuxHost;
 using MngEngine.Application.Collector.SnmpHost;
@@ -97,7 +98,9 @@ namespace MngEngine.Persistence.Jobs
             var assetId = req.Asset.Asset_Id;
             var agentId = req.AgentId ?? "default-agent";
             var metrics = (response as SnmpCollectorResponse)?.Metrics
-                ?? (response as HttpCollectorResponse)?.Metrics;
+                ?? (response as HttpCollectorResponse)?.Metrics
+                ?? (response as DockerCollectorResponse)?.Metrics
+                ?? (response as LinuxHostCollectorResponse)?.Metrics;
             if (metrics == null || metrics.Count == 0)
                 metrics = [new IngestMetric { CollectibleCode = "heartbeat", Value = 1, Unit = null }];
 
@@ -117,6 +120,7 @@ namespace MngEngine.Persistence.Jobs
             var msg = (ex.Message ?? "").ToLowerInvariant();
             if (msg.Contains("timeout") || msg.Contains("timed out")) return "connection_timeout";
             if (msg.Contains("auth") || msg.Contains("password") || msg.Contains("unauthorized") || msg.Contains("permission denied")) return "auth_failed";
+            if (req is DockerCollectorRequest) return "docker_error";
             if (req is SnmpCollectorRequest) return "snmp_error";
             if (req is LinuxHostCollectorRequest) return "ssh_error";
             if (req is WindowsHostCollectorRequest) return "wmi_error";

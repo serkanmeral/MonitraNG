@@ -266,6 +266,7 @@ public class FileFieldValidator : IFileFieldValidator
             { "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ".xlsx" },
             { "application/vnd.ms-powerpoint", ".ppt" },
             { "application/vnd.openxmlformats-officedocument.presentationml.presentation", ".pptx" },
+            { "application/vnd.ms-project", ".mpp" },
             { "text/plain", ".txt" },
             { "text/richtext", ".rtf" },
             { "application/rtf", ".rtf" },

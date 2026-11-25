@@ -10,6 +10,7 @@ using MngKeeper.Api.Attributes;
 using MediatR;
 using MngKeeper.Application.Features.Auth.Commands.GetToken;
 using MngKeeper.Application.Features.Auth.Commands.RefreshToken;
+using MngKeeper.Application.Mobile;
 
 namespace MngKeeper.Api.Controllers;
 
@@ -24,6 +25,7 @@ public class AuthController : ControllerBase
     private readonly ITokenCredentialResolver _tokenCredentialResolver;
     private readonly IActiveDirectoryPasswordWriter _directoryPasswordWriter;
     private readonly IMediator _mediator;
+    private readonly IMobileDeviceService _mobileDevices;
     private readonly ILogger<AuthController> _logger;
 
     public AuthController(
@@ -34,6 +36,7 @@ public class AuthController : ControllerBase
         ITokenCredentialResolver tokenCredentialResolver,
         IActiveDirectoryPasswordWriter directoryPasswordWriter,
         IMediator mediator,
+        IMobileDeviceService mobileDevices,
         ILogger<AuthController> logger)
     {
         _keycloakService = keycloakService;
@@ -43,7 +46,60 @@ public class AuthController : ControllerBase
         _tokenCredentialResolver = tokenCredentialResolver;
         _directoryPasswordWriter = directoryPasswordWriter;
         _mediator = mediator;
+        _mobileDevices = mobileDevices;
         _logger = logger;
+    }
+
+    public sealed class MobileDeviceRequest
+    {
+        public string PublicKey { get; set; } = string.Empty;
+    }
+
+    [HttpPost("device")]
+    [AuthenticatedAuthorization]
+    public async Task<IActionResult> EnrollDevice([FromBody] MobileDeviceRequest request)
+    {
+        var claims = HttpContext.Items["TokenClaims"] as TokenClaims;
+        if (claims == null)
+        {
+            return Unauthorized();
+        }
+        var result = await _mobileDevices.EnrollAsync(claims, request.PublicKey ?? string.Empty);
+        return DeviceResult(result);
+    }
+
+    [HttpGet("device")]
+    [AuthenticatedAuthorization]
+    public async Task<IActionResult> DeviceStatus([FromQuery] string publicKey)
+    {
+        var claims = HttpContext.Items["TokenClaims"] as TokenClaims;
+        if (claims == null)
+        {
+            return Unauthorized();
+        }
+        var result = await _mobileDevices.StatusAsync(claims, publicKey ?? string.Empty);
+        return DeviceResult(result);
+    }
+
+    [HttpGet("modules")]
+    [AuthenticatedAuthorization]
+    public IActionResult Modules()
+    {
+        var claims = HttpContext.Items["TokenClaims"] as TokenClaims;
+        if (claims == null)
+        {
+            return Unauthorized();
+        }
+        return Ok(new { modules = MobileModuleList.For(claims) });
+    }
+
+    private IActionResult DeviceResult(MobileDeviceResult result)
+    {
+        if (!result.IsSuccess)
+        {
+            return StatusCode(result.StatusCode, new { error = result.Error });
+        }
+        return Ok(new { status = result.Status, personName = result.PersonName, photoRequired = result.PhotoRequired });
     }
 
     /// <summary>

@@ -330,6 +330,7 @@ async function finish() {
             v-model="form.viewGroups"
             class="mt-3"
             entity="group"
+            group-value-key="name"
             multiple
             :label="t('operationCore.workspaceDefinitions.general.fieldViewGroups')"
             density="comfortable"
@@ -343,6 +344,7 @@ async function finish() {
             v-model="form.editGroups"
             class="mt-3"
             entity="group"
+            group-value-key="name"
             multiple
             :label="t('operationCore.workspaceDefinitions.general.fieldEditGroups')"
             density="comfortable"

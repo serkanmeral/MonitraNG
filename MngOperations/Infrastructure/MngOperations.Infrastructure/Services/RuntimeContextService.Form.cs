@@ -69,7 +69,7 @@ public partial class RuntimeContextService
         if (string.Equals(mode, "create", StringComparison.OrdinalIgnoreCase))
             _permissions.EnsureWorkspace(workspace, WorkspaceAction.Create);
         else
-            _permissions.EnsureWorkItemView(workspace, workItem!);
+            await _permissions.EnsureWorkItemView(workspace, workItem!);
 
         FormRecord? form = null;
         if (!string.IsNullOrWhiteSpace(formId))

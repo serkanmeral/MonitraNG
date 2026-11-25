@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const logoIcon = '/images/logos/monitrang-icon.png';
+const logoIcon = '/images/logos/monitra-app-icon.png';
 </script>
 
 <template>

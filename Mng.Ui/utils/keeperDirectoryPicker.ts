@@ -83,6 +83,56 @@ export function resolveGroupPickerValue(
   return (group.id || group.groupId || '').trim();
 }
 
+function isGroupDocumentId(token: string): boolean {
+  return /^[a-f0-9]{24}$/i.test(token);
+}
+
+/**
+ * Workspace access compares the login token's group names.
+ * Older saves stored the directory id. Keep names and turn ids into names.
+ */
+export async function resolveGroupTokensToNames(tokens: string[]): Promise<string[]> {
+  const ordered = tokens.map((token) => token.trim()).filter(Boolean);
+  if (!ordered.length) return [];
+
+  const { useGroupStore } = await import('@/stores/apps/group');
+  const store = useGroupStore();
+  const nameById = new Map<string, string>();
+  const nameByFold = new Map<string, string>();
+
+  const remember = (group: Group) => {
+    const id = (group.id || group.groupId || '').trim();
+    const name = (group.name || '').trim();
+    if (id && name) nameById.set(id, name);
+    if (name) nameByFold.set(name.toLocaleLowerCase('tr'), name);
+  };
+
+  const ids = ordered.filter(isGroupDocumentId);
+  if (ids.length) {
+    try {
+      for (const group of await store.fetchGroupsByIds(ids)) remember(group);
+    } catch {
+      // A name already stored still resolves below.
+    }
+  }
+
+  if (ordered.some((token) => !nameById.has(token) && !nameByFold.has(token.toLocaleLowerCase('tr')))) {
+    await store.fetchGroups({ page: 1, pageSize: 500, isActive: true });
+    for (const group of store.groups) remember(group);
+  }
+
+  const resolved: string[] = [];
+  const seen = new Set<string>();
+  for (const token of ordered) {
+    const name = nameById.get(token) ?? nameByFold.get(token.toLocaleLowerCase('tr')) ?? token;
+    const key = name.toLocaleLowerCase('tr');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    resolved.push(name);
+  }
+  return resolved;
+}
+
 export function buildGroupPickerTitle(group: Group): string {
   const name = group.name?.trim();
   return name || resolveGroupPickerValue(group) || '—';

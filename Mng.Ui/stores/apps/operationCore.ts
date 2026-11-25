@@ -47,6 +47,7 @@ export const useOperationCoreStore = defineStore('operationCore', {
     // Liste görünümü (server-side sayfalama/sıralama/filtre/arama)
     listItems: [] as OcWorkItemCard[],
     listTotal: 0,
+    listHierarchy: false,
     listLoading: false,
     listError: null as string | null,
     /** all, backlog veya sprint kimliği. Liste ve kanban aynı süzgeci kullanır. */
@@ -227,6 +228,7 @@ export const useOperationCoreStore = defineStore('operationCore', {
         if (this.boardDataEpoch !== epoch || this.activeBoardId !== targetBoardId) return;
         this.listItems = res.items;
         this.listTotal = res.total;
+        this.listHierarchy = res.hierarchy === true;
         if (res.people && Object.keys(res.people).length > 0) {
           this.boardPeople = { ...this.boardPeople, ...res.people };
         }
@@ -237,6 +239,7 @@ export const useOperationCoreStore = defineStore('operationCore', {
         if (this.boardDataEpoch !== epoch || this.activeBoardId !== targetBoardId) return;
         this.listItems = [];
         this.listTotal = 0;
+        this.listHierarchy = false;
         this.listError = e instanceof Error ? e.message : String(e);
       } finally {
         if (this.boardDataEpoch === epoch && this.activeBoardId === targetBoardId) {

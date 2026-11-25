@@ -59,6 +59,7 @@ export default defineEventHandler(async (event) => {
       const response = await $fetch(url, {
         method: method as any,
         ...(body && { body }),
+        ...(path === 'backup/full' && { timeout: 60 * 60 * 1000 }),
         headers: {
           ...(event.node.req.headers.authorization && {
             'Authorization': event.node.req.headers.authorization as string

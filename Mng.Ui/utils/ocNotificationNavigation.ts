@@ -47,6 +47,8 @@ export function notificationTypeIcon(type?: string | null): string {
       return 'mdi-bell-ring-outline';
     case 'AlarmResolved':
       return 'mdi-bell-check-outline';
+    case 'CrmActivityDue':
+      return 'mdi-calendar-clock';
     default:
       return 'mdi-bell-outline';
   }
@@ -64,6 +66,8 @@ export function notificationTypeColor(type?: string | null): string {
       return 'orange';
     case 'AlarmResolved':
       return 'success';
+    case 'CrmActivityDue':
+      return 'primary';
     default:
       return 'secondary';
   }

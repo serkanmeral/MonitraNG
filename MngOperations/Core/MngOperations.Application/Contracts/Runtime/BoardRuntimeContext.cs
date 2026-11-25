@@ -85,6 +85,11 @@ public sealed class BoardListRequest
     /// all veya boş: süzgeç yok. backlog: sprinti olmayan işler. Aksi halde sprint kimliği.
     /// </summary>
     public string? SprintScope { get; init; }
+
+    /// <summary>
+    /// Doluysa liste bu üst işin alt işlerini döner. Boşsa kök satırlar sayfalanır.
+    /// </summary>
+    public string? ParentItemId { get; init; }
 }
 
 public sealed class BoardCatalogsDto
@@ -152,6 +157,11 @@ public sealed class QueryExecuteResponse
     public int Total { get; init; }
 
     /// <summary>
+    /// Kök satırlar sayfalandı ve alt işler ayrı istenebilir. Bin kaydı aşan listede düz listeye düşülür.
+    /// </summary>
+    public bool Hierarchy { get; init; }
+
+    /// <summary>
     /// Kart person alanlarındaki (assignee/watchers + person tipi pool alanlar) id → görünen ad map'i.
     /// Kataloglar gibi MO cache'inden (Keeper) çözülür; UI client-side lookup yapmaz.
     /// </summary>
@@ -199,8 +209,14 @@ public sealed class WorkItemCardDto
     /// <summary>İşin bağlı olduğu sprint. Boşsa backlog.</summary>
     public string? SprintId { get; init; }
 
-    /// <summary>Bu kaydın alt iş sayısı. Sıfırsa kartta gösterilmez.</summary>
+    /// <summary>Bu kaydın alt iş sayısı. Sıfırsa kartta gösterilmez. Liste hiyerarşisinde süzgece uyan alt iş sayısıdır.</summary>
     public int ChildCount { get; set; }
+
+    /// <summary>Üst iş kimliği. Kök satırda doluysa üst iş bu listenin dışındadır.</summary>
+    public string? ParentItemId { get; set; }
+
+    /// <summary>Listenin dışındaki üst işin kodu.</summary>
+    public string? ParentKey { get; set; }
 
     /// <summary>Vade. Takvim bu günü kullanır.</summary>
     public string? DueDate { get; init; }
@@ -228,4 +244,14 @@ public sealed class WorkItemCardDto
 
     /// <summary>Liste sütunları için çözülmüş görünen metinler (relation pool alanları vb.).</summary>
     public IReadOnlyDictionary<string, string>? FieldDisplays { get; init; }
+
+    /// <summary>Çekirdek labels alanı. Ad ve renk, liste sütunu varsa op_tags ile doldurulur.</summary>
+    public List<WorkItemLabelChipDto> Labels { get; set; } = new();
+}
+
+public sealed class WorkItemLabelChipDto
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public string? Color { get; init; }
 }

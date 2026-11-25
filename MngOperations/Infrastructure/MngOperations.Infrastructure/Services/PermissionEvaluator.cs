@@ -12,15 +12,18 @@ public class PermissionEvaluator : IPermissionEvaluator
 {
     private readonly IRequestContext _context;
     private readonly IOrgSeatLookup _seats;
+    private readonly ILeaveAudienceService _leaveAudience;
     private readonly ILogger<PermissionEvaluator> _logger;
 
     public PermissionEvaluator(
         IRequestContext context,
         IOrgSeatLookup seats,
+        ILeaveAudienceService leaveAudience,
         ILogger<PermissionEvaluator> logger)
     {
         _context = context;
         _seats = seats;
+        _leaveAudience = leaveAudience;
         _logger = logger;
     }
 
@@ -62,28 +65,38 @@ public class PermissionEvaluator : IPermissionEvaluator
         }
     }
 
-    public void EnsureWorkItemView(WorkspaceRecord workspace, IReadOnlyDictionary<string, object?> workItem)
+    public async Task EnsureWorkItemView(
+        WorkspaceRecord workspace,
+        IReadOnlyDictionary<string, object?> workItem,
+        CancellationToken cancellationToken = default)
     {
-        if (CanViewWorkItem(workspace, workItem))
-            return;
+        if (!CanViewWorkItem(workspace, workItem))
+        {
+            throw new OperationCoreException(
+                "WORK_ITEM_FORBIDDEN",
+                "You cannot view this work item.",
+                "Bu iş kaydını görüntüleme yetkiniz yok.",
+                403);
+        }
 
-        throw new OperationCoreException(
-            "WORK_ITEM_FORBIDDEN",
-            "You cannot view this work item.",
-            "Bu iş kaydını görüntüleme yetkiniz yok.",
-            403);
+        await _leaveAudience.EnsureVisibleAsync(workspace, workItem, cancellationToken);
     }
 
-    public void EnsureWorkItemUpdate(WorkspaceRecord workspace, IReadOnlyDictionary<string, object?> workItem)
+    public async Task EnsureWorkItemUpdate(
+        WorkspaceRecord workspace,
+        IReadOnlyDictionary<string, object?> workItem,
+        CancellationToken cancellationToken = default)
     {
-        if (CanEditWorkItem(workspace, workItem))
-            return;
+        if (!CanEditWorkItem(workspace, workItem))
+        {
+            throw new OperationCoreException(
+                "WORK_ITEM_FORBIDDEN",
+                "You cannot update this work item.",
+                "Bu iş kaydını güncelleme yetkiniz yok.",
+                403);
+        }
 
-        throw new OperationCoreException(
-            "WORK_ITEM_FORBIDDEN",
-            "You cannot update this work item.",
-            "Bu iş kaydını güncelleme yetkiniz yok.",
-            403);
+        await _leaveAudience.EnsureVisibleAsync(workspace, workItem, cancellationToken);
     }
 
     public bool CanViewWorkItem(WorkspaceRecord workspace, IReadOnlyDictionary<string, object?> workItem)
@@ -116,10 +129,10 @@ public class PermissionEvaluator : IPermissionEvaluator
             return;
         }
 
-        if (_context.IsManager)
+        if (_context.IsManager && !SeatOnly(transition))
             return;
 
-        EnsureWorkItemUpdate(workspace, workItem);
+        await EnsureWorkItemUpdate(workspace, workItem, cancellationToken);
 
         if (!await AllowsSeatOrGroups(transition, workItem, cancellationToken))
         {
@@ -137,7 +150,7 @@ public class PermissionEvaluator : IPermissionEvaluator
         IReadOnlyDictionary<string, object?>? workItem = null,
         CancellationToken cancellationToken = default)
     {
-        if (HasPlatformBypass() || _context.IsManager)
+        if (HasPlatformBypass() || (_context.IsManager && !SeatOnly(transition)))
             return true;
 
         if (!CanEditInWorkspace(workspace) && !CanViewWorkspace(workspace))
@@ -176,8 +189,17 @@ public class PermissionEvaluator : IPermissionEvaluator
                 return string.Equals(occupant, _context.MngPersonId, StringComparison.Ordinal);
         }
 
+        if (choice.Configured && !choice.FallbackToGroups)
+            return false;
+
         var groups = StateFlowCatalog.GetPermissionGroups(StateFlowCatalog.GetPermissions(transition));
         return GroupListParser.Intersects(_context.UserGroups, groups);
+    }
+
+    private static bool SeatOnly(JsonElement transition)
+    {
+        var choice = StateFlowCatalog.ReadMevkiChoice(transition, null);
+        return choice.Configured && !choice.FallbackToGroups;
     }
 
     public void EnsureBoardView(WorkspaceRecord workspace, BoardRecord board)

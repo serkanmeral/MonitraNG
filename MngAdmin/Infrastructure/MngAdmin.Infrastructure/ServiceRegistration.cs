@@ -12,6 +12,7 @@ public static class ServiceRegistration
     {
         // MinIO Backup Service
         services.AddScoped<IMinioBackupService, MinioBackupService>();
+        services.AddScoped<IOffsiteCopyService, OffsiteCopyService>();
 
         // Database Backup Services
         // MongoDB Backup Service

@@ -1080,6 +1080,30 @@ export const useUserStore = defineStore('user', {
         this.loading = false;
       }
     },
+
+    async fetchMobileDevice(userId: string): Promise<{ hasApproved: boolean; hasPending: boolean; photoRequired: boolean }> {
+      return await fetchFromMngKeeper(`/user/${userId}/device`, 'GET');
+    },
+
+    async setMobilePhoto(userId: string, required: boolean) {
+      return await fetchFromMngKeeper(`/user/${userId}/device/photo`, 'POST', { required });
+    },
+
+    async approveMobileDevice(userId: string) {
+      return await fetchFromMngKeeper(`/user/${userId}/device/approve`, 'POST');
+    },
+
+    async rejectMobileDevice(userId: string) {
+      return await fetchFromMngKeeper(`/user/${userId}/device/reject`, 'POST');
+    },
+
+    async removeMobileDevice(userId: string) {
+      return await fetchFromMngKeeper(`/user/${userId}/device/remove`, 'POST');
+    },
+
+    async regenerateMobileDevice(userId: string) {
+      return await fetchFromMngKeeper(`/user/${userId}/device/regenerate`, 'POST');
+    },
   },
 });
 

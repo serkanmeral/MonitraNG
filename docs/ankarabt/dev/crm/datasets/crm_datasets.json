@@ -1,0 +1,217 @@
+[
+  {
+    "name": "crm_accounts",
+    "description": "CRM müşteri kartı. Kurum veya şahıs. Çalışma alanı bağı isteğe bağlıdır.",
+    "forceSchema": true,
+    "logging": "none",
+    "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_shortName", "fields": { "shortName": 1 }, "unique": true },
+      { "name": "idx_status", "fields": { "status": 1 } }
+    ],
+    "fields": [
+      { "fieldType": "text", "name": "name", "title": "Unvan", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 200 } },
+      { "fieldType": "text", "name": "shortName", "title": "Kısa ad", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 40 } },
+      { "fieldType": "text", "name": "sector", "title": "Sektör", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 80 } },
+      {
+        "fieldType": "select",
+        "name": "status",
+        "title": "İlişki hali",
+        "mandatory": true,
+        "unique": false,
+        "isArray": false,
+        "defaultValue": "active",
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "active", "label": "Aktif" },
+          { "value": "proposal", "label": "Teklif" },
+          { "value": "care", "label": "Bakım" },
+          { "value": "quiet", "label": "Sessiz" }
+        ] } }
+      },
+      { "fieldType": "persons", "name": "owner", "title": "Sahip", "mandatory": false, "unique": false, "isArray": false },
+      { "fieldType": "relation", "name": "workspaceIds", "title": "Çalışma alanları", "mandatory": false, "unique": false, "isArray": true, "relationDataset": "op_workspaces" },
+      { "fieldType": "text", "name": "note", "title": "Not", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 2000 } },
+      {
+        "fieldType": "file",
+        "name": "logo",
+        "title": "Logo",
+        "mandatory": false,
+        "unique": false,
+        "isArray": false,
+        "fileOptions": {
+          "maxSize": 2097152,
+          "maxFiles": 1,
+          "allowedExtensions": [".png", ".jpg", ".jpeg", ".webp", ".gif"],
+          "defaultCompression": false,
+          "defaultEncryption": false
+        }
+      },
+      { "fieldType": "text", "name": "diFolderId", "title": "Kütüphane", "mandatory": false, "unique": false, "isArray": false }
+    ],
+    "validations": [],
+    "queries": [
+      {
+        "name": "wall",
+        "description": "Musteri duvari. Acik firsat, kazanildi ve kaybedildi disindaki firsatlardir. Son temas, aktivite tarihinin bugune gun farkidir. Aktivite yoksa gun bos kalir.",
+        "parameters": [
+          { "name": "today", "type": "datetime", "required": true }
+        ],
+        "pipeline": [
+          {
+            "$lookup": {
+              "from": "crm_opportunities",
+              "let": { "id": "$__dataId" },
+              "pipeline": [
+                {
+                  "$match": {
+                    "$expr": {
+                      "$and": [
+                        { "$eq": ["$accountId", "$$id"] },
+                        { "$not": { "$in": ["$stage", ["won", "lost"]] } }
+                      ]
+                    }
+                  }
+                },
+                { "$count": "n" }
+              ],
+              "as": "openRows"
+            }
+          },
+          {
+            "$lookup": {
+              "from": "crm_activities",
+              "let": { "id": "$__dataId" },
+              "pipeline": [
+                { "$match": { "$expr": { "$eq": ["$accountId", "$$id"] } } },
+                { "$group": { "_id": null, "last": { "$max": "$occurredAt" } } }
+              ],
+              "as": "touch"
+            }
+          },
+          {
+            "$addFields": {
+              "pToday": ":today",
+              "openCount": { "$ifNull": [{ "$first": "$openRows.n" }, 0] },
+              "lastActivity": { "$first": "$touch.last" }
+            }
+          },
+          {
+            "$addFields": {
+              "pToday": { "$convert": { "input": "$pToday", "to": "date", "onError": null, "onNull": null } },
+              "lastActivityDate": { "$convert": { "input": "$lastActivity", "to": "date", "onError": null, "onNull": null } }
+            }
+          },
+          {
+            "$addFields": {
+              "daysSinceActivity": {
+                "$cond": {
+                  "if": { "$eq": ["$lastActivityDate", null] },
+                  "then": null,
+                  "else": { "$dateDiff": { "startDate": "$lastActivityDate", "endDate": "$pToday", "unit": "day" } }
+                }
+              }
+            }
+          },
+          { "$project": { "openRows": 0, "touch": 0, "pToday": 0, "lastActivityDate": 0 } }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "crm_contacts",
+    "description": "CRM kişisi. Bir müşteriye bağlı muhatap.",
+    "forceSchema": true,
+    "logging": "none",
+    "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_accountId", "fields": { "accountId": 1 } }
+    ],
+    "fields": [
+      { "fieldType": "relation", "name": "accountId", "title": "Müşteri", "mandatory": true, "unique": false, "isArray": false, "relationDataset": "crm_accounts" },
+      { "fieldType": "text", "name": "name", "title": "Ad", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 160 } },
+      { "fieldType": "text", "name": "role", "title": "Rol", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 120 } },
+      { "fieldType": "text", "name": "phone", "title": "Telefon", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 40 } },
+      { "fieldType": "text", "name": "email", "title": "E-posta", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 160 } }
+    ],
+    "validations": [],
+    "queries": []
+  },
+  {
+    "name": "crm_opportunities",
+    "description": "CRM fırsatı. Tutar boş kalabilir. Aşama panosu bu alanın üstüne kurulur.",
+    "forceSchema": true,
+    "logging": "none",
+    "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_accountId", "fields": { "accountId": 1 } },
+      { "name": "idx_stage", "fields": { "stage": 1 } }
+    ],
+    "fields": [
+      { "fieldType": "relation", "name": "accountId", "title": "Müşteri", "mandatory": true, "unique": false, "isArray": false, "relationDataset": "crm_accounts" },
+      { "fieldType": "text", "name": "subject", "title": "Konu", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 200 } },
+      { "fieldType": "number", "name": "amount", "title": "Tutar", "mandatory": false, "unique": false, "isArray": false, "validation": { "min": 0 } },
+      { "fieldType": "datetime", "name": "closeDate", "title": "Kapanma tarihi", "mandatory": false, "unique": false, "isArray": false },
+      {
+        "fieldType": "select",
+        "name": "stage",
+        "title": "Aşama",
+        "mandatory": true,
+        "unique": false,
+        "isArray": false,
+        "defaultValue": "first_meeting",
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "first_meeting", "label": "İlk görüşme" },
+          { "value": "need", "label": "İhtiyaç" },
+          { "value": "proposal", "label": "Teklif" },
+          { "value": "negotiation", "label": "Pazarlık" },
+          { "value": "won", "label": "Kazanıldı" },
+          { "value": "lost", "label": "Kaybedildi" }
+        ] } }
+      },
+      { "fieldType": "persons", "name": "owner", "title": "Sahip", "mandatory": false, "unique": false, "isArray": false }
+    ],
+    "validations": [],
+    "queries": []
+  },
+  {
+    "name": "crm_activities",
+    "description": "CRM aktivitesi. Müşteri zorunludur. Kişi ve fırsat isteğe bağlıdır.",
+    "forceSchema": true,
+    "logging": "none",
+    "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_accountId", "fields": { "accountId": 1 } },
+      { "name": "idx_contactId", "fields": { "contactId": 1 } },
+      { "name": "idx_opportunityId", "fields": { "opportunityId": 1 } },
+      { "name": "idx_occurredAt", "fields": { "occurredAt": -1 } }
+    ],
+    "fields": [
+      { "fieldType": "relation", "name": "accountId", "title": "Müşteri", "mandatory": true, "unique": false, "isArray": false, "relationDataset": "crm_accounts" },
+      { "fieldType": "relation", "name": "contactId", "title": "Kişi", "mandatory": false, "unique": false, "isArray": false, "relationDataset": "crm_contacts" },
+      { "fieldType": "relation", "name": "opportunityId", "title": "Fırsat", "mandatory": false, "unique": false, "isArray": false, "relationDataset": "crm_opportunities" },
+      {
+        "fieldType": "select",
+        "name": "kind",
+        "title": "Tür",
+        "mandatory": true,
+        "unique": false,
+        "isArray": false,
+        "defaultValue": "note",
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "call", "label": "Arama" },
+          { "value": "meeting", "label": "Toplantı" },
+          { "value": "note", "label": "Not" }
+        ] } }
+      },
+      { "fieldType": "datetime", "name": "occurredAt", "title": "Tarih", "mandatory": true, "unique": false, "isArray": false },
+      { "fieldType": "text", "name": "place", "title": "Yer", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 200 } },
+      { "fieldType": "relation", "name": "attendeeIds", "title": "Katılanlar", "mandatory": false, "unique": false, "isArray": true, "relationDataset": "crm_contacts" },
+      { "fieldType": "text", "name": "body", "title": "Metin", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 4000 } },
+      { "fieldType": "text", "name": "minutesId", "title": "Tutanak", "mandatory": false, "unique": false, "isArray": false },
+      { "fieldType": "datetime", "name": "nextAt", "title": "Sonraki tarih", "mandatory": false, "unique": false, "isArray": false },
+      { "fieldType": "datetime", "name": "reminderSentAt", "title": "Hatırlatma gönderildi", "mandatory": false, "unique": false, "isArray": false }
+    ],
+    "validations": [],
+    "queries": []
+  }
+]

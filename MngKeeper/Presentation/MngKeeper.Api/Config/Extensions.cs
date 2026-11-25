@@ -140,6 +140,7 @@ public static class Extensions
         
         // Configure HttpClient for NotifierService
         services.AddHttpClient<MngKeeper.Application.Interfaces.INotifierService, MngKeeper.Infrastructure.Services.NotifierService>();
+        services.AddScoped<MngKeeper.Application.Mobile.IMobileDeviceService, MngKeeper.Application.Mobile.MobileDeviceService>();
         services.AddScoped<MngKeeper.Application.Interfaces.IJwtTokenService, MngKeeper.Infrastructure.Services.JwtTokenService>();
         services.AddScoped<MngKeeper.Application.Interfaces.IJwtTokenParserService, MngKeeper.Infrastructure.Services.JwtTokenParserService>();
         services.AddScoped<MngKeeper.Application.Interfaces.IRabbitMqService, MngKeeper.Infrastructure.Services.RabbitMqService>();

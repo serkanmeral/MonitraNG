@@ -1,0 +1,38 @@
+# Disposable restore drill. Project name: mng-restore.
+# Does not attach to the running MonitraNG networks or volumes.
+name: mng-restore
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: restore
+      POSTGRES_PASSWORD: restore
+      POSTGRES_DB: keycloak
+    ports:
+      - "55432:5432"
+
+  mongo:
+    image: mongo:7.0
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: restore
+      MONGO_INITDB_ROOT_PASSWORD: restore
+    ports:
+      - "27019:27017"
+
+  silo:
+    image: docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z
+    user: "0:0"
+    command: server /data --console-address ":9091"
+    environment:
+      MINIO_ROOT_USER: restore
+      MINIO_ROOT_PASSWORD: restore-restore-restore
+    ports:
+      - "19190:9000"
+      - "19191:9091"
+    healthcheck:
+      test: ["CMD", "silo", "healthcheck", "ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s

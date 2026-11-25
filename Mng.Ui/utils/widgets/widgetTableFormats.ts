@@ -13,6 +13,7 @@ export type WidgetTableColumnFormat =
   | 'alarm-summary'
   | 'chip'
   | 'route-link'
+  | 'catalog-label'
   | 'custom';
 
 const ALARM_STATUS_LABELS: Record<string, string> = {
@@ -34,6 +35,7 @@ export function isRichTableColumnFormat(format?: string): boolean {
     format === 'alarm-summary' ||
     format === 'chip' ||
     format === 'route-link' ||
+    format === 'catalog-label' ||
     format === 'siem-event-action' ||
     format === 'siem-event-outcome'
   );

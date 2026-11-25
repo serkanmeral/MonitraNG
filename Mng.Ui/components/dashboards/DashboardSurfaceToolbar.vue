@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import MngDirectoryPickerField from '@/components/shared/directory/MngDirectoryPickerField.vue';
+import { fetchFromDataGateway } from '@/services/apiService';
 import type { SurfaceTimePreset } from '@/utils/widgets/surfaceTimeRange';
 import type { DashboardSurfaceVariableDef } from '@/utils/widgets/dashboardSurfaceVariables';
 
@@ -14,6 +15,7 @@ const props = defineProps<{
   showWorkspaceId?: boolean;
   variables?: DashboardSurfaceVariableDef[];
   personId?: string | null;
+  assetId?: string;
   rangeFrom?: string;
   rangeTo?: string;
   personLocked?: boolean;
@@ -23,7 +25,9 @@ const props = defineProps<{
 const declared = computed(() => props.variables ?? []);
 const showPerson = computed(() => declared.value.some((item) => item.kind === 'person'));
 const showDates = computed(() => declared.value.some((item) => item.kind === 'dateRange'));
+const assetDef = computed(() => declared.value.find((item) => item.kind === 'asset'));
 const showLegacy = computed(() => declared.value.length === 0);
+const showTime = computed(() => showLegacy.value || !!assetDef.value);
 
 const showWorkspace = computed(() => props.showWorkspaceId !== false);
 
@@ -33,6 +37,7 @@ const emit = defineEmits<{
   'update:workspaceId': [value: string];
   'update:refreshSeconds': [value: number];
   'update:personId': [value: string | null];
+  'update:assetId': [value: string];
   'update:rangeFrom': [value: string];
   'update:rangeTo': [value: string];
   refresh: [];
@@ -56,6 +61,35 @@ const severityOptions = computed(() => [
   { value: 3, title: lbl('severityHigh') },
   { value: 4, title: lbl('severityCritical') },
 ]);
+
+const assetItems = ref<Array<{ title: string; value: string }>>([]);
+
+watch(assetDef, async (def) => {
+  if (!def) {
+    assetItems.value = [];
+    return;
+  }
+  try {
+    const ids = Array.isArray(def.assetTypeIds) && def.assetTypeIds.length
+      ? def.assetTypeIds
+      : (def.assetTypeId ? [def.assetTypeId] : []);
+    const filter = ids.length === 1
+      ? `type:eq:${ids[0]}`
+      : ids.length > 1
+        ? `type:in:[${ids.map((id) => `"${id.replace(/"/g, '')}"`).join(',')}]`
+        : '';
+    const query = filter ? `?filter=${encodeURIComponent(filter)}&limit=200` : '?limit=200';
+    const raw = await fetchFromDataGateway(`/api/v1/data/mon_assets${query}`);
+    const rows = Array.isArray(raw) ? raw : raw?.items ?? raw?.data ?? [];
+    assetItems.value = rows
+      .filter((row: any) => row?.status !== 'decommissioned' && row?.__dataId)
+      .map((row: any) => ({ title: String(row.name || row.__dataId), value: String(row.__dataId) }))
+      .sort((a: { title: string }, b: { title: string }) => a.title.localeCompare(b.title));
+    if (!props.assetId && assetItems.value[0]) emit('update:assetId', assetItems.value[0].value);
+  } catch {
+    assetItems.value = [];
+  }
+}, { immediate: true });
 
 const refreshOptions = computed(() => [
   { value: 0, title: lbl('refreshOff') },
@@ -107,7 +141,21 @@ const refreshOptions = computed(() => [
       />
 
       <v-select
-        v-if="showLegacy"
+        v-if="assetDef"
+        :model-value="assetId"
+        :items="assetItems"
+        item-title="title"
+        item-value="value"
+        :label="lbl('asset')"
+        variant="outlined"
+        density="compact"
+        hide-details
+        style="min-width: 220px; max-width: 320px;"
+        @update:model-value="emit('update:assetId', $event || '')"
+      />
+
+      <v-select
+        v-if="showTime"
         :model-value="timePreset"
         :items="timeOptions"
         item-title="title"

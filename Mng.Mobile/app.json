@@ -1,0 +1,47 @@
+{
+  "expo": {
+    "name": "MonitraNG",
+    "slug": "monitrang",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "scheme": "monitrang",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.monitrang.mobile"
+    },
+    "android": {
+      "package": "com.monitrang.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#1d4ed8",
+        "foregroundImage": "./assets/monitrang-mark.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.CAMERA"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Kapı kodunu okumak ve, istenirse, geçiş karesini almak için kamera kullanılır.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      "expo-font"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "09e8def5-9db0-4b22-84c8-cce654f5f785"
+      }
+    },
+    "owner": "serkan.meral"
+  }
+}

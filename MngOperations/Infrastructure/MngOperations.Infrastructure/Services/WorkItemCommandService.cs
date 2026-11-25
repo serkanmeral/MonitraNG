@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using MngOperations.Application.Approvals;
 using MngOperations.Application.Contracts.Automations;
 using MngOperations.Application.Contracts.WorkItems;
 using MngOperations.Application.Contracts.Workflow;
@@ -39,6 +40,7 @@ public class WorkItemCommandService : IWorkItemCommandService
     private readonly ICreateDatasetRowsActionExecutor _createDatasetRows;
     private readonly IUpdateDatasetRowsActionExecutor _updateDatasetRows;
     private readonly TransitionQueryStepService _querySteps;
+    private readonly ILeaveAudienceService _leaveAudience;
     private readonly Lazy<IProjectPlanningService> _planning;
     private readonly ILogger<WorkItemCommandService> _logger;
 
@@ -65,6 +67,7 @@ public class WorkItemCommandService : IWorkItemCommandService
         ICreateDatasetRowsActionExecutor createDatasetRows,
         IUpdateDatasetRowsActionExecutor updateDatasetRows,
         TransitionQueryStepService querySteps,
+        ILeaveAudienceService leaveAudience,
         Lazy<IProjectPlanningService> planning,
         ILogger<WorkItemCommandService> logger)
     {
@@ -85,6 +88,7 @@ public class WorkItemCommandService : IWorkItemCommandService
         _planning = planning;
         _updateDatasetRows = updateDatasetRows;
         _querySteps = querySteps;
+        _leaveAudience = leaveAudience;
         _logger = logger;
     }
 
@@ -126,7 +130,7 @@ public class WorkItemCommandService : IWorkItemCommandService
             var existingId = GetDataId(existing);
             var existingKey = GetString(existing, "key") ?? string.Empty;
             var workspace = await _metadataCache.GetWorkspaceAsync(request.WorkspaceId, token, cancellationToken);
-            _permissions.EnsureWorkItemView(workspace, existing);
+            await _permissions.EnsureWorkItemView(workspace, existing);
 
             _logger.LogInformation(
                 "From-origin idempotent hit: correlationId={CorrelationId} workItem={WorkItemKey}",
@@ -170,7 +174,7 @@ public class WorkItemCommandService : IWorkItemCommandService
             ?? throw new OperationCoreException("WORK_ITEM_INVALID", "workspaceId missing on work item.", "Kayıtta workspaceId yok.", 500);
 
         var workspace = await _metadataCache.GetWorkspaceAsync(workspaceId, token, cancellationToken);
-        _permissions.EnsureWorkItemUpdate(workspace, existing);
+        await _permissions.EnsureWorkItemUpdate(workspace, existing);
 
         var patchKeys = CollectPatchFieldKeys(request);
         if (patchKeys.Count > 0)
@@ -554,7 +558,7 @@ public class WorkItemCommandService : IWorkItemCommandService
             ?? throw new OperationCoreException("WORK_ITEM_INVALID", "workspaceId missing.", "workspaceId yok.", 500);
 
         var workspace = await _metadataCache.GetWorkspaceAsync(workspaceId, token, cancellationToken);
-        _permissions.EnsureWorkItemView(workspace, workItem);
+        await _permissions.EnsureWorkItemView(workspace, workItem);
 
         if (!_permissions.CanEditWorkItem(workspace, workItem))
         {
@@ -692,7 +696,7 @@ public class WorkItemCommandService : IWorkItemCommandService
 
         var workspace = await _metadataCache.GetWorkspaceAsync(workspaceId, token, cancellationToken);
         // Silme en az düzenleme (manager/edit) yetkisi gerektirir — ayrı delete yetkisi Faz 1'de yok.
-        _permissions.EnsureWorkItemUpdate(workspace, existing);
+        await _permissions.EnsureWorkItemUpdate(workspace, existing);
 
         var workItemKey = GetString(existing, "key") ?? workItemId;
 
@@ -759,7 +763,7 @@ public class WorkItemCommandService : IWorkItemCommandService
             ?? throw new OperationCoreException("WORK_ITEM_INVALID", "workspaceId missing on work item.", "Kayıtta workspaceId yok.", 500);
 
         var workspace = await _metadataCache.GetWorkspaceAsync(workspaceId, token, cancellationToken);
-        _permissions.EnsureWorkItemView(workspace, existing);
+        await _permissions.EnsureWorkItemView(workspace, existing);
 
         var typeId = GetString(existing, "typeId");
         var boardId = GetString(existing, "boardId");
@@ -819,7 +823,7 @@ public class WorkItemCommandService : IWorkItemCommandService
             ?? throw new OperationCoreException("WORK_ITEM_INVALID", "workspaceId missing on source work item.", "Kaynak kayıtta workspaceId yok.", 500);
 
         var workspace = await _metadataCache.GetWorkspaceAsync(sourceWorkspaceId, token, cancellationToken);
-        _permissions.EnsureWorkItemUpdate(workspace, source);
+        await _permissions.EnsureWorkItemUpdate(workspace, source);
 
         var target = await LoadWorkItemAsync(targetWorkItemId, token, cancellationToken);
         var targetWorkspaceId = GetString(target, "workspaceId")
@@ -834,7 +838,7 @@ public class WorkItemCommandService : IWorkItemCommandService
                 400);
         }
 
-        _permissions.EnsureWorkItemView(workspace, target);
+        await _permissions.EnsureWorkItemView(workspace, target);
 
         var sourceKey = GetString(source, "key") ?? sourceWorkItemId;
         var targetKey = GetString(target, "key") ?? targetWorkItemId;
@@ -922,7 +926,7 @@ public class WorkItemCommandService : IWorkItemCommandService
             ?? throw new OperationCoreException("WORK_ITEM_INVALID", "workspaceId missing.", "workspaceId yok.", 500);
 
         var workspace = await _metadataCache.GetWorkspaceAsync(workspaceId, token, cancellationToken);
-        _permissions.EnsureWorkItemUpdate(workspace, anchor);
+        await _permissions.EnsureWorkItemUpdate(workspace, anchor);
 
         var anchorKey = GetString(anchor, "key") ?? anchorId;
         var linkType = GetString(link, "linkType") ?? "relates_to";
@@ -1812,6 +1816,8 @@ public class WorkItemCommandService : IWorkItemCommandService
             fromStateId,
             toStateId);
 
+        await _leaveAudience.AssignManagerSeatAsync(
+            workspace, workItem, transitionKey, token, cancellationToken);
         await _querySteps.ApplyAsync(workItem, preContext, workspace, token, cancellationToken);
         await ApplyRulePhaseAsync(workItem, preContext, RulePhase.PreValidation, workspace, token, cancellationToken);
 
@@ -1865,6 +1871,13 @@ public class WorkItemCommandService : IWorkItemCommandService
         string token,
         CancellationToken cancellationToken)
     {
+        if (LeaveVisibility.Applies(workspace.WorkItemKeyPrefix))
+        {
+            incoming = incoming
+                .Where(pair => !string.Equals(pair.Key, LeaveVisibility.SeatField, StringComparison.OrdinalIgnoreCase))
+                .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase);
+        }
+
         if (incoming.Count == 0)
             return;
 

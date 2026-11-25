@@ -32,6 +32,7 @@ import {
   getListColumnCellStyle,
   isListColumnTextTruncated,
 } from '@/utils/afListColumnFormat';
+import type { OdakHubListConfig } from '@/utils/odakSiparisHubListConfig';
 import type { AfListFilter } from '@/utils/afListFilters';
 import { loadReportingRelationFilterOptions } from '@/utils/reportingRelationFilterOptions';
 import {
@@ -39,6 +40,7 @@ import {
   buildReportingListHeaders,
   columnConfigByField,
   isReportingBoolField,
+  isReportingNumberField,
   normalizeReportingListConfig,
   parseReportingBoolValue,
   readReportingColumnValue,
@@ -239,6 +241,11 @@ const tableHeaders = computed(() => {
   const headers = buildReportingListHeaders(listConfig.value, schemaFields.value ?? [], (field) =>
     canViewColumn(field)
   );
+  if (props.reportId === 'rpt_izin_bakiye') {
+    for (const header of headers) {
+      if (isEndAlignedColumn(header.key)) header.align = 'end';
+    }
+  }
   const withExpand = expandConfig.value.enabled
     ? [{ ...ODAK_DATA_TABLE_EXPAND_COLUMN }, ...headers]
     : headers;
@@ -325,6 +332,7 @@ async function hydrateFromReport() {
   description.value = draft.description ?? '';
   datasetName.value = draft.datasetName;
   listConfig.value = draft.listConfig;
+  ensureIzinBalanceKidemColumn(listConfig.value);
   normalizeReportingListConfig(listConfig.value);
 
   const expandMigrated = ensureOdakEgitimParticipantsExpandTab(
@@ -430,8 +438,49 @@ function cellStyle(fieldName: string, raw: string, row: Record<string, unknown>)
   return getListColumnCellStyle(raw, fieldName, col?.format, row);
 }
 
+const balanceTable = computed(() => props.reportId === 'rpt_izin_bakiye');
+
+function ensureIzinBalanceKidemColumn(config: OdakHubListConfig) {
+  if (props.reportId !== 'rpt_izin_bakiye') return;
+  if (config.columns.some((column) => column.fieldName === 'kidemYil' || column.derive?.kind === 'completedYears')) {
+    return;
+  }
+  const hire = config.columns.find(
+    (column) => column.fieldName === 'personelId' && column.relationDisplayField === 'iseGiris'
+  );
+  config.columns.push({
+    fieldName: 'kidemYil',
+    title: 'Kıdem',
+    visible: true,
+    order: (hire?.order ?? 4) + 0.5,
+    sortable: false,
+    filterable: false,
+    width: 100,
+    virtual: true,
+    derive: { kind: 'completedYears', from: 'personelId.iseGiris' },
+  });
+}
+
 function isBoolColumn(fieldName: string): boolean {
   return isReportingBoolField(schemaFields.value ?? [], fieldName);
+}
+
+function isYearsColumn(listKey: string): boolean {
+  return columnConfigByField(listConfig.value, listKey)?.derive?.kind === 'completedYears';
+}
+
+function isNumberColumn(listKey: string): boolean {
+  return isReportingNumberField(schemaFields.value ?? [], listKey);
+}
+
+function isEndAlignedColumn(listKey: string): boolean {
+  return balanceTable.value && (isYearsColumn(listKey) || isNumberColumn(listKey));
+}
+
+function numberChipColor(raw: string): string {
+  const parsed = Number(raw.replace(',', '.'));
+  if (!Number.isFinite(parsed) || parsed === 0) return 'secondary';
+  return parsed < 0 ? 'error' : 'success';
 }
 
 function boolCellValue(item: Record<string, unknown>, listKey: string): boolean | null {
@@ -1273,15 +1322,16 @@ onBeforeUnmount(() => {
               :show-expand="expandConfig.enabled"
               :expand-on-click="false"
               item-value="__dataId"
-              density="compact"
-              class="border rounded"
+              :density="balanceTable ? 'comfortable' : 'compact'"
+              :class="balanceTable ? 'border rounded-lg reporting-balance-table' : 'border rounded'"
               @update:options="onTableOptions"
             >
             <template v-for="col in visibleColumns" #[`item.${col}`]="{ item }">
               <span
                 :key="col"
                 class="d-inline-flex align-center"
-                    :style="isBoolColumn(col) ? undefined : cellStyle(col, cellRaw(item, col), item)"
+                :class="isEndAlignedColumn(col) ? 'w-100 justify-end' : undefined"
+                    :style="isBoolColumn(col) || isEndAlignedColumn(col) ? undefined : cellStyle(col, cellRaw(item, col), item)"
               >
                 <template v-if="!canViewColumn(col, item)">
                   <span class="text-medium-emphasis">—</span>
@@ -1301,6 +1351,28 @@ onBeforeUnmount(() => {
                   />
                   <span v-else class="text-medium-emphasis">—</span>
                 </template>
+                    <template v-else-if="isYearsColumn(col)">
+                      <v-chip
+                        v-if="cellRaw(item, col)"
+                        size="small"
+                        variant="tonal"
+                        color="primary"
+                      >
+                        {{ cellDisplay(cellRaw(item, col), col) }} yıl
+                      </v-chip>
+                      <span v-else class="text-medium-emphasis">—</span>
+                    </template>
+                    <template v-else-if="balanceTable && col === 'bakiye'">
+                      <v-chip
+                        v-if="cellRaw(item, col)"
+                        size="small"
+                        variant="tonal"
+                        :color="numberChipColor(cellRaw(item, col))"
+                      >
+                        {{ cellDisplay(cellRaw(item, col), col) }}
+                      </v-chip>
+                      <span v-else class="text-medium-emphasis">—</span>
+                    </template>
                     <template v-else>
                       <a
                         v-if="columnReportLink(col)"
@@ -1311,8 +1383,12 @@ onBeforeUnmount(() => {
                       >
                         {{ cellDisplay(cellRaw(item, col), col) }}
                       </a>
-                      <span v-else :title="cellTitle(item, col)">
-                        {{ cellDisplay(cellRaw(item, col), col) }}
+                      <span
+                        v-else
+                        :class="isEndAlignedColumn(col) ? 'text-body-2 reporting-balance-number' : undefined"
+                        :title="cellTitle(item, col)"
+                      >
+                        {{ cellDisplay(cellRaw(item, col), col) || (isEndAlignedColumn(col) ? '—' : '') }}
                       </span>
                     </template>
               </span>
@@ -1378,3 +1454,25 @@ onBeforeUnmount(() => {
     </template>
   </div>
 </template>
+
+<style scoped>
+.reporting-balance-table :deep(thead th) {
+  background: rgba(var(--v-theme-primary), 0.06);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.reporting-balance-table :deep(tbody tr:hover) {
+  background: rgba(var(--v-theme-primary), 0.04);
+}
+
+.reporting-balance-table :deep(.v-data-table-footer) {
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.reporting-balance-number {
+  font-variant-numeric: tabular-nums;
+}
+</style>

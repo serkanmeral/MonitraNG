@@ -374,7 +374,7 @@
     "form": {
       "username": "Kullanıcı Adı",
       "usernamePlaceholder": "Kullanıcı adı veya domain{'@'}kullaniciadi",
-      "usernameOnlyPlaceholder": "kullaniciadi",
+      "usernameOnlyPlaceholder": "Kullanıcı adınızı giriniz",
       "password": "Şifre",
       "passwordPlaceholder": "Şifrenizi giriniz",
       "submit": "Giriş Yap",
@@ -1252,19 +1252,26 @@
       "licenseNotFound": "Lisans bilgisi bulunamadı"
     },
     "backup": {
-      "createBackup": "Yedek Oluştur",
+      "createBackup": "Tam yedek al",
+      "fullHint": "Gece yedeğiyle aynı işlem. Sistem, Keycloak ve bütün domainler alınır. Liste yalnızca bu domainin kayıtlarını gösterir.",
       "noBackups": "Yedek bulunamadı",
-      "noBackupsDescription": "Henüz hiç yedek oluşturulmamış. İlk yedeğinizi oluşturmak için yukarıdaki butona tıklayın.",
+      "noBackupsDescription": "Bu domain için kayıt yok. Düğme gece yedeğiyle aynı tam yedeği başlatır.",
       "status": "Durum",
       "database": "Veritabanı",
       "created": "Oluşturulma",
       "size": "Boyut",
+      "fileCount": "Dosya sayısı",
+      "fileSize": "Dosya boyutu",
+      "remoteTitle": "Uzak kopyalar",
+      "remoteNone": "Uzak kopya yok",
+      "remoteServer": "Sunucu",
       "duration": "Süre",
       "path": "Yol",
       "statusCompleted": "Tamamlandı",
       "statusInProgress": "Devam Ediyor",
       "statusFailed": "Başarısız",
-      "createSuccess": "Yedek başarıyla oluşturuldu!",
+      "createSuccess": "Tam yedek tamamlandı.",
+      "createPartial": "Tam yedek bitti. Bazı parçalar başarısız oldu.",
       "createError": "Yedek oluşturulurken bir hata oluştu",
       "fetchError": "Yedek listesi yüklenirken bir hata oluştu"
     },
@@ -1730,6 +1737,7 @@
         "AlarmRaised": "Alarm oluştu",
         "AlarmUpdated": "Alarm güncellendi",
         "AlarmResolved": "Alarm çözüldü",
+        "CrmActivityDue": "Görüşme hatırlatması",
         "default": "Bildirim"
       }
     }
@@ -2213,6 +2221,8 @@
         "dataActionParamYear": "{name}: bu yıl",
         "dataActionParamLiteral": "{name}: {value}",
         "dataActionParamField": "{name}: seçili satırdaki {field}",
+        "dataActionParamUser": "{name}: oturumdaki kişi",
+        "dataActionParamGroups": "{name}: oturumdaki gruplar",
         "dataActionWriteModeSkip": "Aynı anahtarlı kayıt varsa yeniden yazılmaz.",
         "dataActionWriteModeRefresh": "Aynı anahtarlı kayıt varsa yenilenir.",
         "dataActionAfterWrite": "Kaynak kayıtlara her yazımda bu işlem kendiliğinden de çalışır.",
@@ -2250,9 +2260,21 @@
       "presentation": {
         "table": "Tablo",
         "cards": "Kart",
+        "board": "Pano",
+        "mine": "Benim kayıtlarım",
+        "other": "Diğer",
         "sort": "Sırala",
         "ascending": "Artan",
         "descending": "Azalan"
+      },
+      "library": {
+        "pending": "Kayıt kaydedilince kütüphane açılır.",
+        "missing": "Doküman kökü bulunamadı.",
+        "failed": "Kütüphane açılamadı."
+      },
+      "minutes": {
+        "open": "Tutanak",
+        "failed": "Görüşme yazıldı. Tutanak sayfası açılamadı."
       },
       "filters": {
         "title": "Filtreler",
@@ -2304,6 +2326,7 @@
         "deleteError": "Kayıt silinirken bir hata oluştu",
         "itemLoadError": "Kayıt yüklenirken bir hata oluştu",
         "itemIdNotFound": "Kayıt ID bulunamadı",
+        "editLocked": "Bu kalem taslak değil. Onaydayken kalem değişmez.",
         "notFound": "Form bulunamadı",
         "exportError": "Veri dışa aktarılırken bir hata oluştu",
         "validationError": "Validasyon hatası"
@@ -2311,6 +2334,64 @@
       "cellFormat": {
         "yes": "Evet",
         "no": "Hayır"
+      }
+    },
+    "forms": {
+      "crm-accounts-form": {
+        "formName": "Müşteriler",
+        "text": {
+          "Kimlik": "Kimlik",
+          "Kütüphane": "Kütüphane",
+          "Kişiler": "Kişiler",
+          "Fırsatlar": "Fırsatlar",
+          "Görüşmeler": "Görüşmeler",
+          "Kişi ekle": "Kişi ekle",
+          "Bu müşterinin kişisi yok": "Bu müşterinin kişisi yok.",
+          "Ad": "Ad",
+          "Rol": "Rol",
+          "Telefon": "Telefon",
+          "E-posta": "E-posta",
+          "Fırsat ekle": "Fırsat ekle",
+          "Bu müşterinin fırsatı yok": "Bu müşterinin fırsatı yok.",
+          "Konu": "Konu",
+          "Aşama": "Aşama",
+          "Tutar": "Tutar",
+          "Kapanma": "Kapanma",
+          "Görüşme yaz": "Görüşme yaz",
+          "Bu müşterinin görüşmesi yok": "Bu müşterinin görüşmesi yok.",
+          "Tarih": "Tarih",
+          "Tür": "Tür",
+          "Metin": "Metin",
+          "Açık fırsat": "Açık fırsat",
+          "Son temas": "Son temas",
+          "gün": " gün",
+          "Temas yok": "Temas yok"
+        }
+      },
+      "crm-contacts-form": {
+        "formName": "Kişiler",
+        "text": {
+          "Kişi": "Kişi",
+          "Görüşmeler": "Görüşmeler",
+          "Görüşme yaz": "Görüşme yaz",
+          "Bu kişinin görüşmesi yok": "Bu kişinin görüşmesi yok.",
+          "Tarih": "Tarih",
+          "Tür": "Tür",
+          "Metin": "Metin"
+        }
+      },
+      "crm-opportunities-form": {
+        "formName": "Fırsatlar",
+        "text": {
+          "Fırsat": "Fırsat",
+          "Kütüphane": "Kütüphane",
+          "Görüşmeler": "Görüşmeler",
+          "Görüşme yaz": "Görüşme yaz",
+          "Bu fırsatın görüşmesi yok": "Bu fırsatın görüşmesi yok.",
+          "Tarih": "Tarih",
+          "Tür": "Tür",
+          "Metin": "Metin"
+        }
       }
     },
     "fields": {}
@@ -2362,6 +2443,7 @@
       "refresh5m": "5 dk",
       "refreshNow": "Şimdi yenile",
       "person": "Personel",
+      "asset": "Sunucu",
       "from": "Başlangıç",
       "to": "Bitiş",
       "zoomRange": "Grafik zoom aralığı"
@@ -7709,6 +7791,7 @@
         "AlarmRaised": "Alarm oluştu",
         "AlarmUpdated": "Alarm güncellendi",
         "AlarmResolved": "Alarm çözüldü",
+        "CrmActivityDue": "Görüşme hatırlatması",
         "default": "Bildirim"
       }
     },
@@ -12866,7 +12949,7 @@
     "import": {
       "open": "Tutanağı aktar",
       "title": "Word tutanak aktar",
-      "hint": "Yalnızca BV toplantı tutanağı şablonu okunur. Toplantı yapıldı olarak açılır, dosya kütüphaneye konur.",
+      "hint": "BV ve ASYS toplantı tutanağı şablonları okunur. Toplantı yapıldı olarak açılır, dosya kütüphaneye konur.",
       "hintDay": "Dosya bu günün tutanağı olur. Gün planlandıysa yapılmış sayılır. Gündem, katılım listesi ve mevcut görevler durur. Listede olmayan kişiler ve belgedeki görevler eklenir.",
       "afterSave": "Tutanak aktarmak için önce toplantıyı kaydedin.",
       "replaceTitle": "Tutanağı değiştir",
@@ -12875,8 +12958,8 @@
       "attached": "Dosya bu günün tutanağı oldu.",
       "template": "Şablon",
       "file": "Word dosyası",
-      "noTemplate": "Yayımlanmış BV tutanak şablonu yok.",
-      "unreadable": "Bu dosya BV tutanak şablonu olarak okunamadı.",
+      "noTemplate": "Yayımlanmış BV veya ASYS tutanak şablonu yok.",
+      "unreadable": "Bu dosya BV veya ASYS tutanak şablonu olarak okunamadı.",
       "summary": "{people} katılımcı, {actions} aksiyon",
       "save": "Aktar",
       "savedTitle": "Tutanak aktarıldı",
@@ -12886,6 +12969,82 @@
       "saveFailed": "Tutanak aktarılamadı.",
       "tooLarge": "Dosya 20 MB sınırını aşıyor."
     }
+  },
+  "serverBakim": {
+    "title": "Sunucu bakımı",
+    "subtitle": "Docker ile izlenen sunucular. Yeni bir sunucu aynı tipten eklendiğinde grafiklere kendiliğinden girer. Çizgiler son seçilen süreye aittir.",
+    "waiting": "Henüz Docker tipi sunucu yok. Asset tipi collection method değeri docker olan bir kayıt açılınca burada görünür.",
+    "server": "Sunucu",
+    "time": "Zaman",
+    "range1h": "Son 1 saat",
+    "range6h": "Son 6 saat",
+    "range1d": "Son 1 gün",
+    "componentCpu": "Konteyner CPU",
+    "componentMemory": "Konteyner bellek",
+    "refresh": "Yenile",
+    "auto": "60 saniyede bir yenile",
+    "collectedAt": "Ölçüm",
+    "machine": "Makine",
+    "unreachable": "Son ölçüm okunamadı.",
+    "dockerError": "Docker okunamadı",
+    "cpu": "CPU",
+    "memory": "Bellek",
+    "disk": "Disk",
+    "diskHint": "Son ölçüm. Her bağlama noktası için dolu ve boş alan.",
+    "diskRoot": "kök",
+    "diskUsed": "dolu",
+    "diskFree": "boş",
+    "diskEmpty": "Disk ölçümü yok.",
+    "gpu": "GPU",
+    "network": "Ağ",
+    "components": "Bileşenler",
+    "name": "Ad",
+    "project": "Proje",
+    "image": "İmaj",
+    "state": "Durum",
+    "restarts": "Yeniden başlama",
+    "rx": "Ağ giriş",
+    "tx": "Ağ çıkış",
+    "empty": "Konteyner yok.",
+    "forbidden": "Bu sayfa yönetici içindir."
+  },
+  "backupPlan": {
+    "title": "Uzak Silo",
+    "subtitle": "Yedeklerin kopyalanacağı uzak Silo hedefleri. Zamanlama scheduler’da kalır. Liste boşken gece yedeği yalnızca yerel depoya yazılır. Bu sayfa kopyayı başlatmaz.",
+    "forbidden": "Bu sayfa yönetici içindir.",
+    "home": "Ana sayfa",
+    "schedule": "Zamanlanmış görev",
+    "enabled": "Görev açık",
+    "time": "Saat (Türkiye)",
+    "hour": "Saat",
+    "minute": "Dakika",
+    "timeout": "Zaman aşımı (dakika)",
+    "endpoint": "Tam yedek adresi",
+    "endpointHint": "Zamanlayıcının çağırdığı adres. Ofis ağında bu, mngadmin konteyneridir.",
+    "targets": "Uzak hedefler",
+    "targetsHint": "Liste boşken gece yedeği yalnızca yerel depoya yazılır. Gizli anahtar kayıtta durur ve tekrar gösterilmez.",
+    "targetName": "Ad",
+    "targetEndpoint": "Silo adresi",
+    "accessKey": "Erişim anahtarı",
+    "secretKey": "Gizli anahtar",
+    "secretKeep": "Boş bırakılırsa kayıtlı anahtar durur",
+    "prefix": "Önek",
+    "keepDaily": "Günlük",
+    "keepWeekly": "Haftalık",
+    "keepMonthly": "Aylık",
+    "targetEnabled": "Hedef açık",
+    "addTarget": "Hedef ekle",
+    "remove": "Kaldır",
+    "save": "Kaydet",
+    "saved": "Uzak hedefler kaydedildi.",
+    "planSavedJobFailed": "Ayar kaydedildi. Zamanlanmış görev güncellenemedi.",
+    "loadError": "Yedekleme ayarı okunamadı.",
+    "saveError": "Yedekleme ayarı kaydedilemedi.",
+    "lastRun": "Son çalışma",
+    "noRun": "Henüz çalışmamış.",
+    "noJob": "Görev henüz yok. Kaydetmek system-backup-daily kaydını oluşturur.",
+    "jobReady": "Görev system-backup-daily kayıtlı.",
+    "noTargets": "Uzak hedef yok."
   },
   "errors": {
     "dg": {
@@ -12907,6 +13066,76 @@
       "internalError": "Beklenmeyen bir sunucu hatası oluştu.",
       "field": "Alan",
       "toastTitle": "İşlem başarısız"
+    }
+  },
+  "dataset": {
+    "fields": {
+      "crm_accounts": {
+        "name": "Unvan",
+        "shortName": "Kısa ad",
+        "sector": "Sektör",
+        "status": "İlişki hali",
+        "owner": "Sahip",
+        "workspaceIds": "Çalışma alanları",
+        "note": "Not",
+        "logo": "Logo",
+        "diFolderId": "Kütüphane"
+      },
+      "crm_contacts": {
+        "accountId": "Müşteri",
+        "name": "Ad",
+        "role": "Görev",
+        "phone": "Telefon",
+        "email": "E-posta"
+      },
+      "crm_opportunities": {
+        "accountId": "Müşteri",
+        "subject": "Konu",
+        "amount": "Tutar",
+        "closeDate": "Kapanış",
+        "stage": "Aşama",
+        "owner": "Sahip"
+      },
+      "crm_activities": {
+        "accountId": "Müşteri",
+        "contactId": "Kişi",
+        "opportunityId": "Fırsat",
+        "kind": "Tür",
+        "occurredAt": "Tarih",
+        "place": "Yer",
+        "attendeeIds": "Katılanlar",
+        "body": "Metin",
+        "minutesId": "Tutanak",
+        "nextAt": "Sonraki tarih",
+        "reminderSentAt": "Hatırlatma gönderildi"
+      }
+    },
+    "options": {
+      "crm_accounts": {
+        "status": {
+          "active": "Aktif",
+          "proposal": "Teklif",
+          "care": "Bakım",
+          "quiet": "Sessiz"
+        }
+      },
+      "crm_opportunities": {
+        "stage": {
+          "first_meeting": "İlk görüşme",
+          "need": "İhtiyaç",
+          "proposal": "Teklif",
+          "negotiation": "Pazarlık",
+          "won": "Kazanıldı",
+          "lost": "Kaybedildi"
+        }
+      },
+      "crm_activities": {
+        "kind": {
+          "call": "Arama",
+          "meeting": "Toplantı",
+          "note": "Not"
+        }
+      }
     }
   }
 }

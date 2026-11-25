@@ -60,30 +60,29 @@ public static class StateFlowCatalog
     }
 
     /// <summary>
-    /// Talep alanı doluysa o mevki kullanılır. Alan tanımlı ama boşsa grup yolu durur.
-    /// Alan yoksa geçişteki sabit mevki kullanılır.
+    /// Talep alanı doluysa o mevki kullanılır. Alan yoksa geçişteki sabit mevki kullanılır.
+    /// mevkiFallback false ise koltuk veya oturan yokken grup yolu açılmaz.
     /// </summary>
     public static MevkiChoice ReadMevkiChoice(JsonElement transition, IReadOnlyDictionary<string, object?>? workItem)
     {
         var permissions = GetPermissions(transition);
+        var fallback = PermissionFlag(permissions, "mevkiFallback", true);
         var field = PermissionText(permissions, "mevkiField");
         if (!string.IsNullOrWhiteSpace(field))
         {
             var fromItem = workItem == null
                 ? null
                 : RelationId(WorkItemDataHelper.GetFieldValue(workItem, field));
-            return string.IsNullOrWhiteSpace(fromItem)
-                ? new MevkiChoice(false, null)
-                : new MevkiChoice(true, fromItem);
+            return new MevkiChoice(true, !string.IsNullOrWhiteSpace(fromItem), fromItem, fallback);
         }
 
         var fixedId = PermissionText(permissions, "mevkiId");
         return string.IsNullOrWhiteSpace(fixedId)
-            ? new MevkiChoice(false, null)
-            : new MevkiChoice(true, fixedId);
+            ? new MevkiChoice(false, false, null, true)
+            : new MevkiChoice(true, true, fixedId, fallback);
     }
 
-    public readonly record struct MevkiChoice(bool UseSeat, string? SeatId);
+    public readonly record struct MevkiChoice(bool Configured, bool UseSeat, string? SeatId, bool FallbackToGroups);
 
     private static string? PermissionText(JsonElement? permissions, string name)
     {
@@ -101,6 +100,26 @@ public static class StateFlowCatalog
         }
 
         return null;
+    }
+
+    private static bool PermissionFlag(JsonElement? permissions, string name, bool fallback)
+    {
+        if (permissions is not { ValueKind: JsonValueKind.Object })
+            return fallback;
+
+        if (!permissions.Value.TryGetProperty(name, out var prop) && name.Length > 0)
+        {
+            var pascal = char.ToUpperInvariant(name[0]) + name[1..];
+            if (!permissions.Value.TryGetProperty(pascal, out prop))
+                return fallback;
+        }
+
+        return prop.ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            _ => fallback
+        };
     }
 
     private static string? Text(JsonElement prop)

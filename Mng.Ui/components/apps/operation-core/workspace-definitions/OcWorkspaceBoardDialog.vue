@@ -4,6 +4,7 @@ import { useAppI18n } from '@/composables/useAppI18n';
 import OcWorkspaceBoardColumnEditor from '@/components/apps/operation-core/workspace-definitions/OcWorkspaceBoardColumnEditor.vue';
 import OcWorkspaceBoardListScopeEditor from '@/components/apps/operation-core/workspace-definitions/OcWorkspaceBoardListScopeEditor.vue';
 import MngDirectoryPickerField from '@/components/shared/directory/MngDirectoryPickerField.vue';
+import { resolveGroupTokensToNames } from '@/utils/keeperDirectoryPicker';
 import type {
   OpBoard,
   OpBoardColumnConfig,
@@ -189,6 +190,15 @@ function setFormFromBoard(row: OpBoard | null, defaults?: Partial<OcBoardFormMod
       editGroups: [...row.editGroups],
       columns: row.columns.length ? row.columns.map((c) => ({ ...c })) : [],
     };
+    const viewTokens = form.value.viewGroups;
+    const editTokens = form.value.editGroups;
+    void Promise.all([
+      resolveGroupTokensToNames(viewTokens),
+      resolveGroupTokensToNames(editTokens),
+    ]).then(([viewGroups, editGroups]) => {
+      if (form.value.viewGroups === viewTokens) form.value.viewGroups = viewGroups;
+      if (form.value.editGroups === editTokens) form.value.editGroups = editGroups;
+    });
   } else {
     const next = {
       ...emptyForm(),
@@ -519,6 +529,7 @@ defineExpose({ setFormFromBoard, emptyForm });
                       <MngDirectoryPickerField
                         v-model="form.viewGroups"
                         entity="group"
+                        group-value-key="name"
                         multiple
                         :label="t('operationCore.workspaceDefinitions.boards.fieldViewGroups')"
                         density="compact"
@@ -529,6 +540,7 @@ defineExpose({ setFormFromBoard, emptyForm });
                       <MngDirectoryPickerField
                         v-model="form.editGroups"
                         entity="group"
+                        group-value-key="name"
                         multiple
                         :label="t('operationCore.workspaceDefinitions.boards.fieldEditGroups')"
                         density="compact"

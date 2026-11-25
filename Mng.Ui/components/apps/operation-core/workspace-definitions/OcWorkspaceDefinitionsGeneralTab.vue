@@ -4,6 +4,7 @@ import { useAppI18n } from '@/composables/useAppI18n';
 import { usePanelErrorNotify } from '@/composables/useApiErrorNotify';
 import { useOcWorkspaceCatalogInject } from '@/composables/useOcWorkspaceCatalog';
 import MngDirectoryPickerField from '@/components/shared/directory/MngDirectoryPickerField.vue';
+import { resolveGroupTokensToNames } from '@/utils/keeperDirectoryPicker';
 import { ocGetWorkspace, ocUpdateWorkspace } from '@/services/operationCoreService';
 import { resolveOcWorkspaceLibrary } from '@/utils/ocWorkspaceLibrary';
 import { mergeOcWorkspaceViews, readOcWorkspaceViews } from '@/utils/ocWorkspaceViews';
@@ -69,9 +70,9 @@ async function loadWorkspace() {
         workItemKeyFormat: ws.workItemKeyFormat ?? '{prefix}-{seq:D4}',
         workItemSequenceStart:
           ws.workItemSequenceStart != null ? String(ws.workItemSequenceStart) : '',
-        viewGroups: [...(ws.viewGroups ?? [])],
-        editGroups: [...(ws.editGroups ?? [])],
-        adminGroups: [...(ws.adminGroups ?? [])],
+        viewGroups: await resolveGroupTokensToNames(ws.viewGroups ?? []),
+        editGroups: await resolveGroupTokensToNames(ws.editGroups ?? []),
+        adminGroups: await resolveGroupTokensToNames(ws.adminGroups ?? []),
         ...readOcWorkspaceViews(ws.settings),
       };
     }
@@ -261,6 +262,7 @@ async function saveGeneral() {
           <MngDirectoryPickerField
             v-model="form.viewGroups"
             entity="group"
+            group-value-key="name"
             multiple
             :label="t('operationCore.workspaceDefinitions.general.fieldViewGroups')"
             density="compact"
@@ -271,6 +273,7 @@ async function saveGeneral() {
           <MngDirectoryPickerField
             v-model="form.editGroups"
             entity="group"
+            group-value-key="name"
             multiple
             :label="t('operationCore.workspaceDefinitions.general.fieldEditGroups')"
             density="compact"
@@ -281,6 +284,7 @@ async function saveGeneral() {
           <MngDirectoryPickerField
             v-model="form.adminGroups"
             entity="group"
+            group-value-key="name"
             multiple
             :label="t('operationCore.workspaceDefinitions.general.fieldAdminGroups')"
             density="compact"

@@ -6,12 +6,19 @@ import { fetchFromDataGateway } from '@/services/apiService';
 import { parseAfStaticSelectItems } from '@/utils/afFormFieldPresentation';
 import { formatTrDisplayDate } from '@/utils/trDisplayDate';
 import { PlusIcon, EditIcon, XIcon, CheckIcon } from 'vue-tabler-icons';
+import { useFieldLabel } from '@/composables/useFieldLabel';
+import { openDiResourceInNewTab } from '@/utils/diResourceLink';
+import { createCrmMeetingMinutes } from '@/utils/crmMeetingMinutes';
+import type { AfChoiceWidget, AfTextWidget } from '@/utils/afFormFieldPresentation';
 
 const props = defineProps<{
   parentId: string;
   header: Record<string, unknown>;
   hideTitle?: boolean;
   locked?: boolean;
+  userId?: string;
+  formCode?: string;
+
   config: {
     dataset: string;
     linkField: string;
@@ -22,8 +29,32 @@ const props = defineProps<{
     visibleFields?: string[];
     readonlyFields?: string[];
     groupOrder?: string[];
-    fieldLayout?: Record<string, { columnSpan?: number; group?: string; textWidget?: 'text' | 'textarea' | 'richtext'; hint?: string }>;
-    relationFieldConfig?: Record<string, { idField?: string; displayField?: string }>;
+    fieldLayout?: Record<string, {
+      columnSpan?: number;
+      group?: string;
+      textWidget?: AfTextWidget;
+      choiceWidget?: AfChoiceWidget;
+      hint?: string;
+      showWhen?: { field: string; equals: string };
+    }>;
+    relationFieldConfig?: Record<string, { idField?: string; displayField?: string; filterField?: string; filterFrom?: string }>;
+    minutes?: {
+      whenField: string;
+      whenValue: string;
+      pageField: string;
+      placeField?: string;
+      peopleField?: string;
+      accountField: string;
+      folderName: string;
+    };
+    rejectReason?: { field: string; when?: { field: string; equals: string }; summaryTab?: string };
+    key?: string;
+    presentation?: 'table' | 'timeline';
+    sortField?: string;
+    addLabel?: string;
+    emptyText?: string;
+    defaultsFromParent?: string[];
+    userFields?: string[];
   };
 }>();
 
@@ -31,9 +62,17 @@ const emit = defineEmits<{
   changed: [];
   editing: [open: boolean];
   preview: [file: unknown];
+  sharedReason: [text: string];
 }>();
 
 const datasetStore = useDatasetStore();
+const { getConfigText, getOptionLabel } = useFieldLabel();
+const nuxtApp = useNuxtApp();
+const t = (key: string) => {
+  const i18n = nuxtApp.vueApp.config.globalProperties.$i18n;
+  return i18n?.t?.(key) || i18n?.global?.t?.(key) || key;
+};
+const textOf = (value?: string | null) => getConfigText(props.formCode, value);
 const dataset = ref<any>(null);
 const lines = ref<any[]>([]);
 const loading = ref(false);
@@ -48,7 +87,15 @@ const dialogLocked = ref(false);
 const vatRates = ref<Record<string, number>>({});
 const vatRatesReady = ref(false);
 
-const title = computed(() => props.config.title || 'Kalemler');
+const title = computed(() => textOf(props.config.title) || 'Kalemler');
+const addLabel = computed(() => textOf(props.config.addLabel) || 'Yeni kalem');
+const emptyText = computed(() => textOf(props.config.emptyText) || 'Bu masrafın kalemi yok.');
+const isTimeline = computed(() => props.config.presentation === 'timeline');
+const visibleLines = computed(() => {
+  if (!isTimeline.value) return lines.value;
+  const field = props.config.sortField || 'occurredAt';
+  return [...lines.value].sort((a, b) => String(b?.[field] ?? '').localeCompare(String(a?.[field] ?? '')));
+});
 const canAdd = computed(() => {
   if (props.locked) return false;
   const rule = props.config.allowWhen;
@@ -56,13 +103,35 @@ const canAdd = computed(() => {
   return String(props.header?.[rule.field] ?? '') === String(rule.equals ?? '');
 });
 
-const editorFields = computed(() => {
+const configuredFields = computed(() => {
   const names = props.config.visibleFields || [];
   const fields = dataset.value?.fields || [];
   return names
     .map((name) => fields.find((field: { name: string }) => field.name === name))
     .filter(Boolean);
 });
+
+function fieldVisible(name: string) {
+  const rule = props.config.fieldLayout?.[name]?.showWhen;
+  if (!rule?.field) return true;
+  return String(dialogData.value?.[rule.field] ?? '') === String(rule.equals ?? '');
+}
+
+const editorFields = computed(() =>
+  configuredFields.value.filter((field: { name: string }) =>
+    (field.name !== props.config.rejectReason?.field || lineRejected(dialogData.value)) && fieldVisible(field.name)
+  )
+);
+
+function relationConfigFor(name: string) {
+  const config = props.config.relationFieldConfig?.[name];
+  if (!config) return undefined;
+  const source = config.filterFrom;
+  const field = config.filterField;
+  if (!source || !field) return config;
+  const value = String(dialogData.value?.[source] ?? '').trim();
+  return { ...config, filter: `${field}:eq:${value || '__none__'}` };
+}
 
 const editorForm = computed(() => ({
   formConfig: { fieldLayout: props.config.fieldLayout || {} },
@@ -147,6 +216,29 @@ function fieldByName(name: string) {
   return (dataset.value?.fields || []).find((field: { name: string }) => field.name === name);
 }
 
+function lineRejected(row: any) {
+  const rule = props.config.rejectReason?.when;
+  if (!rule?.field) return false;
+  return String(row?.[rule.field] ?? '') === String(rule.equals ?? '');
+}
+
+function rejectText(row: any) {
+  const name = props.config.rejectReason?.field;
+  if (!name || !lineRejected(row)) return '';
+  return String(row?.[name] ?? '').trim();
+}
+
+const sharedRejectReason = computed(() => {
+  if (!props.config.rejectReason?.field) return '';
+  const rejected = lines.value.filter((row) => lineRejected(row));
+  if (!rejected.length) return '';
+  const reasons = rejected.map((row) => rejectText(row));
+  if (reasons.some((text) => !text)) return '';
+  return reasons.every((text) => text === reasons[0]) ? reasons[0] : '';
+});
+
+watch(sharedRejectReason, (text) => emit('sharedReason', text), { immediate: true });
+
 function cellText(row: any, column: { field: string; displayField?: string; format?: string }) {
   const field = fieldByName(column.field);
   const value = row?.[column.field];
@@ -160,7 +252,7 @@ function cellText(row: any, column: { field: string; displayField?: string; form
   if (field?.fieldType === 'datetime') return formatTrDisplayDate(value) || String(value);
   if (field?.fieldType === 'select') {
     const match = parseAfStaticSelectItems(field).find((item) => item.value === value);
-    return match?.label || String(value);
+    return match ? getOptionLabel(props.config.dataset, column.field, match.value, match.label) : String(value);
   }
   if (typeof value === 'object' && !Array.isArray(value)) {
     const display = column.displayField || 'ad';
@@ -245,20 +337,37 @@ function previewVat() {
   dialogData.value.kdvTutari = round2(Number(raw) - net);
 }
 
+function parentValue(name: string) {
+  const value = props.header?.[name];
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const row = value as Record<string, unknown>;
+    return row.__dataId || row.id || row.dataId || null;
+  }
+  return value ?? null;
+}
+
 function openCreate() {
   dialogMode.value = 'create';
   dialogId.value = null;
   dialogLocked.value = false;
   dialogError.value = '';
   const data: Record<string, any> = { [props.config.linkField]: props.parentId };
-  for (const field of editorFields.value) {
+  for (const field of configuredFields.value) {
     if (field.defaultValue !== undefined && field.defaultValue !== null) data[field.name] = field.defaultValue;
     else if (field.fieldType === 'bool') data[field.name] = false;
     else if (field.isArray) data[field.name] = [];
     else data[field.name] = null;
   }
   data[props.config.linkField] = props.parentId;
-  if (data.durum == null) data.durum = 'taslak';
+  for (const name of props.config.defaultsFromParent || []) {
+    data[name] = parentValue(name);
+  }
+  if (props.userId) {
+    for (const name of props.config.userFields || []) {
+      if (data[name] == null || data[name] === '') data[name] = props.userId;
+    }
+  }
+  if (data.durum == null && fieldByName('durum')) data.durum = 'taslak';
   dialogData.value = data;
   dialogOpen.value = true;
   loadVatRates();
@@ -271,17 +380,61 @@ function openLine(row: any) {
   dialogId.value = row.__dataId;
   dialogError.value = '';
   const data: Record<string, any> = {};
-  for (const field of editorFields.value) {
+  for (const field of configuredFields.value) {
     data[field.name] = storedValue(field, row[field.name]);
   }
   data[props.config.linkField] = props.parentId;
+  const pageField = props.config.minutes?.pageField;
+  if (pageField) data[pageField] = row[pageField] ?? null;
   dialogData.value = data;
   dialogOpen.value = true;
   if (!dialogLocked.value) loadVatRates();
 }
 
+function timelineCaption(row: any) {
+  const columns = (props.config.columns || []).slice(0, 2);
+  return columns
+    .map((column) => cellText(row, column))
+    .filter((text) => text && text !== '—')
+    .join(' · ');
+}
+
+function timelineBody(row: any) {
+  const column = (props.config.columns || [])[2];
+  return column ? cellText(row, column) : '';
+}
+
 function isReadonly(name: string) {
   return dialogLocked.value || (props.config.readonlyFields || []).includes(name);
+}
+
+function textValue(value: unknown): string {
+  if (typeof value === 'string') return value.trim();
+  if (value && typeof value === 'object') {
+    const row = value as Record<string, unknown>;
+    const id = row.__dataId ?? row.dataId ?? row.id;
+    return typeof id === 'string' ? id.trim() : '';
+  }
+  return '';
+}
+
+function recordId(raw: unknown): string {
+  const row = Array.isArray(raw) ? raw[0] : raw;
+  if (!row || typeof row !== 'object') return '';
+  const direct = textValue((row as Record<string, unknown>).__dataId ?? (row as Record<string, unknown>).dataId);
+  if (direct) return direct;
+  for (const key of ['data', 'item', 'result']) {
+    const nested = (row as Record<string, unknown>)[key];
+    if (nested && typeof nested === 'object') {
+      const id = recordId(nested);
+      if (id) return id;
+    }
+  }
+  return '';
+}
+
+function minutesIdOf(row: any): string {
+  return textValue(row?.[props.config.minutes?.pageField || '']);
 }
 
 async function saveLine() {
@@ -297,9 +450,36 @@ async function saveLine() {
       else if (value === '' && !field.mandatory) payload[field.name] = null;
       else payload[field.name] = value;
     }
+    const minutes = props.config.minutes;
+    if (minutes && payload[minutes.whenField] !== minutes.whenValue) {
+      if (minutes.placeField) payload[minutes.placeField] = null;
+      if (minutes.peopleField) payload[minutes.peopleField] = [];
+    }
     const base = `/api/v1/data/${encodeURIComponent(props.config.dataset)}`;
-    if (dialogMode.value === 'create') await fetchFromDataGateway(base, 'POST', payload);
-    else await fetchFromDataGateway(`${base}/${encodeURIComponent(dialogId.value || '')}`, 'PUT', payload);
+    let savedId = dialogId.value || '';
+    if (dialogMode.value === 'create') savedId = recordId(await fetchFromDataGateway(base, 'POST', payload));
+    else await fetchFromDataGateway(`${base}/${encodeURIComponent(savedId)}`, 'PUT', payload);
+    const pageField = minutes?.pageField || '';
+    const needsPage = !!minutes
+      && payload[minutes.whenField] === minutes.whenValue
+      && !textValue(dialogData.value[pageField]);
+    if (needsPage && minutes && savedId) {
+      try {
+        const pageId = await createCrmMeetingMinutes({
+          accountId: textValue(payload[minutes.accountField]),
+          occurredAt: payload.occurredAt,
+          place: payload[minutes.placeField || ''],
+          body: payload.body,
+          attendeeIds: payload[minutes.peopleField || ''],
+          folderName: minutes.folderName,
+        });
+        await fetchFromDataGateway(`${base}/${encodeURIComponent(savedId)}`, 'PUT', { [pageField]: pageId });
+      } catch {
+        errorText.value = t('automated-forms.view.minutes.failed');
+      }
+    } else if (needsPage) {
+      errorText.value = t('automated-forms.view.minutes.failed');
+    }
     dialogOpen.value = false;
     await loadLines();
     emit('changed');
@@ -318,7 +498,7 @@ async function saveLine() {
       <v-spacer />
       <v-btn v-if="canAdd" color="primary" variant="flat" @click="openCreate">
         <PlusIcon size="18" class="mr-2" />
-        Yeni kalem
+        {{ addLabel }}
       </v-btn>
     </v-card-title>
     <v-card-text class="pt-0">
@@ -327,16 +507,43 @@ async function saveLine() {
       </p>
       <v-alert v-if="errorText" type="error" variant="tonal" density="compact" class="mb-3">{{ errorText }}</v-alert>
       <div v-if="loading" class="text-body-2">Kalemler yükleniyor.</div>
-      <p v-else-if="lines.length === 0" class="text-body-2 text-medium-emphasis mb-0">Bu masrafın kalemi yok.</p>
+      <p v-else-if="visibleLines.length === 0" class="text-body-2 text-medium-emphasis mb-0">{{ emptyText }}</p>
+      <div v-else-if="isTimeline">
+        <v-card
+          v-for="row in visibleLines"
+          :key="row.__dataId"
+          variant="tonal"
+          class="mb-3"
+          role="button"
+          tabindex="0"
+          @click="openLine(row)"
+          @keydown.enter="openLine(row)"
+        >
+          <v-card-text class="py-3">
+            <div class="text-caption text-medium-emphasis mb-1">{{ timelineCaption(row) }}</div>
+            <div class="text-body-2" style="white-space: pre-wrap">{{ timelineBody(row) }}</div>
+            <v-btn
+              v-if="minutesIdOf(row)"
+              class="mt-2"
+              size="small"
+              variant="tonal"
+              color="primary"
+              @click.stop="openDiResourceInNewTab(minutesIdOf(row))"
+            >
+              {{ t('automated-forms.view.minutes.open') }}
+            </v-btn>
+          </v-card-text>
+        </v-card>
+      </div>
       <v-table v-else density="comfortable">
         <thead>
           <tr>
-            <th v-for="column in config.columns || []" :key="column.field">{{ column.title || column.field }}</th>
+            <th v-for="column in config.columns || []" :key="column.field">{{ textOf(column.title) || column.field }}</th>
             <th class="text-right">İşlem</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="row in lines" :key="row.__dataId">
+          <tr v-for="row in visibleLines" :key="row.__dataId">
             <td v-for="column in config.columns || []" :key="column.field">
               <template v-if="fileItems(row, column)">
                 <span v-if="fileItems(row, column)!.length === 0" class="text-medium-emphasis">—</span>
@@ -366,6 +573,10 @@ async function saveLine() {
                   </v-chip>
                 </div>
               </template>
+              <template v-else-if="column.field === config.rejectReason?.field">
+                <span v-if="!rejectText(row)" class="text-medium-emphasis">—</span>
+                <span v-else class="d-inline-block text-truncate" style="max-width: 220px" :title="rejectText(row)">{{ rejectText(row) }}</span>
+              </template>
               <template v-else>{{ cellText(row, column) }}</template>
             </td>
             <td class="text-right">
@@ -382,7 +593,7 @@ async function saveLine() {
   <v-dialog v-model="dialogOpen" max-width="1040" persistent scrollable>
     <v-card>
       <v-card-title class="pa-4 bg-primary text-white">
-        {{ dialogMode === 'create' ? 'Yeni kalem' : 'Kalem' }}
+        {{ dialogMode === 'create' ? addLabel : title }}
       </v-card-title>
       <v-card-text class="pa-5">
         <v-alert v-if="dialogLocked" type="info" variant="tonal" density="compact" class="mb-4">
@@ -390,7 +601,7 @@ async function saveLine() {
         </v-alert>
         <v-alert v-if="dialogError" type="error" variant="tonal" density="compact" class="mb-4">{{ dialogError }}</v-alert>
         <div v-for="group in editorGroups" :key="group.name || 'alan'" class="mb-2">
-          <h3 v-if="group.name" class="text-subtitle-1 font-weight-medium mb-2">{{ group.name }}</h3>
+          <h3 v-if="group.name" class="text-subtitle-1 font-weight-medium mb-2">{{ textOf(group.name) }}</h3>
           <p v-if="group.name === 'Hesap'" class="text-body-2 text-medium-emphasis mb-3">
             Talep tutarı, fişte gördüğünüz KDV dahil toplamdır. Matrah, bu toplamdan KDV ayrıldıktan sonra kalan tutardır.
             KDV tutarı ise toplamın içindeki vergidir. Matrahı ve KDV tutarını siz yazmazsınız; talep tutarı ile oran değişince hesaplanır.
@@ -402,10 +613,11 @@ async function saveLine() {
                 v-model="dialogData[field.name]"
                 :readonly="isReadonly(field.name)"
                 :disabled="dialogSaving"
-                :relation-config="config.relationFieldConfig?.[field.name]"
+                :relation-config="relationConfigFor(field.name)"
                 :dataset-name="config.dataset"
                 :form="editorForm"
                 :text-widget="config.fieldLayout?.[field.name]?.textWidget"
+                :choice-widget="config.fieldLayout?.[field.name]?.choiceWidget"
               />
             </v-col>
           </v-row>

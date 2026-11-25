@@ -241,7 +241,7 @@ public sealed class SprintService : ISprintService
         }
 
         var workspace = await _metadataCache.GetWorkspaceAsync(id, token, cancellationToken);
-        _permissions.EnsureWorkItemUpdate(workspace, workItem);
+        await _permissions.EnsureWorkItemUpdate(workspace, workItem);
 
         if (sprintId == null)
         {

@@ -22,6 +22,12 @@ public interface IPdksService
 
     Task<TimesheetResponse> GetReportAsync(PdksActor actor, string? from, string? to, string? locationKey, CancellationToken cancellationToken);
 
+    Task<RosterResponse> ListRosterAsync(PdksActor actor, CancellationToken cancellationToken);
+
+    Task<PersonJournalResponse> GetJournalAsync(PdksActor actor, string? personId, string? from, string? to, string? locationKey, CancellationToken cancellationToken);
+
+    Task<PassagePhotoResponse> OpenPhotoAsync(PdksActor actor, string? passageId, CancellationToken cancellationToken);
+
     Task<ScreenListResponse> ListDoorsAsync(PdksActor actor, string locationKey, CancellationToken cancellationToken);
 
     Task<BindScreenResponse> BindScreenAsync(PdksActor actor, string doorKey, CancellationToken cancellationToken);
@@ -267,6 +273,12 @@ public interface IPdksDataGateway
 
     Task<IReadOnlyList<PassagePulseRow>> ListPassagesSinceAsync(string token, DateTime sinceUtc, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<JournalPassRow>> ListJournalPassesAsync(string token, DateTime sinceUtc, CancellationToken cancellationToken);
+
+    Task<IReadOnlyDictionary<string, string>> ListKeyedTitlesAsync(string token, string dataset, string keyField, CancellationToken cancellationToken);
+
+    Task<byte[]?> ReadPassagePhotoAsync(string token, string passageId, CancellationToken cancellationToken);
+
     Task<DoorClockBook> ListDoorClocksAsync(string token, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<RosterPerson>> ListRosterAsync(string token, string groupName, CancellationToken cancellationToken);
@@ -401,6 +413,73 @@ public sealed class TimesheetPersonRow
     public int WorkMinutes { get; init; }
     public bool Open { get; init; }
     public TimesheetDayRow[] Days { get; init; } = [];
+}
+
+public sealed class JournalPassRow
+{
+    public string Id { get; init; } = string.Empty;
+    public string? PersonId { get; init; }
+    public string? Name { get; init; }
+    public string? Direction { get; init; }
+    public string? LocationKey { get; init; }
+    public string? DoorKey { get; init; }
+    public string? Sinif { get; init; }
+    public string? Greeting { get; init; }
+    public bool HasPhoto { get; init; }
+    public DateTime? OccurredAt { get; init; }
+}
+
+public sealed class RosterResponse
+{
+    public int StatusCode { get; init; } = 200;
+    public string? Message { get; init; }
+    public RosterPerson[] People { get; init; } = [];
+}
+
+public sealed class JournalEventRow
+{
+    public string Id { get; init; } = string.Empty;
+    public string Time { get; init; } = string.Empty;
+    public string Direction { get; init; } = string.Empty;
+    public string Door { get; init; } = string.Empty;
+    public string Location { get; init; } = string.Empty;
+    public string Mark { get; init; } = string.Empty;
+    public string Note { get; init; } = string.Empty;
+    public bool HasPhoto { get; init; }
+}
+
+public sealed class JournalDayRow
+{
+    public string Date { get; init; } = string.Empty;
+    public bool Absent { get; init; }
+    public bool Open { get; init; }
+    public string Entry { get; init; } = string.Empty;
+    public string EntryClass { get; init; } = string.Empty;
+    public string Exit { get; init; } = string.Empty;
+    public string ExitClass { get; init; } = string.Empty;
+    public int BreakCount { get; init; }
+    public int BreakMinutes { get; init; }
+    public int? WorkMinutes { get; init; }
+    public JournalEventRow[] Events { get; init; } = [];
+}
+
+public sealed class PersonJournalResponse
+{
+    public int StatusCode { get; init; } = 200;
+    public string? Message { get; init; }
+    public string PersonId { get; init; } = string.Empty;
+    public string Name { get; init; } = string.Empty;
+    public string From { get; init; } = string.Empty;
+    public string To { get; init; } = string.Empty;
+    public string LocationKey { get; init; } = string.Empty;
+    public JournalDayRow[] Days { get; init; } = [];
+}
+
+public sealed class PassagePhotoResponse
+{
+    public int StatusCode { get; init; } = 200;
+    public string? Message { get; init; }
+    public byte[]? Content { get; init; }
 }
 
 public sealed class TimesheetResponse

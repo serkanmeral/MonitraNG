@@ -10,4 +10,7 @@ public class MockMonMetricsRepository : IMonMetricsRepository
 {
     public Task<int> InsertManyAsync(string domain, IReadOnlyList<JsonObject> documents, CancellationToken ct = default)
         => Task.FromResult(documents?.Count ?? 0);
+
+    public Task<IReadOnlyList<MetricLatestRow>> GetLatestAsync(string domain, string? assetId, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<MetricLatestRow>>([]);
 }

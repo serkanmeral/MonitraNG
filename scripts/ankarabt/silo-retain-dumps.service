@@ -1,0 +1,9 @@
+[Unit]
+Description=Keep the newest offsite database dumps
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/home/abtapps/silo-backup/yedek-sure.env
+ExecStart=/usr/bin/python3 /home/abtapps/silo-backup/silo-retain-dumps.py

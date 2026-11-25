@@ -70,6 +70,7 @@ public static class ServiceRegistration
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<IWorkItemKeyGenerator, WorkItemKeyGenerator>();
         services.AddScoped<IOrgSeatLookup, OrgSeatLookup>();
+        services.AddScoped<ILeaveAudienceService, LeaveAudienceService>();
         services.AddScoped<IPermissionEvaluator, PermissionEvaluator>();
         services.AddScoped<IRuleEngine, RuleEngineService>();
         services.AddScoped<ICreateDatasetRowsActionExecutor, CreateDatasetRowsActionExecutor>();
@@ -90,6 +91,7 @@ public static class ServiceRegistration
         services.AddScoped(sp => new Lazy<IWorkItemCommandService>(
             () => sp.GetRequiredService<IWorkItemCommandService>()));
         services.AddScoped<ISlaBreachScanService, SlaBreachScanService>();
+        services.AddScoped<ICrmActivityReminderService, CrmActivityReminderService>();
         services.AddScoped<ISlaBreachScanSyncService, SlaBreachScanSyncService>();
         services.AddScoped<IProjectPlanningService, ProjectPlanningService>();
         services.AddScoped(sp => new Lazy<IProjectPlanningService>(

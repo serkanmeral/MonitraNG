@@ -47,6 +47,7 @@ const REFRESH_OPTIONS = [
 
 const isMonitoring = computed(() => !!loadedWidget.value?.config?.monitoring);
 const isMapWidget = computed(() => loadedWidget.value?.type === 'map');
+const followsSurfaceTime = computed(() => !!loadedWidget.value?.config?.followSurfaceTime);
 const showSettingsBtn = computed(() => props.canEdit && isMonitoring.value);
 
 const effectiveOverrides = computed(() => {
@@ -141,6 +142,7 @@ watch([effectiveOverrides, () => props.widgetOverrides], syncFromOverrides, { de
         <v-card-text>
           <template v-if="!isMapWidget">
             <v-select
+              v-if="!followsSurfaceTime"
               v-model="timeRangeMinutes"
               :items="TIME_RANGE_OPTIONS.map((o) => ({ value: o.value, title: mt(o.labelKey, String(o.value ?? 'Tümü')) }))"
               item-title="title"

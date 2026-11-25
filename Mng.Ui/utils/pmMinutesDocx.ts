@@ -1,7 +1,7 @@
 /** Reads a BV-shaped meeting minutes docx in the browser. No model. */
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
-const BV_CODE = 'BV-MEETING-MINUTES';
+const MINUTES_READER_CODES = new Set(['BV-MEETING-MINUTES', 'ASYS-MEETING-MINUTES']);
 
 export interface ParsedMinutesParticipant {
   name: string;
@@ -29,7 +29,7 @@ export interface ParsedMinutes {
 }
 
 export function minutesReaderFor(code?: string | null): 'bv' | null {
-  return (code || '').trim().toUpperCase() === BV_CODE ? 'bv' : null;
+  return MINUTES_READER_CODES.has((code || '').trim().toUpperCase()) ? 'bv' : null;
 }
 
 export function fileTitle(fileName: string): string {
