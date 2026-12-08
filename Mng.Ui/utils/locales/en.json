@@ -122,6 +122,8 @@
     "two-steps": "Two Steps",
     "apps-events": "Event Messages",
     "personnel-activity": "Personnel activity",
+    "envanter-tanimlar": "Tanımlamalar",
+    "envanter-giris": "Giriş fişleri",
     "apps-side-menu-manager": {
       "title": "Side Menu Manager",
       "subCaption": "Menu management page"
@@ -155,7 +157,8 @@
       "notifier.templates.menuHeader": "Templates",
       "securityManagement.menuHeader": "Security Management",
       "odakSiparis.menuHeader": "Odak Orders",
-      "ankarabt": "AnkaraBT"
+      "ankarabt": "AnkaraBT",
+      "ankarabtEnvanter": "AnkaraBT-Envanter"
     },
     "odakSiparis.packages.menuTitle": "Work Packages",
     "odakSiparis.customers.menuTitle": "Actors",
@@ -1725,7 +1728,37 @@
     "subtitle": "Quick access to modules you are allowed to use; track pending work and recent visits from here.",
     "personnel": {
       "title": "Personnel activity",
-      "hint": "Meetings you were on, work you closed, story points, and documents you added in this range. Open work is your current load and ignores the range."
+      "hint": "Meetings you were on, work you closed, story points, and documents you added in this range. Open work is your current load and ignores the range.",
+      "newWork": {
+        "action": "New work",
+        "title": "New work",
+        "hint": "Choose a workspace where you can open work.",
+        "workspace": "Workspace",
+        "board": "Board",
+        "continue": "Continue",
+        "empty": "There is no workspace where you can open work.",
+        "noBoard": "This workspace has no board.",
+        "loadError": "Could not load workspaces."
+      },
+      "day": {
+        "title": "Today",
+        "absent": "No entry today",
+        "arrived": "Arrived",
+        "open": "No exit yet",
+        "breakSpan": "Break {time}",
+        "loadError": "Could not read the day.",
+        "status": {
+          "inside": "Inside",
+          "break": "On break",
+          "left": "Left"
+        },
+        "direction": {
+          "in": "Entry",
+          "out": "Exit",
+          "break": "Break",
+          "return": "Return"
+        }
+      }
     },
     "breadcrumbs": {
       "home": "Home"
@@ -2363,6 +2396,7 @@
       "library": {
         "pending": "The library opens after the record is saved.",
         "missing": "The document root was not found.",
+        "create": "Create document root",
         "failed": "The library could not be opened."
       },
       "minutes": {
@@ -2449,6 +2483,8 @@
           "Aşama": "Stage",
           "Tutar": "Amount",
           "Kapanma": "Close date",
+          "Ekip": "Team",
+          "Etiketler": "Tags",
           "Görüşme yaz": "Add activity",
           "Bu müşterinin görüşmesi yok": "This account has no activities.",
           "Tarih": "Date",
@@ -8012,7 +8048,7 @@
       "sprint2Hint": "Kanban / list board view will open here in Sprint 2.",
       "backToWorkspace": "Back to workspace",
       "backToBoard": "Back to board",
-      "backToProject": "Back to the project",
+      "backToProject": "Back to project",
       "notFound": "Board not found.",
       "openFromExplorer": "Open board",
       "refresh": "Refresh",
@@ -8048,6 +8084,7 @@
       "filters": {
         "title": "Filters",
         "clear": "Clear filters",
+        "apply": "Apply",
         "containsPlaceholder": "Contains...",
         "advanced": {
           "show": "Advanced search",
@@ -8074,6 +8111,13 @@
           "gte": "Greater or equal",
           "lt": "Less than",
           "lte": "Less or equal"
+        },
+        "column": {
+          "filter": "Filter column",
+          "from": "From",
+          "to": "To",
+          "apply": "Apply",
+          "clear": "Clear"
         }
       },
       "actions": {
@@ -8105,6 +8149,7 @@
     },
     "workItemDialog": {
       "createTitle": "New work item",
+      "back": "Back",
       "editTitle": "Edit work item",
       "save": "Save",
       "missingWorkItem": "Work item not found.",
@@ -12359,7 +12404,9 @@
       "placeholder": "Click to select users",
       "open": "Select user",
       "dialogTitle": "Select user",
+      "dialogSubtitle": "Active people. The department filter narrows the department column.",
       "searchHint": "Search by name, username or email…",
+      "departmentAll": "All departments",
       "empty": "No users found.",
       "columnName": "Name",
       "columnUsername": "Username",
@@ -12370,6 +12417,7 @@
       "placeholder": "Click to select groups",
       "open": "Select group",
       "dialogTitle": "Select group",
+      "dialogSubtitle": "Choose one or more groups from the list.",
       "searchHint": "Search by group name…",
       "empty": "No groups found.",
       "columnName": "Group name",
@@ -12878,7 +12926,12 @@
         "shortName": "Short name",
         "sector": "Sector",
         "status": "Relationship",
+        "kind": "Standing",
+        "sourceId": "Source",
+        "programId": "Program",
+        "qualification": "Eligibility",
         "owner": "Owner",
+        "team": "Team",
         "workspaceIds": "Workspaces",
         "note": "Note",
         "logo": "Logo",
@@ -12889,7 +12942,8 @@
         "name": "Name",
         "role": "Role",
         "phone": "Phone",
-        "email": "Email"
+        "email": "Email",
+        "address": "Address"
       },
       "crm_opportunities": {
         "accountId": "Account",
@@ -12897,20 +12951,57 @@
         "amount": "Amount",
         "closeDate": "Close date",
         "stage": "Stage",
-        "owner": "Owner"
+        "owner": "Owner",
+        "team": "Team",
+        "tagIds": "Tags"
       },
       "crm_activities": {
         "accountId": "Account",
         "contactId": "Contact",
         "opportunityId": "Opportunity",
         "kind": "Type",
-        "occurredAt": "Date",
+        "status": "State",
+        "occurredAt": "Start",
         "place": "Place",
-        "attendeeIds": "Attendees",
+        "attendeeIds": "Customer side",
+        "staffIds": "Our side",
+        "agenda": "Agenda",
         "body": "Text",
+        "outcome": "Outcome",
+        "score": "Score",
+        "postponeCount": "Postpone",
         "minutesId": "Minutes",
         "nextAt": "Next date",
         "reminderSentAt": "Reminder sent"
+      },
+      "crm_tags": {
+        "name": "Name",
+        "color": "Color"
+      },
+      "crm_sectors": {
+        "name": "Name",
+        "color": "Color"
+      },
+      "crm_stages": {
+        "name": "Name",
+        "color": "Color",
+        "order": "Order",
+        "outcome": "Outcome"
+      },
+      "crm_folders": {
+        "name": "Name",
+        "order": "Order"
+      },
+      "crm_account_folders": {
+        "name": "Name",
+        "order": "Order"
+      },
+      "crm_sources": {
+        "name": "Name",
+        "kind": "Type"
+      },
+      "crm_programs": {
+        "name": "Name"
       }
     },
     "options": {
@@ -12920,6 +13011,15 @@
           "proposal": "Proposal",
           "care": "Care",
           "quiet": "Quiet"
+        },
+        "qualification": {
+          "candidate": "Candidate",
+          "eligible": "Eligible",
+          "unfit": "Not a fit"
+        },
+        "kind": {
+          "target": "Target",
+          "customer": "Customer"
         }
       },
       "crm_opportunities": {
@@ -12936,7 +13036,60 @@
         "kind": {
           "call": "Call",
           "meeting": "Meeting",
+          "email": "Email",
           "note": "Note"
+        },
+        "status": {
+          "planned": "Planned",
+          "done": "Done",
+          "cancelled": "Cancelled"
+        },
+        "outcome": {
+          "interested": "Interested",
+          "follow_up": "Follow up",
+          "unfit": "Not a fit"
+        }
+      },
+      "crm_sources": {
+        "kind": {
+          "osb": "Industrial zone",
+          "consultancy": "Consultancy",
+          "other": "Other"
+        }
+      },
+      "crm_sectors": {
+        "color": {
+          "primary": "primary",
+          "info": "info",
+          "success": "success",
+          "warning": "warning",
+          "error": "error",
+          "secondary": "secondary"
+        }
+      },
+      "crm_tags": {
+        "color": {
+          "primary": "primary",
+          "info": "info",
+          "success": "success",
+          "warning": "warning",
+          "error": "error",
+          "secondary": "secondary"
+        }
+      },
+      "crm_stages": {
+        "color": {
+          "primary": "primary",
+          "info": "info",
+          "success": "success",
+          "warning": "warning",
+          "error": "error",
+          "secondary": "secondary"
+        },
+        "outcome": {
+          "open": "Open",
+          "won": "Won",
+          "lost": "Lost"
         }
       }
     }

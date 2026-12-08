@@ -1,0 +1,57 @@
+{
+  "name": "zimmet_giris_satirlari",
+  "description": "Giriş fişi satırı. Bir satır bir demirbaş olur.",
+  "forceSchema": true,
+  "logging": "self",
+  "publish_mode": "none",
+  "indexList": [
+    { "name": "idx_fis", "fields": { "fisId": 1 }, "unique": false }
+  ],
+  "fields": [
+    {
+      "fieldType": "relation",
+      "name": "fisId",
+      "title": "Fiş",
+      "mandatory": true,
+      "unique": false,
+      "isArray": false,
+      "relationDataset": "zimmet_giris_fisleri"
+    },
+    {
+      "fieldType": "relation",
+      "name": "katalogUrunId",
+      "title": "Katalog ürünü",
+      "mandatory": true,
+      "unique": false,
+      "isArray": false,
+      "relationDataset": "zimmet_urunler"
+    },
+    {
+      "fieldType": "text",
+      "name": "seriNo",
+      "title": "Seri no",
+      "mandatory": false,
+      "unique": false,
+      "isArray": false,
+      "validation": { "maxLength": 80 }
+    },
+    {
+      "fieldType": "relation",
+      "name": "lokasyonId",
+      "title": "Raf",
+      "mandatory": false,
+      "unique": false,
+      "isArray": false,
+      "relationDataset": "zimmet_depo_lokasyonlari"
+    },
+    {
+      "fieldType": "relation",
+      "name": "demirbasId",
+      "title": "Demirbaş",
+      "mandatory": false,
+      "unique": false,
+      "isArray": false,
+      "relationDataset": "zimmet_demirbaslar"
+    }
+  ]
+}

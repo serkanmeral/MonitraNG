@@ -1,7 +1,7 @@
 {
-  "formName": "Depo Lokasyonları",
+  "formName": "Raflar",
   "formCode": "zimmet-depo-lokasyonlari-form",
-  "description": "Depoların içindeki raf ve konum tanımları.",
+  "description": "Depoların içindeki raflar.",
   "datasetName": "zimmet_depo_lokasyonlari",
   "isActive": true,
   "sideMenuConfig": { "enabled": false },
@@ -13,7 +13,22 @@
       { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
       { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
       { "fieldName": "depoId", "visible": true, "order": 3, "sortable": false, "filterable": false, "displayField": "ad" },
-      { "fieldName": "aktif", "visible": true, "order": 4, "sortable": true, "filterable": true }
+      {
+        "fieldName": "aktif",
+        "visible": true,
+        "order": 4,
+        "sortable": true,
+        "filterable": true,
+        "format": {
+          "type": "boolIcon",
+          "trueIcon": "mdi-check-circle",
+          "falseIcon": "mdi-close-circle-outline",
+          "trueColor": "success",
+          "falseColor": "error",
+          "trueLabel": "Aktif",
+          "falseLabel": "Kapalı"
+        }
+      }
     ]
   },
   "formConfig": {

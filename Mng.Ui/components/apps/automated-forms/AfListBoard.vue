@@ -13,6 +13,7 @@ const props = defineProps<{
   titleField: string;
   amountField?: string | null;
   subtitleField?: string | null;
+  columnColors?: Record<string, string>;
   otherLabel?: string;
   editable?: boolean;
 }>();
@@ -69,6 +70,10 @@ function columnRows(value: string) {
   return localItems.value[value] || [];
 }
 
+function themeColor(value: string) {
+  return String(props.columnColors?.[value] || '').replace(/-outline$/, '');
+}
+
 function amountOf(row: Record<string, unknown>) {
   if (!props.amountField) return 0;
   const number = Number(row[props.amountField]);
@@ -114,9 +119,17 @@ function onColumnChange(target: string, event: { added?: { element: Record<strin
 
 <template>
   <div class="af-board">
-    <div v-for="column in visibleColumns" :key="column.value" class="af-board-col">
+    <div
+      v-for="column in visibleColumns"
+      :key="column.value"
+      class="af-board-col"
+      :class="themeColor(column.value) ? `af-board-col--${themeColor(column.value)}` : ''"
+    >
       <div class="af-board-head">
-        <div class="text-subtitle-2">{{ column.label }}</div>
+        <div class="text-subtitle-2 d-flex align-center ga-2">
+          <span v-if="themeColor(column.value)" class="af-board-dot" :class="`bg-${themeColor(column.value)}`" />
+          {{ column.label }}
+        </div>
         <div class="text-caption text-medium-emphasis">
           {{ columnRows(column.value).length }}
           <span v-if="amountField"> · {{ money(columnSum(column.value)) }}</span>
@@ -136,6 +149,7 @@ function onColumnChange(target: string, event: { added?: { element: Record<strin
         <template #item="{ element }">
           <v-card
             class="af-board-card"
+            :class="themeColor(column.value) ? `af-board-card--${themeColor(column.value)}` : ''"
             rounded="lg"
             border
             @click="emit('edit', element)"
@@ -166,7 +180,29 @@ function onColumnChange(target: string, event: { added?: { element: Record<strin
   background: rgba(var(--v-theme-on-surface), 0.04);
   border-radius: 12px;
   padding: 12px;
+  border-top: 3px solid transparent;
 }
+
+.af-board-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+.af-board-col--info { border-top-color: rgb(var(--v-theme-info)); }
+.af-board-col--primary { border-top-color: rgb(var(--v-theme-primary)); }
+.af-board-col--warning { border-top-color: rgb(var(--v-theme-warning)); }
+.af-board-col--secondary { border-top-color: rgb(var(--v-theme-secondary)); }
+.af-board-col--success { border-top-color: rgb(var(--v-theme-success)); }
+.af-board-col--error { border-top-color: rgb(var(--v-theme-error)); }
+
+.af-board-card--info { box-shadow: inset 3px 0 0 rgb(var(--v-theme-info)); }
+.af-board-card--primary { box-shadow: inset 3px 0 0 rgb(var(--v-theme-primary)); }
+.af-board-card--warning { box-shadow: inset 3px 0 0 rgb(var(--v-theme-warning)); }
+.af-board-card--secondary { box-shadow: inset 3px 0 0 rgb(var(--v-theme-secondary)); }
+.af-board-card--success { box-shadow: inset 3px 0 0 rgb(var(--v-theme-success)); }
+.af-board-card--error { box-shadow: inset 3px 0 0 rgb(var(--v-theme-error)); }
 
 .af-board-head {
   margin-bottom: 12px;

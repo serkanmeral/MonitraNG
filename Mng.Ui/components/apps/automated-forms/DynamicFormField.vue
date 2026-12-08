@@ -94,6 +94,13 @@ const staticSelectItems = computed(() => {
   }));
 });
 
+const THEME_COLORS = new Set(['primary', 'secondary', 'info', 'success', 'warning', 'error']);
+
+const themeColorSelect = computed(() => {
+  const items = staticSelectItems.value;
+  return items.length > 0 && items.every((item) => THEME_COLORS.has(String(item.value)));
+});
+
 const isChoiceField = computed(() =>
   ['relation', 'persons', 'personGroups', 'select'].includes(props.field.fieldType)
 );
@@ -213,6 +220,11 @@ const relationPicker = useAfRelationPicker(() => ({
 
 const relationOptions = computed(() => relationPicker.items.value);
 const relationLoading = computed(() => relationPicker.loading.value);
+
+function relationMenuItemProps(itemProps: Record<string, unknown>) {
+  const { subtitle: _subtitle, ...rest } = itemProps ?? {};
+  return rest;
+}
 
 const allowAllRelationItems = () => true;
 
@@ -604,6 +616,14 @@ const rules = computed(() => {
     <template v-slot:prepend-inner>
       <v-icon :icon="fieldTypeIcon" size="20" class="text-medium-emphasis mr-2"></v-icon>
     </template>
+    <template v-if="themeColorSelect" #selection="{ item }">
+      <v-chip size="small" variant="tonal" :color="String(item.value)">{{ item.title }}</v-chip>
+    </template>
+    <template v-if="themeColorSelect" #item="{ props: itemProps, item }">
+      <v-list-item v-bind="itemProps" title="">
+        <v-chip size="small" variant="tonal" :color="String(item.value)">{{ item.title }}</v-chip>
+      </v-list-item>
+    </template>
   </v-select>
 
   <v-autocomplete
@@ -659,7 +679,11 @@ const rules = computed(() => {
       <v-icon :icon="fieldTypeIcon" size="20" class="text-medium-emphasis mr-2"></v-icon>
     </template>
     <template #item="{ props: itemProps, item: itemData }">
-      <v-list-item v-bind="itemProps" :subtitle="itemData.raw.subtitle"></v-list-item>
+      <v-list-item v-bind="relationMenuItemProps(itemProps)">
+        <template v-if="itemData.raw?.showCode && itemData.raw?.code" #append>
+          <v-chip size="x-small" variant="tonal" label class="ml-3">{{ itemData.raw.code }}</v-chip>
+        </template>
+      </v-list-item>
     </template>
   </v-select>
 
@@ -692,7 +716,11 @@ const rules = computed(() => {
       <v-icon :icon="fieldTypeIcon" size="20" class="text-medium-emphasis mr-2"></v-icon>
     </template>
     <template #item="{ props: itemProps, item: itemData }">
-      <v-list-item v-bind="itemProps" :subtitle="itemData.raw.subtitle"></v-list-item>
+      <v-list-item v-bind="relationMenuItemProps(itemProps)">
+        <template v-if="itemData.raw?.showCode && itemData.raw?.code" #append>
+          <v-chip size="x-small" variant="tonal" label class="ml-3">{{ itemData.raw.code }}</v-chip>
+        </template>
+      </v-list-item>
     </template>
   </v-autocomplete>
   

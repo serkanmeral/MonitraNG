@@ -1,5 +1,5 @@
 {
-  "formName": "Ürün Kataloğu",
+  "formName": "Katalog",
   "formCode": "zimmet-urunler-form",
   "description": "Grup, marka ve modeli tanımlı ürün kartları.",
   "datasetName": "zimmet_urunler",
@@ -18,7 +18,22 @@
       { "fieldName": "urunGrubuId", "visible": true, "order": 3, "sortable": false, "filterable": false, "displayField": "ad" },
       { "fieldName": "markaId", "visible": true, "order": 4, "sortable": false, "filterable": false, "displayField": "ad" },
       { "fieldName": "model", "visible": true, "order": 5, "sortable": true, "filterable": true },
-      { "fieldName": "aktif", "visible": true, "order": 6, "sortable": true, "filterable": true }
+      {
+        "fieldName": "aktif",
+        "visible": true,
+        "order": 6,
+        "sortable": true,
+        "filterable": true,
+        "format": {
+          "type": "boolIcon",
+          "trueIcon": "mdi-check-circle",
+          "falseIcon": "mdi-close-circle-outline",
+          "trueColor": "success",
+          "falseColor": "error",
+          "trueLabel": "Aktif",
+          "falseLabel": "Kapalı"
+        }
+      }
     ]
   },
   "formConfig": {
@@ -27,9 +42,16 @@
     "readonlyOnEditFields": ["kod"],
     "relationFieldConfig": {
       "urunGrubuId": { "displayField": "ad" },
-      "markaId": { "displayField": "ad" }
+      "markaId": {
+        "displayField": "ad",
+        "filterFrom": "urunGrubuId",
+        "filterField": "urunTuruIds",
+        "filter": "aktif:eq:true"
+      }
     },
     "fieldLayout": {
+      "urunGrubuId": { "columnSpan": 6, "hint": "Marka listesi bu türe göre daralır." },
+      "markaId": { "columnSpan": 6, "hint": "Yalnız bu türü taşıyan markalar gelir. Türü boş marka listede yoktur." },
       "aciklama": { "textWidget": "textarea" }
     },
     "fieldGroups": [

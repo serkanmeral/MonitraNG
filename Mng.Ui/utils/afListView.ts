@@ -17,12 +17,25 @@ export interface AfCardVirtualField {
   suffix?: string;
 }
 
+export interface AfCardChildList {
+  field: string;
+  title: string;
+  labelField: string;
+  chipField?: string | null;
+  colorField?: string | null;
+  amountField?: string | null;
+  idField: string;
+  viewPath?: string | null;
+  emptyText?: string | null;
+}
+
 export interface AfCardTemplate {
   imageField?: string | null;
   titleFields: string[];
   lineFields: string[];
   cornerField?: string | null;
   virtualFields?: AfCardVirtualField[];
+  childList?: AfCardChildList | null;
 }
 
 export interface AfListViewConfig {
@@ -65,6 +78,28 @@ export function emptyAfCardTemplate(): AfCardTemplate {
   };
 }
 
+function normalizeChildList(raw: unknown): AfCardChildList | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const row = raw as Record<string, unknown>;
+  const field = typeof row.field === 'string' ? row.field.trim() : '';
+  const title = typeof row.title === 'string' ? row.title.trim() : '';
+  const labelField = typeof row.labelField === 'string' ? row.labelField.trim() : '';
+  const idField = typeof row.idField === 'string' ? row.idField.trim() : '';
+  if (!field || !title || !labelField || !idField) return null;
+  const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null);
+  return {
+    field,
+    title,
+    labelField,
+    chipField: text(row.chipField),
+    colorField: text(row.colorField),
+    amountField: text(row.amountField),
+    idField,
+    viewPath: text(row.viewPath),
+    emptyText: text(row.emptyText),
+  };
+}
+
 function uniqueFieldNames(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
@@ -89,6 +124,7 @@ export function normalizeAfCardTemplate(raw: unknown): AfCardTemplate {
     lineFields: uniqueFieldNames(card.lineFields),
     cornerField: cornerField || null,
     virtualFields: normalizeVirtualFields(card.virtualFields),
+    childList: normalizeChildList(card.childList),
   };
 }
 
@@ -194,5 +230,12 @@ export function resolveAfCardSlots(
     lineFields = visibleFields.filter((name) => !used.has(name));
   }
 
-  return { imageField, titleFields, lineFields, cornerField, virtualFields: card.virtualFields || [] };
+  return {
+    imageField,
+    titleFields,
+    lineFields,
+    cornerField,
+    virtualFields: card.virtualFields || [],
+    childList: card.childList || null,
+  };
 }

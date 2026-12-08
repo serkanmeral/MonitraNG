@@ -15,16 +15,62 @@
     "columns": [
       { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
       { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
-      { "fieldName": "sorumluId", "visible": true, "order": 3, "sortable": false, "filterable": false },
-      { "fieldName": "aktif", "visible": true, "order": 4, "sortable": true, "filterable": true }
+      {
+        "fieldName": "rafSayisi",
+        "title": "Raf",
+        "visible": true,
+        "order": 3,
+        "sortable": false,
+        "filterable": false,
+        "count": { "dataset": "zimmet_depo_lokasyonlari", "field": "depoId" }
+      },
+      { "fieldName": "sorumluId", "visible": true, "order": 4, "sortable": false, "filterable": false },
+      {
+        "fieldName": "varsayilan",
+        "visible": true,
+        "order": 5,
+        "sortable": true,
+        "filterable": true,
+        "format": {
+          "type": "boolIcon",
+          "trueIcon": "mdi-star",
+          "falseIcon": "mdi-star-outline",
+          "trueColor": "warning",
+          "falseColor": "grey",
+          "trueLabel": "Varsayılan depo",
+          "falseLabel": "Varsayılan değil"
+        }
+      },
+      {
+        "fieldName": "aktif",
+        "visible": true,
+        "order": 6,
+        "sortable": true,
+        "filterable": true,
+        "format": {
+          "type": "boolIcon",
+          "trueIcon": "mdi-check-circle",
+          "falseIcon": "mdi-close-circle-outline",
+          "trueColor": "success",
+          "falseColor": "error",
+          "trueLabel": "Aktif",
+          "falseLabel": "Kapalı"
+        }
+      }
     ]
   },
   "formConfig": {
-    "visibleFields": ["kod", "ad", "adres", "sorumluId", "aktif"],
-    "fieldOrder": ["kod", "ad", "adres", "sorumluId", "aktif"],
+    "visibleFields": ["kod", "ad", "adres", "sorumluId", "varsayilan", "aktif"],
+    "fieldOrder": ["kod", "ad", "adres", "sorumluId", "varsayilan", "aktif"],
     "readonlyOnEditFields": ["kod"],
+    "exclusiveTrue": ["varsayilan"],
+    "fieldLayout": {
+      "varsayilan": {
+        "hint": "Yeni gelen ve henüz dağıtılmamış ürünler bu depoda durur. Yalnız bir depo varsayılan olabilir."
+      }
+    },
     "fieldGroups": [
-      { "key": "genel", "title": "Genel", "fields": ["kod", "ad", "sorumluId", "aktif"] },
+      { "key": "genel", "title": "Genel", "fields": ["kod", "ad", "sorumluId", "varsayilan", "aktif"] },
       { "key": "adres", "title": "Adres", "fields": ["adres"] }
     ]
   }

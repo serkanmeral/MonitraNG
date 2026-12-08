@@ -66,6 +66,7 @@
       },
       {
         "fieldName": "anaTedarikciId",
+        "title": "Ana tedarikçi",
         "visible": true,
         "order": 4,
         "sortable": false,
@@ -91,53 +92,19 @@
         "filterable": false
       },
       {
-        "fieldName": "odemeVadesiGun",
+        "fieldName": "isActive",
         "visible": true,
         "order": 7,
         "sortable": true,
-        "filterable": false,
-        "format": {
-          "type": "conditional-color",
-          "conditions": [
-            {
-              "operator": "gte",
-              "value": 60,
-              "textColor": "error"
-            },
-            {
-              "operator": "gte",
-              "value": 45,
-              "textColor": "warning"
-            },
-            {
-              "operator": "lte",
-              "value": 30,
-              "textColor": "success"
-            }
-          ],
-          "defaultTextColor": "primary"
-        }
-      },
-      {
-        "fieldName": "isActive",
-        "visible": true,
-        "order": 8,
-        "sortable": true,
         "filterable": true,
         "format": {
-          "type": "conditional-color",
-          "conditions": [
-            {
-              "operator": "eq",
-              "value": true,
-              "textColor": "success"
-            },
-            {
-              "operator": "eq",
-              "value": false,
-              "textColor": "error"
-            }
-          ]
+          "type": "boolIcon",
+          "trueIcon": "mdi-check-circle",
+          "falseIcon": "mdi-close-circle-outline",
+          "trueColor": "success",
+          "falseColor": "error",
+          "trueLabel": "Aktif",
+          "falseLabel": "Kapalı"
         }
       }
     ]
@@ -158,7 +125,6 @@
       "ilce",
       "adres",
       "vergiNo",
-      "odemeVadesiGun",
       "notlar"
     ],
     "readonlyFields": [],
@@ -178,7 +144,6 @@
       "ilce",
       "adres",
       "vergiNo",
-      "odemeVadesiGun",
       "notlar"
     ],
     "relationFieldConfig": {
@@ -202,8 +167,7 @@
       "ilce": { "columnSpan": 4, "group": "Adres" },
       "adres": { "columnSpan": 12, "group": "Adres", "textWidget": "textarea" },
       "vergiNo": { "columnSpan": 6, "group": "Finans" },
-      "odemeVadesiGun": { "columnSpan": 6, "group": "Finans" },
-      "notlar": { "columnSpan": 12, "group": "Notlar", "textWidget": "textarea" }
+      "notlar": { "columnSpan": 12, "group": "Notlar", "textWidget": "richtext" }
     },
     "groupOrder": ["Genel", "Iletisim", "Adres", "Finans", "Notlar"]
   }

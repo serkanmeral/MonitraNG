@@ -5,6 +5,7 @@ import {
   useKeeperDirectoryPicker,
   type KeeperDirectoryPickerApi,
 } from '@/composables/useKeeperDirectoryPicker';
+import type { KeeperUserPickerApi } from '@/composables/useKeeperUserPicker';
 import { collectDirectoryIdsFromValue, KEEPER_DIRECTORY_PICKER_SELECT_ALL_MAX, type KeeperDirectoryEntity, type KeeperGroupValueKey } from '@/utils/keeperDirectoryPicker';
 
 const props = withDefaults(
@@ -107,12 +108,27 @@ const tableHeaders = computed(() => {
   ];
 });
 
+function personInitials(name: string): string {
+  const parts = name.split(/\s+/).filter(Boolean);
+  const letters = `${parts[0]?.charAt(0) ?? ''}${parts[1]?.charAt(0) ?? ''}`;
+  return letters.toLocaleUpperCase('tr') || '?';
+}
+
+const userPicker = computed(() => {
+  if (props.entity !== 'user') return null;
+  const api = picker.value as KeeperUserPickerApi;
+  return typeof api.setDepartmentFilter === 'function' ? api : null;
+});
+
 const tableItems = computed(() =>
   picker.value.items.value.map((row) => {
     if (props.entity === 'user') {
+      const jobTitle = String(row.raw.title ?? '').trim();
       return {
         title: row.title,
         value: row.value,
+        initials: personInitials(row.title),
+        jobTitle,
         extra_username: String(row.raw.username ?? '') || '—',
         extra_email: String(row.raw.email ?? '') || '—',
         extra_department: String(row.raw.department ?? '') || '—',
@@ -168,6 +184,8 @@ async function openDialog() {
   }
   dialogOpen.value = true;
   if (props.entity === 'user') {
+    await userPicker.value?.loadDepartmentOptions();
+    if (userPicker.value) userPicker.value.departmentFilter.value = '';
     await picker.value.onTableOptionsUpdate({
       page: 1,
       itemsPerPage: tableItemsPerPage.value,
@@ -219,6 +237,17 @@ function onTableOptionsUpdate(opts: {
 
 function isRowSelected(value: string): boolean {
   return draftSelection.value.includes(value);
+}
+
+function rowClass(row: { item: { value: string } }) {
+  return {
+    class: isRowSelected(row.item.value) ? 'mng-directory-picker-field__row--selected' : '',
+  };
+}
+
+async function onDepartmentFilter(value: string | null) {
+  tablePage.value = 1;
+  await userPicker.value?.setDepartmentFilter(value ?? '');
 }
 
 function onRowClick(_event: Event, row: { item: { value: string } }) {
@@ -356,24 +385,53 @@ async function selectAllMatching() {
       </div>
     </div>
 
-    <v-dialog v-model="dialogOpen" max-width="820" scrollable>
+    <v-dialog v-model="dialogOpen" max-width="980" scrollable>
       <v-card rounded="lg">
-        <v-card-title class="text-subtitle-1 font-weight-semibold pa-4 pb-2">
-          {{ label || t(`${i18nPrefix}.dialogTitle`) }}
-        </v-card-title>
+        <v-card-item class="px-5 pt-5 pb-3">
+          <template #prepend>
+            <v-avatar color="primary" variant="tonal" size="42">
+              <v-icon :icon="entity === 'user' ? 'mdi-account-search-outline' : 'mdi-account-group-outline'" />
+            </v-avatar>
+          </template>
+          <v-card-title class="text-h6 pa-0">
+            {{ label || t(`${i18nPrefix}.dialogTitle`) }}
+          </v-card-title>
+          <v-card-subtitle class="pa-0 text-wrap">
+            {{ t(`${i18nPrefix}.dialogSubtitle`) }}
+          </v-card-subtitle>
+        </v-card-item>
+        <v-divider />
 
-        <v-card-text class="pa-4 pt-2">
-          <v-text-field
-            :model-value="tableSearch"
-            :placeholder="t(`${i18nPrefix}.searchHint`)"
-            prepend-inner-icon="mdi-magnify"
-            density="comfortable"
-            variant="outlined"
-            hide-details
-            clearable
-            class="mb-3"
-            @update:model-value="onTableSearchUpdate"
-          />
+        <v-card-text class="pa-5">
+          <div class="d-flex flex-wrap ga-3 mb-4">
+            <v-text-field
+              :model-value="tableSearch"
+              :placeholder="t(`${i18nPrefix}.searchHint`)"
+              prepend-inner-icon="mdi-magnify"
+              density="comfortable"
+              variant="outlined"
+              hide-details
+              clearable
+              class="flex-grow-1"
+              style="min-width: 240px"
+              @update:model-value="onTableSearchUpdate"
+            />
+            <v-select
+              v-if="entity === 'user' && userPicker"
+              :model-value="userPicker.departmentFilter.value || null"
+              :items="userPicker.departmentOptions.value"
+              :label="t('directoryPicker.user.columnDepartment')"
+              :placeholder="t('directoryPicker.user.departmentAll')"
+              density="comfortable"
+              variant="outlined"
+              hide-details
+              clearable
+              min-width="220"
+              max-width="280"
+              prepend-inner-icon="mdi-domain"
+              @update:model-value="onDepartmentFilter"
+            />
+          </div>
 
           <div
             v-if="multiple"
@@ -418,19 +476,40 @@ async function selectAllMatching() {
             class="border rounded-md mng-directory-picker-field__table"
             :show-select="multiple"
             :sort-by="entity === 'user' ? tableSortBy : undefined"
+            :row-props="rowClass"
             :model-value="multiple ? draftSelection : undefined"
             @update:model-value="onDraftSelectionUpdate"
             @update:options="onTableOptionsUpdate"
             @click:row="onRowClick"
           >
-            <template v-if="!multiple" #[`item.title`]="{ item }">
-              <span
-                :class="{
-                  'font-weight-semibold text-primary': isRowSelected(item.value),
-                }"
+            <template v-if="entity === 'user'" #[`item.title`]="{ item }">
+              <div class="d-flex align-center ga-3 py-1">
+                <v-avatar size="36" color="primary" variant="tonal">
+                  <span class="text-caption font-weight-bold">{{ item.initials }}</span>
+                </v-avatar>
+                <div class="min-width-0">
+                  <div
+                    class="text-body-2 font-weight-medium text-truncate"
+                    :class="{ 'text-primary': isRowSelected(item.value) }"
+                  >
+                    {{ item.title }}
+                  </div>
+                  <div v-if="item.jobTitle" class="text-caption text-medium-emphasis text-truncate">
+                    {{ item.jobTitle }}
+                  </div>
+                </div>
+              </div>
+            </template>
+            <template v-if="entity === 'user'" #[`item.extra_department`]="{ item }">
+              <v-chip
+                v-if="item.extra_department !== '—'"
+                size="small"
+                variant="tonal"
+                color="secondary"
               >
-                {{ item.title }}
-              </span>
+                {{ item.extra_department }}
+              </v-chip>
+              <span v-else class="text-medium-emphasis">—</span>
             </template>
           </v-data-table-server>
 
@@ -439,7 +518,11 @@ async function selectAllMatching() {
           </p>
         </v-card-text>
 
-        <v-card-actions class="pa-4 pt-0">
+        <v-divider />
+        <v-card-actions class="px-5 py-4">
+          <span v-if="draftSelection.length" class="text-body-2 text-medium-emphasis">
+            {{ t('directoryPicker.selectedCount', { count: draftSelection.length }) }}
+          </span>
           <v-spacer />
           <v-btn variant="text" @click="cancelDialog">
             {{ t('directoryPicker.cancel') }}
@@ -508,5 +591,9 @@ async function selectAllMatching() {
 
 .mng-directory-picker-field__table :deep(tbody tr) {
   cursor: pointer;
+}
+
+.mng-directory-picker-field__table :deep(tr.mng-directory-picker-field__row--selected) {
+  background: rgba(var(--v-theme-primary), 0.08);
 }
 </style>

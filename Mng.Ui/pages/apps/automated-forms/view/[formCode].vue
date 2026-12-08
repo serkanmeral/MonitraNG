@@ -3,6 +3,7 @@ import { ref, onMounted, onBeforeUnmount, computed, watch, nextTick, inject, typ
 import BaseBreadcrumb from '@/components/shared/BaseBreadcrumb.vue';
 import DynamicFormField from '@/components/apps/automated-forms/DynamicFormField.vue';
 import AfListFilters from '@/components/apps/automated-forms/AfListFilters.vue';
+import MngDirectoryPickerField from '@/components/shared/directory/MngDirectoryPickerField.vue';
 import {
   afListFiltersToQueryString,
   resolveAfFilterKind,
@@ -19,6 +20,9 @@ import { fetchFromDataGateway, fetchBlobFromDataGateway, getDataGatewayProxyUrl 
 import { diCreateFolder, diGetById, diGetChildren } from '@/services/documentIntelligenceService';
 import { DI_RESOURCE_TYPE } from '@/types/apps/documentIntelligence';
 import { afRecordFolderName } from '@/utils/afRecordFolder';
+import { publishCrmAccountLogo } from '@/utils/crmAccountLibrary';
+import { promoteAccountIfStageWon } from '@/utils/crmQuickEntry';
+import CrmQuickEntryDialog from '@/components/apps/automated-forms/CrmQuickEntryDialog.vue';
 import { schedulerGetUserJobExecutions, schedulerListUserJobs } from '@/services/schedulerService';
 import type { SchedulerJob, SchedulerJobExecution } from '@/types/apps/scheduler';
 import { formatScheduleTime, parseScheduleSummary } from '@/utils/ocScheduleCron';
@@ -31,6 +35,7 @@ import {
   afListPresentation,
   afListViewReportId,
   isAfReportListView,
+  normalizeAfCardTemplate,
   normalizeAfListView,
   resolveAfCardSlots,
   type AfListPresentation,
@@ -38,6 +43,8 @@ import {
 import ReportingRunnerView from '@/components/apps/reporting/ReportingRunnerView.vue';
 import LinkedDatasetDocuments from '@/components/apps/automated-forms/LinkedDatasetDocuments.vue';
 import AfRecordLines from '@/components/apps/automated-forms/AfRecordLines.vue';
+import { stockEnvanterGiris } from '@/composables/useEnvanterGirisStock';
+import AfEmbeddedDatasetList, { type AfEmbeddedListState } from '@/components/apps/automated-forms/AfEmbeddedDatasetList.vue';
 import CrmRecordLibrary from '@/components/apps/automated-forms/CrmRecordLibrary.vue';
 import AfApprovalDialog from '@/components/apps/automated-forms/AfApprovalDialog.vue';
 import AfPaymentDialog from '@/components/apps/automated-forms/AfPaymentDialog.vue';
@@ -68,6 +75,7 @@ const userStore = useUserStore();
 const authStore = useAuthStore();
 
 const embeddedFormCode = inject<Ref<string> | null>('afEmbeddedFormCode', null);
+const embeddedList = inject<Ref<AfEmbeddedListState> | null>('afEmbeddedList', null);
 const formCode = computed(() => embeddedFormCode?.value || (route.params.formCode as string) || '');
 
 // Form metadata
@@ -137,6 +145,9 @@ const mineOnly = ref(false);
 const relationFilterOptions = ref<Record<string, { value: string; title: string }[]>>({});
 /** Liste relation sütunları: fieldName → (__dataId → görünen etiket) */
 const relationListLabelCache = ref<Record<string, Record<string, string>>>({});
+const personLabelCache = ref<Record<string, string>>({});
+const relationListColorCache = ref<Record<string, Record<string, string>>>({});
+const relationBoardRows = ref<Record<string, { id: string; label: string; color: string; order: number }[]>>({});
 
 // Search
 const searchQuery = ref('');
@@ -296,11 +307,15 @@ const loadForm = async () => {
     await loadFilterLookupOptions();
     await loadRelationListLabels();
 
+    const embed = embeddedList?.value;
+    if (embed?.filters?.length) {
+      activeListFilters.value = embed.filters.map((item) => ({ ...item }));
+    }
     applyDefaultListFilters();
-    await applyHubRouteQuery();
+    if (!embed) await applyHubRouteQuery();
 
-    listPresentation.value = afListPresentation(loadedForm.listConfig);
-    mineOnly.value = loadedForm.listConfig?.mine?.default === true;
+    listPresentation.value = embed?.presentation || afListPresentation(loadedForm.listConfig);
+    mineOnly.value = typeof embed?.mine === 'boolean' ? embed.mine : mineOnlyFromRoute(loadedForm);
     const defaultSortBy = loadedForm.listConfig?.defaultSortBy;
     if (defaultSortBy && tableOptions.value.sortBy.length === 0) {
       tableOptions.value.sortBy = [{
@@ -332,6 +347,15 @@ const filterableColumns = computed<AfFilterColumn[]>(() => {
 
   for (const colConfig of columnConfigs) {
     if (!colConfig.filterable) continue;
+    if (colConfig.fieldName === 'mailStatus') {
+      cols.push({
+        key: 'mailStatus',
+        label: String(colConfig.title || 'E-posta'),
+        kind: 'select',
+        selectItems: mailStatusFilterItems(),
+      });
+      continue;
+    }
     const field = dataset.value.fields.find((f: { name: string }) => f.name === colConfig.fieldName);
     if (!field || field.name.startsWith('__')) continue;
 
@@ -345,7 +369,7 @@ const filterableColumns = computed<AfFilterColumn[]>(() => {
     if (kind === 'select') {
       entry.selectItems = parseAfStaticSelectItems(field).map((item) => ({
         value: item.value,
-        title: item.label,
+        title: getOptionLabel(form.value.datasetName, field.name, item.value, item.label),
       }));
     }
 
@@ -408,6 +432,8 @@ async function loadRelationListLabels() {
     : dataset.value.fields.map((f: { name: string }) => f.name);
 
   const next: Record<string, Record<string, string>> = {};
+  const nextColors: Record<string, Record<string, string>> = {};
+  const nextRows: Record<string, { id: string; label: string; color: string; order: number }[]> = {};
 
   for (const fieldName of fieldNames) {
     const field = dataset.value.fields.find((f: { name: string }) => f.name === fieldName);
@@ -419,20 +445,34 @@ async function loadRelationListLabels() {
     try {
       const result = await ocListDatasetPage(field.relationDataset, { limit: 2000 });
       const map: Record<string, string> = {};
+      const colors: Record<string, string> = {};
+      const rows: { id: string; label: string; color: string; order: number }[] = [];
+      const allowedColors = new Set(['primary', 'secondary', 'info', 'success', 'warning', 'error']);
       for (const row of result.items) {
         if (!row || typeof row !== 'object') continue;
         const o = row as Record<string, unknown>;
         const id = String(o[idField] ?? o.__dataId ?? '').trim();
-        const label = String(o[displayField] ?? id).trim();
-        if (id) map[id] = label;
+        const label = String(o[displayField] ?? o.name ?? id).trim();
+        const color = String(o.color ?? '').trim();
+        const order = Number(o.order);
+        if (!id) continue;
+        map[id] = label;
+        if (allowedColors.has(color)) colors[id] = color;
+        rows.push({ id, label, color: allowedColors.has(color) ? color : '', order: Number.isFinite(order) ? order : 0 });
       }
       next[fieldName] = map;
+      nextColors[fieldName] = colors;
+      nextRows[fieldName] = rows;
     } catch {
       next[fieldName] = {};
+      nextColors[fieldName] = {};
+      nextRows[fieldName] = [];
     }
   }
 
   relationListLabelCache.value = next;
+  relationListColorCache.value = nextColors;
+  relationBoardRows.value = nextRows;
 }
 
 function currentPersonId(): string {
@@ -449,6 +489,70 @@ function personKey(value: any): string {
   if (typeof value === 'string') return value.trim();
   if (typeof value === 'object') return String(value.__dataId || value.id || value.userId || '').trim();
   return String(value).trim();
+}
+
+function mineFieldNames(config = form.value): string[] {
+  const mine = config?.listConfig?.mine;
+  const listed = Array.isArray(mine?.fields)
+    ? mine.fields.map((item: unknown) => String(item ?? '').trim()).filter(Boolean)
+    : [];
+  if (listed.length) return listed;
+  const field = String(mine?.field || '').trim();
+  return field ? [field] : [];
+}
+
+function mineOnlyFromRoute(config = form.value): boolean {
+  const raw = route.query.mine;
+  const flag = String(Array.isArray(raw) ? raw[0] : raw ?? '').trim().toLowerCase();
+  if (flag === '0' || flag === 'false' || flag === 'all') return false;
+  if (flag === '1' || flag === 'true') return true;
+  return config?.listConfig?.mine?.default === true;
+}
+
+function personKeys(value: any): string[] {
+  if (value == null || value === '') return [];
+  if (Array.isArray(value)) return value.flatMap((item) => personKeys(item));
+  const key = personKey(value);
+  return key ? [key] : [];
+}
+
+async function resolvePersonLabels(rows: any[]) {
+  const fields = (dataset.value?.fields || [])
+    .filter((field: any) => field.fieldType === 'person' || field.fieldType === 'persons')
+    .map((field: any) => String(field.name));
+  if (!fields.length || !rows.length) return;
+  const missing = new Set<string>();
+  for (const row of rows) {
+    for (const field of fields) {
+      for (const id of personKeys(row?.[field])) {
+        if (id && !personLabelCache.value[id]) missing.add(id);
+      }
+    }
+  }
+  if (!missing.size) return;
+  try {
+    const users = await userStore.fetchUsersByIds([...missing]);
+    const next = { ...personLabelCache.value };
+    for (const user of users) {
+      const label = [user.firstName, user.lastName].filter(Boolean).join(' ').trim()
+        || user.username
+        || user.email
+        || '';
+      if (!label) continue;
+      for (const key of [user.id, user.userId, user.keycloakUserId]) {
+        if (key) next[String(key)] = label;
+      }
+    }
+    personLabelCache.value = next;
+  } catch {
+    // The id stays visible when the person lookup is unavailable.
+  }
+}
+
+function rowMatchesMine(row: any): boolean {
+  const personId = currentPersonId();
+  if (!personId) return false;
+  return mineFieldNames().some((field) => personKeys(row?.[field]).includes(personId));
 }
 
 function approvalInboxRow(row: any): boolean {
@@ -517,6 +621,76 @@ function onListFiltersUpdate(filters: AfListFilter[]) {
   fetchDataItems();
 }
 
+const headerFilterDraft = ref<Record<string, string>>({});
+const mailStatusChoices = [
+  { value: 'planned', title: 'Gönderilmedi' },
+  { value: 'done', title: 'Gönderildi' },
+];
+
+function mailStatusFilterItems() {
+  return [
+    ...mailStatusChoices,
+    { value: '__none__', title: 'Yok' },
+  ];
+}
+
+function headerFilterOperator(kind: AfFilterColumn['kind']): string {
+  return kind === 'text' ? 'contains' : 'eq';
+}
+
+function headerFilterValue(field: string): string {
+  return activeListFilters.value.find((item) => item.field === field)?.value || '';
+}
+
+function seedHeaderFilter(field: string) {
+  headerFilterDraft.value = { ...headerFilterDraft.value, [field]: headerFilterValue(field) };
+}
+
+function setHeaderFilter(field: string, kind: AfFilterColumn['kind'], value: string) {
+  const trimmed = value.trim();
+  headerFilterDraft.value = { ...headerFilterDraft.value, [field]: trimmed };
+  const next = activeListFilters.value.filter((item) => item.field !== field);
+  if (trimmed) next.push({ field, operator: headerFilterOperator(kind), value: trimmed });
+  onListFiltersUpdate(next);
+}
+
+function filterColumnOf(field: string): AfFilterColumn | null {
+  return filterableColumns.value.find((column) => column.key === field) || null;
+}
+
+function columnSortOrder(key: string): 'asc' | 'desc' | '' {
+  const current = tableOptions.value.sortBy?.[0];
+  if (!current || current.key !== key) return '';
+  return current.order === 'desc' ? 'desc' : 'asc';
+}
+
+function sortLoadedRows(rows: any[]): any[] {
+  const sort = tableOptions.value.sortBy?.[0];
+  if (!sort?.key) return rows;
+  const field = dataset.value?.fields?.find((item: { name?: string }) => item.name === sort.key);
+  if (field?.fieldType !== 'relation') return rows;
+  const direction = sort.order === 'desc' ? -1 : 1;
+  const labels = relationListLabelCache.value[sort.key] || {};
+  return [...rows].sort((left, right) => {
+    const leftId = personKey(left?.[sort.key]);
+    const rightId = personKey(right?.[sort.key]);
+    const leftText = labels[leftId] || leftId;
+    const rightText = labels[rightId] || rightId;
+    return leftText.localeCompare(rightText, 'tr') * direction;
+  });
+}
+
+function toggleColumnSort(key: string) {
+  const order = columnSortOrder(key);
+  tableOptions.value.sortBy = order === ''
+    ? [{ key, order: 'asc' }]
+    : order === 'asc'
+      ? [{ key, order: 'desc' }]
+      : [];
+  if (tableOptions.value.page !== 1) tableOptions.value.page = 1;
+  fetchDataItems();
+}
+
 // Get form fields (filtered and ordered by formConfig)
 const formFields = computed(() => {
   if (!dataset.value || !dataset.value.fields || !form.value) return [];
@@ -570,6 +744,8 @@ function listsForTab(tab: { lines?: boolean | string }) {
 }
 
 function pendingListText(where: 'sekmede' | 'pencerede') {
+  const custom = form.value?.formConfig?.lines?.pending;
+  if (typeof custom === 'string' && custom.trim()) return custom.trim();
   if (usesRelatedLists.value) return 'Kayıt kaydedilince bu bölüm açılır.';
   return where === 'sekmede'
     ? 'Kalemler, masraf kaydedilince bu sekmede açılır.'
@@ -593,8 +769,7 @@ const lineRejectSummary = ref('');
 
 function onLibraryHub(id: string) {
   const field = form.value?.formConfig?.library?.idField;
-  const via = form.value?.formConfig?.library?.viaField;
-  if (!field || via) return;
+  if (!field) return;
   formDialogData.value[field] = id;
 }
 
@@ -663,6 +838,40 @@ const canUnlockDialog = computed(() =>
   formDialogReadOnly.value && rowMatches(formDialogData.value, form.value?.listConfig?.editWhen)
 );
 
+function rowColorFrom(fieldName: string, item: any): string {
+  const column = form.value?.listConfig?.columns?.find((entry: { fieldName?: string }) => entry.fieldName === fieldName);
+  const source = String(column?.colorFrom || '').trim();
+  if (!source) return '';
+  const color = String(rowRecord(item)?.[source] ?? '').trim();
+  return ['primary', 'secondary', 'info', 'success', 'warning', 'error'].includes(color) ? color : '';
+}
+
+function embeddedPresets(): Record<string, unknown> | undefined {
+  const presets = embeddedList?.value?.presets;
+  if (!presets || !Object.keys(presets).length) return undefined;
+  return { ...presets };
+}
+
+function openListedRow(item: any) {
+  if (form.value?.listConfig?.approvalInbox) {
+    openApproval(item);
+    return;
+  }
+  if (form.value?.listConfig?.paymentInbox) {
+    openPayment(item);
+    return;
+  }
+  const readOnly = form.value?.listConfig?.openReadOnly !== false;
+  void editItem(item, readOnly ? { readOnly: true } : undefined);
+}
+
+function isOpenColumn(fieldName: string): boolean {
+  const single = String(form.value?.listConfig?.openField || '').trim();
+  if (single && single === fieldName) return true;
+  const many = form.value?.listConfig?.openFields;
+  return Array.isArray(many) && many.map((item: unknown) => String(item ?? '').trim()).includes(fieldName);
+}
+
 function statusChip(fieldName: string, value: any) {
   const token = form.value?.listConfig?.statusChips?.[fieldName]?.[String(value ?? '')];
   if (!token || value == null || value === '') return null;
@@ -685,7 +894,20 @@ const isFormFieldReadonly = (fieldName: string): boolean => {
   return false;
 };
 
-const mineField = computed(() => String(form.value?.listConfig?.mine?.field || '').trim());
+const mineField = computed(() => mineFieldNames().join(','));
+
+const accountKindFilter = computed(() => {
+  const current = activeListFilters.value.find((item) => item.field === 'kind' && item.operator === 'eq');
+  return current?.value || 'all';
+});
+
+const quickEntryOpen = ref(false);
+
+function setAccountKind(value: string | null) {
+  const next = activeListFilters.value.filter((item) => item.field !== 'kind');
+  if (value && value !== 'all') next.push({ field: 'kind', operator: 'eq', value });
+  onListFiltersUpdate(next);
+}
 
 function toggleMine() {
   mineOnly.value = !mineOnly.value;
@@ -694,31 +916,62 @@ function toggleMine() {
 }
 
 const buildFilterString = (): string => {
-  const filters = [...activeListFilters.value];
-  const field = mineField.value;
+  const locked = embeddedList?.value?.filters || [];
+  const filters = [
+    ...locked,
+    ...activeListFilters.value.filter((item) => !locked.some((lock) => lock.field === item.field)),
+  ];
+  const fields = mineFieldNames();
   const personId = currentPersonId();
-  if (mineOnly.value && field && personId && !filters.some((item) => item.field === field)) {
-    filters.push({ field, operator: 'eq', value: personId });
+  if (mineOnly.value && fields.length === 1 && personId && !filters.some((item) => item.field === fields[0])) {
+    filters.push({ field: fields[0], operator: 'eq', value: personId });
   }
   return afListFiltersToQueryString(filters);
 };
 
 // Fetch data items from dataset
+function searchableText(value: unknown): string {
+  if (typeof value === 'string' || typeof value === 'number') return String(value);
+  if (Array.isArray(value)) return value.map(searchableText).join(' ');
+  if (value && typeof value === 'object') {
+    return Object.values(value as Record<string, unknown>).map(searchableText).join(' ');
+  }
+  return '';
+}
+
+function rowMatchesListFilter(row: any, filter: AfListFilter): boolean {
+  const raw = row?.[filter.field];
+  const expected = String(filter.value ?? '');
+  if (filter.field === 'mailStatus' && expected === '__none__') {
+    return raw == null || raw === '';
+  }
+  const field = dataset.value?.fields?.find((item: { name?: string; fieldType?: string }) => item.name === filter.field);
+  if (field?.fieldType === 'persons' || field?.fieldType === 'person') {
+    const keys = personKeys(raw);
+    if (filter.operator === 'eq') return keys.includes(expected);
+    const label = keys.map((id) => personLabelCache.value[id] || id).join(' ');
+    return label.toLocaleLowerCase('tr-TR').includes(expected.toLocaleLowerCase('tr-TR'));
+  }
+  const value = raw && typeof raw === 'object'
+    ? String(raw.__dataId || raw.id || raw.name || '')
+    : String(raw ?? '');
+  if (filter.operator === 'contains') return value.toLocaleLowerCase('tr-TR').includes(expected.toLocaleLowerCase('tr-TR'));
+  if (filter.operator === 'eq') return value === expected;
+  return true;
+}
+
 function applyListQueryRows(rows: any[]) {
   let list = rows;
-  const ownerField = mineField.value;
-  if (mineOnly.value && ownerField) {
-    const personId = currentPersonId();
-    list = list.filter((row) => personKey(row?.[ownerField]) === personId);
+  if (mineOnly.value && mineFieldNames().length) {
+    list = list.filter((row) => rowMatchesMine(row));
   }
   const search = form.value?.listConfig?.enableSearch ? searchQuery.value?.trim() : '';
   if (search) {
     const needle = search.toLocaleLowerCase('tr-TR');
-    list = list.filter((row) =>
-      Object.values(row).some(
-        (value) => typeof value === 'string' && value.toLocaleLowerCase('tr-TR').includes(needle)
-      )
-    );
+    list = list.filter((row) => searchableText(row).toLocaleLowerCase('tr-TR').includes(needle));
+  }
+  if (activeListFilters.value.length) {
+    list = list.filter((row) => activeListFilters.value.every((filter) => rowMatchesListFilter(row, filter)));
   }
   const sort = tableOptions.value.sortBy?.[0];
   if (sort?.key) {
@@ -733,6 +986,8 @@ function applyListQueryRows(rows: any[]) {
       if (typeof a === 'number' && typeof b === 'number') return (a - b) * direction;
       return String(a).localeCompare(String(b), 'tr') * direction;
     });
+    const field = dataset.value?.fields?.find((item: { name?: string; fieldType?: string }) => item.name === sort.key);
+    if (field?.fieldType === 'relation') list = sortLoadedRows(list);
   }
   const pageNumber = tableOptions.value.page || 1;
   const pageSize = tableOptions.value.itemsPerPage || 10;
@@ -791,15 +1046,17 @@ const fetchDataItems = async () => {
     const pageNumber = tableOptions.value.page || 1;
     const pageSize = tableOptions.value.itemsPerPage || 10;
     const boardMode = listPresentation.value === 'board';
+    const mineAcrossFields = mineOnly.value && mineFieldNames().length > 1;
     
-    // Backend uses skip and limit, not pageNumber and pageSize
-    const skip = boardMode ? 0 : (pageNumber - 1) * pageSize;
-    const limit = boardMode ? 500 : pageSize;
+    // Backend uses skip and limit, not pageNumber and pageSize.
+    // A mine list with more than one person field is filtered after the page is loaded.
+    const skip = boardMode || mineAcrossFields ? 0 : (pageNumber - 1) * pageSize;
+    const limit = boardMode || mineAcrossFields ? 500 : pageSize;
     
     const queryParams = new URLSearchParams();
     queryParams.append('skip', skip.toString());
     queryParams.append('limit', limit.toString());
-    if (boardMode) queryParams.append('expand', 'true');
+    if (boardMode || mineAcrossFields) queryParams.append('expand', 'true');
     
     // Add sorting if available (backend uses MongoDB style: "field1,-field2")
     if (tableOptions.value.sortBy && tableOptions.value.sortBy.length > 0) {
@@ -841,11 +1098,17 @@ const fetchDataItems = async () => {
     } else {
       itemsArray = [];
     }
+    itemsArray = sortLoadedRows(itemsArray);
     
-    // Get totalCount from response header (added by server route)
-    // Check if response has _totalCount property (added by apiService)
-    if (response && typeof response === 'object' && '_totalCount' in response) {
+    if (mineAcrossFields) {
+      const matched = itemsArray.filter((row) => rowMatchesMine(row));
+      totalCount.value = matched.length;
+      dataItems.value = boardMode
+        ? matched
+        : matched.slice((pageNumber - 1) * pageSize, pageNumber * pageSize);
+    } else if (response && typeof response === 'object' && '_totalCount' in response) {
       totalCount.value = (response as any)._totalCount;
+      dataItems.value = itemsArray;
     } else {
       // Fallback: estimate based on current page data
       const currentItemCount = itemsArray.length;
@@ -858,19 +1121,107 @@ const fetchDataItems = async () => {
         // Not last page: we estimate minimum totalCount
         totalCount.value = pageNumber * pageSize + 1;
       }
+      dataItems.value = itemsArray;
     }
     
-    console.log('[AutomatedFormView] Parsed items:', itemsArray.length, 'Total:', totalCount.value, 'Page:', pageNumber);
-    dataItems.value = itemsArray;
+    console.log('[AutomatedFormView] Parsed items:', dataItems.value.length, 'Total:', totalCount.value, 'Page:', pageNumber);
   } catch (error: any) {
     console.error('Data items yüklenirken hata:', error);
     errorMessage.value = error.message || t('automated-forms.view.messages.dataLoadError');
     dataItems.value = [];
     totalCount.value = 0;
   } finally {
+    try {
+      await attachListCounts(dataItems.value);
+    } catch (countError) {
+      console.error('List count columns failed', countError);
+    }
+    await resolvePersonLabels(dataItems.value);
     loading.value = false;
   }
 };
+
+function rowDataId(row: any): string {
+  return String(row?.__dataId || row?.dataId || row?.id || '');
+}
+
+function relationObjectLabel(value: unknown, displayField: string): string {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return '';
+  const record = value as Record<string, unknown>;
+  const direct = record[displayField];
+  if (direct != null && String(direct).trim()) return String(direct).trim();
+  for (const key of ['unvan', 'ad', 'name', 'title', 'label']) {
+    const text = record[key];
+    if (text != null && String(text).trim()) return String(text).trim();
+  }
+  return '';
+}
+
+function relationId(value: unknown): string {
+  if (typeof value === 'string' || typeof value === 'number') return String(value);
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    return String(record.__dataId || record.dataId || record.id || '');
+  }
+  return '';
+}
+
+async function attachListCounts(rows: any[]) {
+  const columns = (form.value?.listConfig?.columns || []).filter((column: any) => column?.count?.dataset && column?.count?.field && column.visible !== false);
+  if (!columns.length || !rows.length) return;
+  await Promise.all(columns.map(async (column: any) => {
+    const response = await fetchFromDataGateway(
+      `/api/v1/data/${encodeURIComponent(column.count.dataset)}?skip=0&limit=1000`,
+      'GET'
+    );
+    const children = Array.isArray(response) ? response : response?.data || response?.items || [];
+    const tally = new Map<string, number>();
+    for (const child of children) {
+      const id = relationId(child?.[column.count.field]);
+      if (!id) continue;
+      tally.set(id, (tally.get(id) || 0) + 1);
+    }
+    for (const row of rows) {
+      row[column.fieldName] = tally.get(rowDataId(row)) || 0;
+    }
+  }));
+}
+
+async function clearOtherExclusiveFlags(savedId: string, dataToSend: Record<string, any>) {
+  const names = form.value?.formConfig?.exclusiveTrue;
+  if (!Array.isArray(names) || !savedId || !form.value?.datasetName) return;
+  for (const fieldName of names) {
+    if (dataToSend[fieldName] !== true) continue;
+    const response = await fetchFromDataGateway(
+      `/api/v1/data/${encodeURIComponent(form.value.datasetName)}?skip=0&limit=200&filter=${encodeURIComponent(`${fieldName}:eq:true`)}`,
+      'GET'
+    );
+    const rows = Array.isArray(response) ? response : response?.data || response?.items || [];
+    for (const row of rows) {
+      const id = rowDataId(row);
+      if (!id || id === savedId) continue;
+      await fetchFromDataGateway(
+        `/api/v1/data/${encodeURIComponent(form.value.datasetName)}/${encodeURIComponent(id)}`,
+        'PUT',
+        { [fieldName]: false }
+      );
+    }
+  }
+}
+
+function boolIcon(fieldName: string, value: unknown): { icon: string; color: string; label: string } | null {
+  const column = form.value?.listConfig?.columns?.find((item: any) => item.fieldName === fieldName);
+  if (column?.format?.type !== 'boolIcon') return null;
+  const on = value === true || value === 'true' || value === 1;
+  const format = column.format;
+  return {
+    icon: on ? (format.trueIcon || 'mdi-check-circle') : (format.falseIcon || 'mdi-close-circle-outline'),
+    color: on ? (format.trueColor || 'success') : (format.falseColor || 'grey'),
+    label: on
+      ? (format.trueLabel || t('automated-forms.view.cellFormat.yes'))
+      : (format.falseLabel || t('automated-forms.view.cellFormat.no')),
+  };
+}
 
 // Table headers (dynamic based on dataset fields and form config)
 const tableHeaders = computed(() => {
@@ -891,13 +1242,38 @@ const tableHeaders = computed(() => {
     // Use column configs
     visibleColumns.forEach(colConfig => {
       const field = fields.find(f => f.name === colConfig.fieldName);
+      if (colConfig.fieldName === 'mailStatus') {
+        headers.push({
+          title: String(colConfig.title || 'E-posta'),
+          key: 'mailStatus',
+          sortable: false,
+          filterable: colConfig.filterable ?? false,
+          filterKind: 'select',
+          selectItems: mailStatusFilterItems(),
+          minWidth: '180px',
+        });
+        return;
+      }
+      if (colConfig.count) {
+        headers.push({
+          title: String(colConfig.title || colConfig.fieldName),
+          key: colConfig.fieldName,
+          sortable: false,
+          filterable: false,
+          align: 'end',
+          minWidth: '72px',
+        });
+        return;
+      }
       if (field) {
         headers.push({
-          title: getFieldLabel(field.name, field, form.value, form.value?.datasetName),
+          title: colConfig.title || getFieldLabel(field.name, field, form.value, form.value?.datasetName),
           key: field.name,
           sortable: colConfig.sortable ?? true,
-          filterable: colConfig.filterable ?? false, // For future use
-          minWidth: '160px',
+          filterable: colConfig.filterable ?? false,
+          filterKind: resolveAfFilterKind(field.fieldType),
+          align: colConfig.format?.type === 'boolIcon' ? 'center' : undefined,
+          minWidth: colConfig.format?.type === 'boolIcon' ? '88px' : (field.name === 'accountId' || field.name === 'name' ? '220px' : '160px'),
         });
       }
     });
@@ -965,12 +1341,12 @@ function looksLikeLogo(text: string): boolean {
   return /\.(png|jpe?g|gif|webp)(\?|$)/i.test(text);
 }
 
-function cardImageSource(value: unknown): { path: string; remote: boolean } | null {
+function cardImageSource(value: unknown): { path: string; remote: boolean; label: string } | null {
   if (typeof value === 'string') {
     const path = value.trim();
     if (!path) return null;
-    if (path.startsWith('https://') || path.startsWith('http://')) return { path, remote: true };
-    return looksLikeLogo(path) ? { path, remote: false } : null;
+    if (path.startsWith('https://') || path.startsWith('http://')) return { path, remote: true, label: path };
+    return looksLikeLogo(path) ? { path, remote: false, label: path } : null;
   }
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const row = value as Record<string, unknown>;
@@ -978,7 +1354,16 @@ function cardImageSource(value: unknown): { path: string; remote: boolean } | nu
   if (!path) return null;
   const name = typeof row.file_name === 'string' ? row.file_name : '';
   const ext = typeof row.file_ext === 'string' ? row.file_ext : '';
-  return looksLikeLogo(`${name}${ext}${path}`) ? { path, remote: false } : null;
+  const label = `${name} ${ext} ${path}`;
+  return looksLikeLogo(label) ? { path, remote: false, label } : null;
+}
+
+function logoMime(label: string): string {
+  if (/\.png(\?|$)/i.test(label)) return 'image/png';
+  if (/\.jpe?g(\?|$)/i.test(label)) return 'image/jpeg';
+  if (/\.gif(\?|$)/i.test(label)) return 'image/gif';
+  if (/\.webp(\?|$)/i.test(label)) return 'image/webp';
+  return '';
 }
 
 function cardImageUrl(value: unknown): string | null {
@@ -999,10 +1384,14 @@ async function loadCardLogos() {
     if (!source || source.remote || cardLogoUrls.value[source.path] || cardLogoPending.has(source.path)) continue;
     cardLogoPending.add(source.path);
     try {
-      const blob = await fetchBlobFromDataGateway(
+      let blob = await fetchBlobFromDataGateway(
         `/api/v1/files/download?filePath=${encodeURIComponent(source.path)}`
       );
-      if (!blob.type.startsWith('image/')) continue;
+      if (!blob.type.startsWith('image/')) {
+        const mime = logoMime(source.label);
+        if (!mime) continue;
+        blob = new Blob([await blob.arrayBuffer()], { type: mime });
+      }
       const url = URL.createObjectURL(blob);
       cardLogoBlobs.push(url);
       cardLogoUrls.value = { ...cardLogoUrls.value, [source.path]: url };
@@ -1012,6 +1401,44 @@ async function loadCardLogos() {
       cardLogoPending.delete(source.path);
     }
   }
+}
+
+function savedRecordId(payload: unknown): string {
+  const row = Array.isArray(payload) ? payload[0] : payload;
+  if (!row || typeof row !== 'object') return '';
+  const record = row as Record<string, unknown>;
+  const nested = record.data && typeof record.data === 'object' && !Array.isArray(record.data)
+    ? record.data as Record<string, unknown>
+    : null;
+  for (const source of [record, nested]) {
+    if (!source) continue;
+    const id = source.__dataId ?? source.dataId ?? source.id;
+    if (typeof id === 'string' && id.trim()) return id.trim();
+  }
+  return '';
+}
+
+const rowMark = computed(() => {
+  const card = normalizeAfCardTemplate(normalizeAfListView(form.value?.listConfig?.listView).card);
+  const imageField = card.imageField || '';
+  const titleField = card.titleFields.find((name) => name !== imageField) || '';
+  if (!imageField || !titleField) return null;
+  return { imageField, titleField };
+});
+
+function showsRowMark(fieldName: string): boolean {
+  return rowMark.value?.titleField === fieldName;
+}
+
+function rowImageUrl(item: Record<string, unknown>): string | null {
+  const field = rowMark.value?.imageField;
+  return field ? cardImageUrl(item?.[field]) : null;
+}
+
+function rowInitials(item: Record<string, unknown>): string {
+  const field = rowMark.value?.titleField;
+  const title = field ? String(formatCellValue(item?.[field], field) || '') : '';
+  return cardInitials(title);
 }
 
 function cardInitials(title: string): string {
@@ -1063,10 +1490,47 @@ const cardModels = computed<AfListCardModel[]>(() => {
         value: lineValue(item, fieldName),
       })),
       corner: corner && corner !== '-' ? String(corner) : null,
+      ...cardChildren(item, slots.childList),
       raw: item,
     };
   });
 });
+
+const CARD_CHIP_COLORS = new Set(['primary', 'secondary', 'info', 'success', 'warning', 'error']);
+
+function cardMoney(value: unknown): string {
+  if (value == null || value === '') return '';
+  const number = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(number)) return '';
+  return `${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(number)} ₺`;
+}
+
+function cardChildren(item: Record<string, unknown>, childList?: { field: string; title: string; labelField: string; chipField?: string | null; colorField?: string | null; amountField?: string | null; idField: string; viewPath?: string | null; emptyText?: string | null } | null) {
+  if (!childList) {
+    return { childrenTitle: '', children: [], childrenEmpty: '', childViewPath: '' };
+  }
+  const rows = Array.isArray(item[childList.field]) ? item[childList.field] as Record<string, unknown>[] : [];
+  return {
+    childrenTitle: getConfigText(form.value?.formCode, childList.title),
+    childrenEmpty: getConfigText(form.value?.formCode, childList.emptyText || ''),
+    childViewPath: childList.viewPath || '',
+    children: rows.map((row) => {
+      const color = String(row[childList.colorField || ''] ?? '').trim();
+      return {
+        id: String(row[childList.idField] ?? '').trim(),
+        label: String(row[childList.labelField] ?? '').trim() || '-',
+        chip: String(row[childList.chipField || ''] ?? '').trim(),
+        color: CARD_CHIP_COLORS.has(color) ? color : '',
+        amount: cardMoney(row[childList.amountField || '']),
+      };
+    }),
+  };
+}
+
+function openCardChild(payload: { path: string; id: string }) {
+  if (!payload.path || !payload.id) return;
+  void router.push({ path: payload.path, query: { editId: payload.id, mode: 'view' } });
+}
 
 // Server items length
 const serverItemsLength = computed(() => totalCount.value);
@@ -1095,12 +1559,38 @@ const totalPages = computed(() => {
 // Flag to prevent handler from triggering on initial load
 const isInitialLoad = ref(true);
 
+watch(
+  () => String(Array.isArray(route.query.mine) ? route.query.mine[0] : route.query.mine ?? ''),
+  (next, previous) => {
+    if (isInitialLoad.value || next === previous || embeddedList?.value) return;
+    mineOnly.value = mineOnlyFromRoute(form.value);
+    if (tableOptions.value.page !== 1) tableOptions.value.page = 1;
+    fetchDataItems();
+  }
+);
+
 const listViewConfig = computed(() => normalizeAfListView(form.value?.listConfig?.listView));
 const boardConfig = computed(() => listViewConfig.value.board);
+const boardColumnColors = computed(() => {
+  const fieldName = boardConfig.value?.groupField;
+  const rows = fieldName ? relationBoardRows.value[fieldName] : undefined;
+  if (rows?.some((row) => row.color)) {
+    return Object.fromEntries(rows.filter((row) => row.color).map((row) => [row.id, row.color]));
+  }
+  const chips = fieldName ? form.value?.listConfig?.statusChips?.[fieldName] : null;
+  return chips && typeof chips === 'object' ? chips as Record<string, string> : {};
+});
+
 const boardColumns = computed(() => {
   const fieldName = boardConfig.value?.groupField;
   if (!fieldName || !dataset.value?.fields) return [];
-  const field = dataset.value.fields.find((item: { name?: string }) => item.name === fieldName);
+  const field = dataset.value.fields.find((item: { name?: string; fieldType?: string }) => item.name === fieldName);
+  const rows = relationBoardRows.value[fieldName];
+  if (field?.fieldType === 'relation' && rows?.length) {
+    return [...rows]
+      .sort((a, b) => a.order - b.order || a.label.localeCompare(b.label, 'tr'))
+      .map((row) => ({ value: row.id, label: row.label }));
+  }
   const datasetName = form.value?.datasetName || dataset.value?.name;
   return parseAfStaticSelectItems(field).map((item) => ({
     value: item.value,
@@ -1119,6 +1609,13 @@ async function onBoardMove(payload: { item: Record<string, unknown>; value: stri
       'PUT',
       { [config.groupField]: payload.value }
     );
+    if (form.value.datasetName === 'crm_opportunities' && config.groupField === 'stage') {
+      try {
+        await promoteAccountIfStageWon(payload.item.accountId, payload.value);
+      } catch (promoteError) {
+        console.error('CRM account promote failed', promoteError);
+      }
+    }
   } catch (error: any) {
     errorMessage.value = error?.message || t('automated-forms.view.messages.dataLoadError');
     await fetchDataItems();
@@ -1510,6 +2007,10 @@ async function openDataAction(action: AfDataAction) {
   actionDialogResult.value = '';
   actionDialogRanAt.value = '';
   try {
+    if (action.handler === 'stogaAl') {
+      actionDialogDescription.value = 'Seçili fişin her satırından bir demirbaş açılır. Depo boşsa varsayılan depo kullanılır. Açılmış satır yeniden yazılmaz.';
+      return;
+    }
     const schemaPromise = action.dataset
       ? fetchFromDataGateway(`/api/v1/datasets/${encodeURIComponent(action.dataset)}`)
       : Promise.resolve(null);
@@ -1553,6 +2054,21 @@ async function runDataAction(action: AfDataAction) {
   actionDialogError.value = '';
   actionDialogResult.value = '';
   try {
+    if (action.handler === 'stogaAl') {
+      const row = selectedRow.value;
+      const fisId = row ? rowDataId(row) : '';
+      if (!fisId) throw new Error('Bir fiş seçin.');
+      actionDialogResult.value = await stockEnvanterGiris(fisId);
+      actionDialogRanAt.value = new Date().toLocaleString('tr-TR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      await refreshData();
+      return;
+    }
     const parameters = resolveDataActionParameters(action);
     const result = await fetchFromDataGateway(
       `/api/v1/data/${encodeURIComponent(action.dataset)}/actions/${encodeURIComponent(action.action)}`,
@@ -1764,18 +2280,41 @@ const saveForm = async () => {
       }
     });
     
+    let savedId = currentEditingItemId.value || '';
     if (formDialogMode.value === 'create') {
-      // Create new item
       const url = `/api/v1/data/${encodeURIComponent(form.value.datasetName)}`;
-      await fetchFromDataGateway(url, 'POST', dataToSend);
+      savedId = savedRecordId(await fetchFromDataGateway(url, 'POST', dataToSend)) || savedId;
     } else {
-      // Update existing item
       if (!currentEditingItemId.value) {
         throw new Error(t('automated-forms.view.messages.itemIdNotFound'));
       }
       
       const url = `/api/v1/data/${encodeURIComponent(form.value.datasetName)}/${encodeURIComponent(currentEditingItemId.value)}`;
       await fetchFromDataGateway(url, 'PUT', dataToSend);
+    }
+    try {
+      await clearOtherExclusiveFlags(savedId, dataToSend);
+    } catch (exclusiveError) {
+      console.error('Exclusive flag clear failed', exclusiveError);
+    }
+    if (form.value.datasetName === 'crm_opportunities' && savedId && dataToSend.stage && dataToSend.accountId) {
+      try {
+        await promoteAccountIfStageWon(dataToSend.accountId, dataToSend.stage);
+      } catch (promoteError) {
+        console.error('CRM account promote failed', promoteError);
+      }
+    }
+    if (form.value.datasetName === 'crm_accounts' && savedId && dataToSend.logo) {
+      try {
+        await publishCrmAccountLogo({
+          accountId: savedId,
+          accountName: String(dataToSend.name || formDialogData.value.name || ''),
+          accountHubId: typeof dataToSend.diFolderId === 'string' ? dataToSend.diFolderId : null,
+          logo: dataToSend.logo,
+        });
+      } catch (libraryError) {
+        console.error('CRM logo library publish failed', libraryError);
+      }
     }
     
     // Show success message and close dialog after delay
@@ -2194,7 +2733,13 @@ const closeDeleteDialog = () => {
   deleteDialogError.value = '';
 };
 
-type AfRelationFieldConfig = { idField?: string; displayField?: string };
+type AfRelationFieldConfig = {
+  idField?: string;
+  displayField?: string;
+  filter?: string;
+  filterField?: string;
+  filterFrom?: string;
+};
 
 // Seed files used relationConfig; the designer stores relationFieldConfig. Both are read.
 function relationFieldMap(): Record<string, AfRelationFieldConfig> {
@@ -2208,7 +2753,27 @@ function relationFieldMap(): Record<string, AfRelationFieldConfig> {
   return { ...(cfg.relationConfig ?? {}), ...(cfg.relationFieldConfig ?? {}) };
 }
 
-const getRelationConfig = (fieldName: string) => relationFieldMap()[fieldName];
+const getRelationConfig = (fieldName: string) => {
+  const config = relationFieldMap()[fieldName];
+  if (!config?.filterFrom || !config.filterField) return config;
+  const selected = relationId(formDialogData.value?.[config.filterFrom]).trim();
+  const typed = `${config.filterField}:eq:${selected || '__none__'}`;
+  const extra = config.filter?.trim();
+  return { ...config, filter: extra ? `${typed},${extra}` : typed };
+};
+
+watch(
+  () => [currentEditingItemId.value, relationId(formDialogData.value?.urunGrubuId)] as const,
+  (current, previous) => {
+    if (!previous || !showFormDialog.value) return;
+    const [id, type] = current;
+    const [prevId, prevType] = previous;
+    if (id !== prevId || !prevType || type === prevType) return;
+    const fields = form.value?.formConfig?.visibleFields || [];
+    if (!fields.includes('markaId') || !fields.includes('urunGrubuId')) return;
+    formDialogData.value.markaId = null;
+  }
+);
 
 // Get field column span from layout config
 const getFieldColumnSpan = (fieldName: string) => {
@@ -2488,15 +3053,14 @@ const formatCellValue = (value: any, fieldName: string) => {
       
       return JSON.stringify(value);
     }
-    // If not an object or is array, return as string (arrays handled separately)
     if (Array.isArray(value)) {
-      return value.join(', ');
+      return value
+        .map((item) => (typeof item === 'string' ? personLabelCache.value[item] || item : String(item)))
+        .join(', ');
     }
-    // If value is a string, return as is (might be ID if expansion not done)
     if (typeof value === 'string') {
-      return value;
+      return personLabelCache.value[value] || value;
     }
-    // For other types, convert to string safely
     return String(value);
   }
   
@@ -2549,30 +3113,21 @@ const formatCellValue = (value: any, fieldName: string) => {
   
   if (fieldType === 'relation') {
     const effectiveDisplayField = getEffectiveListDisplayField(fieldName);
+    const fromObject = relationObjectLabel(value, effectiveDisplayField);
+    if (fromObject) return fromObject;
 
-    if (typeof value === 'object' && value !== null) {
-      if (value[effectiveDisplayField] !== undefined && value[effectiveDisplayField] !== null) {
-        return String(value[effectiveDisplayField]);
+    const id = relationId(value).trim();
+    if (id) {
+      const cached = relationListLabelCache.value[fieldName]?.[id];
+      if (cached && cached !== id) return cached;
+      const sibling = dataItems.value.find((row) => rowDataId(row) === id);
+      const siblingLabel = sibling?.[effectiveDisplayField];
+      if (siblingLabel != null && String(siblingLabel).trim() && String(siblingLabel).trim() !== id) {
+        return String(siblingLabel).trim();
       }
-      const commonFields = ['unvan', 'name', 'title', 'label', 'text'];
-      for (const commonField of commonFields) {
-        if (value[commonField] !== undefined && value[commonField] !== null) {
-          return String(value[commonField]);
-        }
-      }
-      const id = value.__dataId ? String(value.__dataId) : '';
-      if (id && relationListLabelCache.value[fieldName]?.[id]) {
-        return relationListLabelCache.value[fieldName][id];
-      }
-      if (id) return id;
-      return JSON.stringify(value);
+      return id;
     }
-
-    if (typeof value === 'string' && value.trim()) {
-      const cached = relationListLabelCache.value[fieldName]?.[value.trim()];
-      if (cached) return cached;
-      return value;
-    }
+    return '-';
   }
   
   if (fieldType === 'select' && field) {
@@ -3077,9 +3632,31 @@ const evaluateCondition = (value: any, condition: any, currentFieldName: string,
 };
 
 // Get display value for array item (relation, person, personGroup field)
+const CHIP_COLORS = new Set(['primary', 'secondary', 'info', 'success', 'warning', 'error']);
+
+function relationChipColor(fieldName: string, value: any): string {
+  if (value == null || value === '' || Array.isArray(value)) return '';
+  const direct = typeof value === 'object' ? String(value.color || '').trim() : '';
+  if (CHIP_COLORS.has(direct)) return direct;
+  const id = typeof value === 'string' ? value.trim() : String(value.__dataId || value.id || '').trim();
+  const cached = relationListColorCache.value[fieldName]?.[id] || '';
+  return CHIP_COLORS.has(cached) ? cached : '';
+}
+
+function arrayChipColor(fieldName: string, arrayItem: any): string {
+  const direct = arrayItem && typeof arrayItem === 'object' ? String(arrayItem.color || '').trim() : '';
+  if (CHIP_COLORS.has(direct)) return direct;
+  const id = typeof arrayItem === 'string'
+    ? arrayItem.trim()
+    : String(arrayItem?.__dataId || arrayItem?.id || '').trim();
+  const cached = relationListColorCache.value[fieldName]?.[id] || '';
+  return CHIP_COLORS.has(cached) ? cached : 'primary';
+}
+
 const getArrayItemDisplayValue = (arrayItem: any, fieldName: string): string => {
   if (!arrayItem || typeof arrayItem !== 'object') {
-    return String(arrayItem || '-');
+    const id = String(arrayItem || '').trim();
+    return personLabelCache.value[id] || relationListLabelCache.value[fieldName]?.[id] || id || '-';
   }
   
   // Get field definition
@@ -3213,6 +3790,9 @@ const exportToJSON = async () => {
     } else {
       itemsArray = response.items || response.Items || [];
     }
+    if (mineOnly.value && mineFieldNames().length > 1) {
+      itemsArray = itemsArray.filter((row) => rowMatchesMine(row));
+    }
     
     // Get visible columns (excluding actions)
     const visibleHeaders = tableHeaders.value.filter(h => h.key !== 'actions');
@@ -3276,6 +3856,9 @@ const exportToCSV = async () => {
       itemsArray = response;
     } else {
       itemsArray = response.items || response.Items || [];
+    }
+    if (mineOnly.value && mineFieldNames().length > 1) {
+      itemsArray = itemsArray.filter((row) => rowMatchesMine(row));
     }
     
     // Get visible columns (excluding actions)
@@ -3376,13 +3959,26 @@ const getFormDescription = (): string => {
             v-if="canCreate && !form?.listConfig?.approvalInbox && !form?.listConfig?.paymentInbox"
             color="primary"
             variant="flat"
-            @click="createNewItem"
+            @click="createNewItem(embeddedPresets())"
             :disabled="loading || !form || !dataset"
           >
             <template #prepend>
               <PlusIcon size="18" />
             </template>
             {{ t('automated-forms.view.buttons.newRecord') }}
+          </v-btn>
+
+          <v-btn
+            v-if="form?.datasetName === 'crm_accounts' && canCreate && !useReportListView"
+            color="primary"
+            variant="outlined"
+            :disabled="loading || !form"
+            @click="quickEntryOpen = true"
+          >
+            <template #prepend>
+              <PlusIcon size="18" />
+            </template>
+            Hızlı kayıt
           </v-btn>
 
           <v-btn
@@ -3435,6 +4031,20 @@ const getFormDescription = (): string => {
         </div>
         
         <div class="d-flex ga-3 align-center flex-wrap">
+          <v-btn-toggle
+            v-if="form?.datasetName === 'crm_accounts' && !useReportListView"
+            :model-value="accountKindFilter"
+            mandatory
+            density="compact"
+            color="primary"
+            variant="outlined"
+            divided
+            @update:model-value="setAccountKind"
+          >
+            <v-btn value="customer" size="small">Müşteriler</v-btn>
+            <v-btn value="target" size="small">Hedefler</v-btn>
+            <v-btn value="all" size="small">Tümü</v-btn>
+          </v-btn-toggle>
           <!-- Search (if enabled) -->
           <v-text-field
             v-if="form && dataset && !useReportListView && form.listConfig?.enableSearch"
@@ -3547,9 +4157,10 @@ const getFormDescription = (): string => {
       </div>
       
       <AfListFilters
-        v-if="form && dataset && !useReportListView && filterableColumns.length > 0"
+        v-if="form && dataset && !useReportListView && listPresentation !== 'table' && filterableColumns.length > 0"
         :columns="filterableColumns"
         :relation-options-by-key="relationFilterOptions"
+        :initial-filters="activeListFilters"
         @update:filters="onListFiltersUpdate"
         @advanced-open="loadFilterLookupOptions"
       />
@@ -3620,6 +4231,7 @@ const getFormDescription = (): string => {
         :title-field="boardConfig.titleField"
         :amount-field="boardConfig.amountField"
         :subtitle-field="boardConfig.subtitleField"
+        :column-colors="boardColumnColors"
         :other-label="t('automated-forms.view.presentation.other')"
         :editable="canUpdate"
         @edit="editItem"
@@ -3635,6 +4247,7 @@ const getFormDescription = (): string => {
         :delete-label="t('automated-forms.view.buttons.delete')"
         @edit="editItem"
         @delete="deleteItem"
+        @open-child="openCardChild"
       />
 
       <!-- Data Table (yatay scroll: .af-automated-form-list-scroll) -->
@@ -3656,14 +4269,113 @@ const getFormDescription = (): string => {
           hide-default-footer
           @update:options="handleTableOptionsUpdate"
         >
+        <template
+          v-for="header in tableHeaders.filter((item) => item.filterable && item.key !== 'actions')"
+          :key="`header-${header.key}`"
+          #[`header.${header.key}`]="{ column }"
+        >
+          <div class="d-inline-flex align-center ga-1">
+            <button
+              v-if="column.sortable !== false"
+              type="button"
+              class="af-header-sort"
+              @click.stop="toggleColumnSort(header.key)"
+            >
+              <span>{{ column.title }}</span>
+              <v-icon v-if="columnSortOrder(header.key) === 'asc'" size="16" icon="mdi-arrow-up" />
+              <v-icon v-else-if="columnSortOrder(header.key) === 'desc'" size="16" icon="mdi-arrow-down" />
+              <v-icon v-else size="16" icon="mdi-arrow-up" class="af-header-sort-idle" />
+            </button>
+            <span v-else>{{ column.title }}</span>
+            <v-menu :close-on-content-click="false" location="bottom start">
+              <template #activator="{ props: menuProps }">
+                <v-btn
+                  v-bind="menuProps"
+                  icon
+                  size="x-small"
+                  variant="text"
+                  :color="headerFilterValue(header.key) ? 'primary' : undefined"
+                  @click.stop="seedHeaderFilter(header.key)"
+                >
+                  <v-icon size="16">mdi-filter-variant</v-icon>
+                </v-btn>
+              </template>
+              <v-card min-width="240" class="pa-3" @click.stop>
+                <v-autocomplete
+                  v-if="header.filterKind === 'relation'"
+                  :model-value="headerFilterDraft[header.key] || null"
+                  :items="relationFilterOptions[header.key] || []"
+                  item-title="title"
+                  item-value="value"
+                  :label="column.title"
+                  density="compact"
+                  variant="outlined"
+                  hide-details
+                  clearable
+                  auto-select-first
+                  @update:model-value="setHeaderFilter(header.key, 'relation', String($event || ''))"
+                />
+                <v-select
+                  v-else-if="header.filterKind === 'select'"
+                  :model-value="headerFilterDraft[header.key] || null"
+                  :items="header.selectItems || filterColumnOf(header.key)?.selectItems || []"
+                  item-title="title"
+                  item-value="value"
+                  :label="column.title"
+                  density="compact"
+                  variant="outlined"
+                  hide-details
+                  clearable
+                  @update:model-value="setHeaderFilter(header.key, 'select', String($event || ''))"
+                />
+                <MngDirectoryPickerField
+                  v-else-if="header.filterKind === 'person'"
+                  :model-value="headerFilterDraft[header.key] || null"
+                  entity="user"
+                  :label="column.title"
+                  density="compact"
+                  variant="outlined"
+                  hide-details
+                  @update:model-value="setHeaderFilter(header.key, 'person', String($event || ''))"
+                />
+                <div v-else class="d-flex flex-column ga-2">
+                  <v-text-field
+                    v-model="headerFilterDraft[header.key]"
+                    :label="column.title"
+                    density="compact"
+                    variant="outlined"
+                    hide-details
+                    clearable
+                    @keydown.enter="setHeaderFilter(header.key, header.filterKind, headerFilterDraft[header.key] || '')"
+                    @click:clear="setHeaderFilter(header.key, header.filterKind, '')"
+                  />
+                  <v-btn
+                    size="small"
+                    color="primary"
+                    variant="flat"
+                    @click="setHeaderFilter(header.key, header.filterKind, headerFilterDraft[header.key] || '')"
+                  >
+                    {{ t('operationCore.board.filters.apply') }}
+                  </v-btn>
+                </div>
+              </v-card>
+            </v-menu>
+          </div>
+        </template>
         <!-- Dynamic Field Columns -->
         <template 
           v-for="header in tableHeaders.filter(h => h.key !== 'actions')" 
           :key="header.key"
           #[`item.${header.key}`]="{ value, item }"
         >
+          <template v-if="header.key === 'mailStatus'">
+            <span v-if="!rowRecord(item).mailActivityId" class="text-medium-emphasis">—</span>
+            <v-chip v-else size="small" variant="tonal" :color="rowRecord(item).mailStatus === 'done' ? 'success' : 'warning'">
+              {{ mailStatusChoices.find((choice) => choice.value === rowRecord(item).mailStatus)?.title || '—' }}
+            </v-chip>
+          </template>
           <!-- Array Relation/Person/PersonGroup Fields with Different Display Styles -->
-          <template v-if="(isArrayRelationField(header.key) || isArrayPersonField(header.key) || isArrayPersonGroupField(header.key)) && Array.isArray(value)">
+          <template v-else-if="(isArrayRelationField(header.key) || isArrayPersonField(header.key) || isArrayPersonGroupField(header.key)) && Array.isArray(value)">
             <!-- Empty Array -->
             <span 
               v-if="value.length === 0"
@@ -3682,7 +4394,7 @@ const getFormDescription = (): string => {
                 :key="index"
                 size="small"
                 variant="tonal"
-                color="primary"
+                :color="arrayChipColor(header.key, arrayItem)"
                 class="ma-0"
               >
                 {{ getArrayItemDisplayValue(arrayItem, header.key) }}
@@ -3853,24 +4565,59 @@ const getFormDescription = (): string => {
           >
             {{ statusChip(header.key, value).label }}
           </v-chip>
+          <v-chip
+            v-else-if="relationChipColor(header.key, value)"
+            size="small"
+            variant="tonal"
+            :color="relationChipColor(header.key, value)"
+          >
+            {{ formatCellValue(value, header.key) }}
+          </v-chip>
+          <v-chip
+            v-else-if="rowColorFrom(header.key, item)"
+            size="small"
+            variant="tonal"
+            :color="rowColorFrom(header.key, item)"
+          >
+            {{ formatCellValue(value, header.key) }}
+          </v-chip>
+          <v-icon
+            v-else-if="boolIcon(header.key, value)"
+            :icon="boolIcon(header.key, value).icon"
+            :color="boolIcon(header.key, value).color"
+            size="20"
+            :title="boolIcon(header.key, value).label"
+          />
           <span v-else-if="form?.listConfig?.approvalInbox && header.key === 'bekleyenAdet'" class="text-body-2">
             {{ Number(value || 0) }} kalem
           </span>
           <button
-            v-else-if="form?.listConfig?.openField === header.key"
+            v-else-if="isOpenColumn(header.key)"
             type="button"
-            class="text-primary text-body-2"
-            style="background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline;"
-            @click.stop="form?.listConfig?.approvalInbox ? openApproval(item) : form?.listConfig?.paymentInbox ? openPayment(item) : editItem(item, { readOnly: true })"
+            class="text-primary text-body-2 d-inline-flex align-center ga-2"
+            style="background: none; border: 0; padding: 0; cursor: pointer;"
+            @click.stop="openListedRow(item)"
           >
-            {{ formatCellValue(value, header.key) }}
+            <v-avatar v-if="showsRowMark(header.key) && rowImageUrl(rowRecord(item))" size="28" color="white">
+              <v-img :src="rowImageUrl(rowRecord(item))" class="af-list-row-logo" />
+            </v-avatar>
+            <v-avatar v-else-if="showsRowMark(header.key)" size="28" color="primary" variant="tonal">
+              <span class="af-list-row-initials">{{ rowInitials(rowRecord(item)) }}</span>
+            </v-avatar>
+            <span class="text-decoration-underline">{{ formatCellValue(value, header.key) }}</span>
           </button>
           <!-- Regular Fields -->
           <span 
             v-else 
-            class="text-body-2"
+            class="text-body-2 d-inline-flex align-center ga-2"
             :style="getCellStyle(value, header.key, item)"
           >
+            <v-avatar v-if="showsRowMark(header.key) && rowImageUrl(rowRecord(item))" size="28" color="white">
+              <v-img :src="rowImageUrl(rowRecord(item))" class="af-list-row-logo" />
+            </v-avatar>
+            <v-avatar v-else-if="showsRowMark(header.key)" size="28" color="primary" variant="tonal">
+              <span class="af-list-row-initials">{{ rowInitials(rowRecord(item)) }}</span>
+            </v-avatar>
             {{ formatCellValue(value, header.key) }}
           </span>
         </template>
@@ -4000,21 +4747,29 @@ const getFormDescription = (): string => {
             <div v-for="tab in formTabs" :key="`panel-${tab.title}`" v-show="activeFormTab === tab.title">
               <template v-if="tab.lines">
                 <template v-if="formDialogMode === 'edit' && currentEditingItemId">
-                  <AfRecordLines
-                    v-for="list in listsForTab(tab)"
-                    :key="list.key || list.dataset"
-                    :parent-id="currentEditingItemId"
-                    :header="formDialogData"
-                    :config="list"
-                    hide-title
-                    :user-id="currentPersonId()"
-                    :form-code="form.formCode"
-                    :locked="formDialogReadOnly"
-                    @changed="onLinesChanged"
-                    @editing="childLinesEditing = $event"
-                    @preview="openFilePreview"
-                    @shared-reason="lineRejectSummary = $event"
-                  />
+                  <template v-for="list in listsForTab(tab)" :key="list.key || list.dataset">
+                    <AfEmbeddedDatasetList
+                      v-if="list.listForm?.formCode"
+                      :form-code="list.listForm.formCode"
+                      :link-field="list.linkField"
+                      :parent-id="currentEditingItemId"
+                      :presentation="list.listForm.presentation || 'table'"
+                    />
+                    <AfRecordLines
+                      v-else
+                      :parent-id="currentEditingItemId"
+                      :header="formDialogData"
+                      :config="list"
+                      hide-title
+                      :user-id="currentPersonId()"
+                      :form-code="form.formCode"
+                      :locked="formDialogReadOnly"
+                      @changed="onLinesChanged"
+                      @editing="childLinesEditing = $event"
+                      @preview="openFilePreview"
+                      @shared-reason="lineRejectSummary = $event"
+                    />
+                  </template>
                 </template>
                 <p v-else class="text-body-2 text-medium-emphasis">
                   {{ pendingListText('sekmede') }}
@@ -4432,6 +5187,7 @@ const getFormDescription = (): string => {
       </v-card-actions>
     </v-card>
   </v-dialog>
+  <CrmQuickEntryDialog v-model="quickEntryOpen" @saved="refreshData" />
 </template>
 
 <style scoped>
@@ -4486,6 +5242,33 @@ const getFormDescription = (): string => {
   width: 100% !important;
   min-width: 100% !important;
   table-layout: auto !important;
+}
+
+.af-header-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+
+.af-header-sort-idle {
+  opacity: 0.35;
+}
+
+.af-list-row-logo :deep(.v-img__img) {
+  object-fit: contain;
+  padding: 3px;
+}
+
+.af-list-row-initials {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
 }
 
 .af-automated-form-list-table :deep(th.v-data-table__th),

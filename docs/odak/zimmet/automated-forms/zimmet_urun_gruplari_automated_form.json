@@ -15,9 +15,56 @@
     "columns": [
       { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
       { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
-      { "fieldName": "trackBySerial", "visible": true, "order": 3, "sortable": true, "filterable": true },
-      { "fieldName": "isFixedAsset", "visible": true, "order": 4, "sortable": true, "filterable": true },
-      { "fieldName": "aktif", "visible": true, "order": 5, "sortable": true, "filterable": true }
+      {
+        "fieldName": "trackBySerial",
+        "title": "Seri no",
+        "visible": true,
+        "order": 3,
+        "sortable": true,
+        "filterable": true,
+        "format": {
+          "type": "boolIcon",
+          "trueIcon": "mdi-check-circle",
+          "falseIcon": "mdi-close-circle-outline",
+          "trueColor": "success",
+          "falseColor": "error",
+          "trueLabel": "Seri no ile",
+          "falseLabel": "Adet ile"
+        }
+      },
+      {
+        "fieldName": "isFixedAsset",
+        "title": "Demirbaş",
+        "visible": true,
+        "order": 4,
+        "sortable": true,
+        "filterable": true,
+        "format": {
+          "type": "boolIcon",
+          "trueIcon": "mdi-check-circle",
+          "falseIcon": "mdi-close-circle-outline",
+          "trueColor": "success",
+          "falseColor": "error",
+          "trueLabel": "Demirbaş",
+          "falseLabel": "Demirbaş değil"
+        }
+      },
+      {
+        "fieldName": "aktif",
+        "visible": true,
+        "order": 5,
+        "sortable": true,
+        "filterable": true,
+        "format": {
+          "type": "boolIcon",
+          "trueIcon": "mdi-check-circle",
+          "falseIcon": "mdi-close-circle-outline",
+          "trueColor": "success",
+          "falseColor": "error",
+          "trueLabel": "Aktif",
+          "falseLabel": "Kapalı"
+        }
+      }
     ]
   },
   "formConfig": {

@@ -16,6 +16,8 @@ export interface AfDataAction {
   parameters?: AfDataActionParameter[];
   /** Seçili satır bu alana eşitse düğme açılır. */
   when?: { field: string; equals: string };
+  /** Sorgu yerine ekranın kendi işlemi. Giriş fişinde stoğa alma. */
+  handler?: 'stogaAl';
 }
 
 /**
@@ -45,8 +47,9 @@ export interface AutomatedForm {
       displayField?: string; // For object/relation fields: which field to display in list
       arrayDisplayStyle?: 'chip' | 'badge' | 'pill' | 'outlined' | 'text-separator' | 'comma-separated' | 'list' | 'tag';
       arraySeparator?: string;
+      title?: string;
       format?: {
-        type?: 'none' | 'regex' | 'number' | 'date' | 'currency' | 'text-transform';
+        type?: 'none' | 'regex' | 'number' | 'date' | 'currency' | 'text-transform' | 'boolIcon';
         pattern?: string;
         replacement?: string;
         decimalPlaces?: number;
@@ -56,6 +59,16 @@ export interface AutomatedForm {
         showTime?: boolean;
         timeFormat?: 'HH:mm' | 'HH:mm:ss';
         textTransform?: 'uppercase' | 'lowercase' | 'capitalize';
+        trueIcon?: string;
+        falseIcon?: string;
+        trueColor?: string;
+        falseColor?: string;
+        trueLabel?: string;
+        falseLabel?: string;
+      };
+      count?: {
+        dataset: string;
+        field: string;
       };
     }>;
     defaultSortBy?: string;
@@ -85,6 +98,9 @@ export interface AutomatedForm {
       [fieldName: string]: {
         idField: string; // Which field to use as value (default: '__dataId')
         displayField: string; // Which field to display in dropdown (required)
+        filterFrom?: string;
+        filterField?: string;
+        filter?: string;
       };
     };
     fieldLayout?: {
@@ -98,7 +114,9 @@ export interface AutomatedForm {
         directoryValueKey?: 'id' | 'name';
       };
     };
-    groupOrder?: string[]; // Display order of groups. Groups not listed appear after.
+    groupOrder?: string[];
+    /** Bu alan true olunca aynı dataset’teki diğer satırlarda false yazılır. */
+    exclusiveTrue?: string[];
     dataActions?: AfDataAction[];
     library?: {
       idField: string;
@@ -152,8 +170,9 @@ export interface CreateAutomatedFormDto {
       displayField?: string; // For object/relation fields: which field to display in list
       arrayDisplayStyle?: 'chip' | 'badge' | 'pill' | 'outlined' | 'text-separator' | 'comma-separated' | 'list' | 'tag';
       arraySeparator?: string;
+      title?: string;
       format?: {
-        type?: 'none' | 'regex' | 'number' | 'date' | 'currency' | 'text-transform';
+        type?: 'none' | 'regex' | 'number' | 'date' | 'currency' | 'text-transform' | 'boolIcon';
         pattern?: string;
         replacement?: string;
         decimalPlaces?: number;
@@ -163,6 +182,16 @@ export interface CreateAutomatedFormDto {
         showTime?: boolean;
         timeFormat?: 'HH:mm' | 'HH:mm:ss';
         textTransform?: 'uppercase' | 'lowercase' | 'capitalize';
+        trueIcon?: string;
+        falseIcon?: string;
+        trueColor?: string;
+        falseColor?: string;
+        trueLabel?: string;
+        falseLabel?: string;
+      };
+      count?: {
+        dataset: string;
+        field: string;
       };
     }>;
     defaultSortBy?: string;
@@ -186,6 +215,9 @@ export interface CreateAutomatedFormDto {
       [fieldName: string]: {
         idField: string; // Which field to use as value (default: '__dataId')
         displayField: string; // Which field to display in dropdown (required)
+        filterFrom?: string;
+        filterField?: string;
+        filter?: string;
       };
     };
     fieldLayout?: {
@@ -200,6 +232,8 @@ export interface CreateAutomatedFormDto {
       };
     };
     groupOrder?: string[];
+    /** Bu alan true olunca aynı dataset’teki diğer satırlarda false yazılır. */
+    exclusiveTrue?: string[];
     dataActions?: AfDataAction[];
     library?: {
       idField: string;
@@ -236,8 +270,9 @@ export interface UpdateAutomatedFormDto {
       displayField?: string; // For object/relation fields: which field to display in list
       arrayDisplayStyle?: 'chip' | 'badge' | 'pill' | 'outlined' | 'text-separator' | 'comma-separated' | 'list' | 'tag';
       arraySeparator?: string;
+      title?: string;
       format?: {
-        type?: 'none' | 'regex' | 'number' | 'date' | 'currency' | 'text-transform';
+        type?: 'none' | 'regex' | 'number' | 'date' | 'currency' | 'text-transform' | 'boolIcon';
         pattern?: string;
         replacement?: string;
         decimalPlaces?: number;
@@ -247,6 +282,16 @@ export interface UpdateAutomatedFormDto {
         showTime?: boolean;
         timeFormat?: 'HH:mm' | 'HH:mm:ss';
         textTransform?: 'uppercase' | 'lowercase' | 'capitalize';
+        trueIcon?: string;
+        falseIcon?: string;
+        trueColor?: string;
+        falseColor?: string;
+        trueLabel?: string;
+        falseLabel?: string;
+      };
+      count?: {
+        dataset: string;
+        field: string;
       };
     }>;
     defaultSortBy?: string;
@@ -270,6 +315,9 @@ export interface UpdateAutomatedFormDto {
       [fieldName: string]: {
         idField: string; // Which field to use as value (default: '__dataId')
         displayField: string; // Which field to display in dropdown (required)
+        filterFrom?: string;
+        filterField?: string;
+        filter?: string;
       };
     };
     fieldLayout?: {
@@ -284,6 +332,8 @@ export interface UpdateAutomatedFormDto {
       };
     };
     groupOrder?: string[];
+    /** Bu alan true olunca aynı dataset’teki diğer satırlarda false yazılır. */
+    exclusiveTrue?: string[];
     dataActions?: AfDataAction[];
     library?: {
       idField: string;
@@ -417,7 +467,8 @@ export const useAutomatedFormsStore = defineStore('automatedForms', {
       this.error = null;
       
       try {
-        const url = `/api/v1/data/@automated_forms?formCode=${encodeURIComponent(formCode)}`;
+        const filter = `formCode:eq:${formCode}`;
+        const url = `/api/v1/data/@automated_forms?limit=5&filter=${encodeURIComponent(filter)}`;
         const response = await fetchFromDataGateway(url, 'GET');
         
         // Response could be array or single object or PagedResultDto
@@ -438,11 +489,6 @@ export const useAutomatedFormsStore = defineStore('automatedForms', {
           const matches = code === formCode || code.toLowerCase() === formCode.toLowerCase();
           return matches;
         });
-        
-        // If exact match not found, try first item (fallback)
-        if (!formData && formsArray.length > 0) {
-          formData = formsArray[0];
-        }
         
         if (formData) {
           this.currentForm = this.mapToForm(formData);

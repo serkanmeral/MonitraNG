@@ -620,8 +620,11 @@ namespace MngDataGateway.Persistence.Services
             if (string.IsNullOrEmpty(field.relationDataset))
                 return null;
 
-            // Check circular reference
-            if (visitedDatasets.Contains(field.relationDataset))
+            // A field may point at its own dataset (ana tedarikçi gibi).
+            // That match is one lookup. The dataset is already in visitedDatasets,
+            // so the matched document is not expanded again.
+            var selfRelation = string.Equals(field.relationDataset, _schema.name, StringComparison.Ordinal);
+            if (!selfRelation && visitedDatasets.Contains(field.relationDataset))
             {
                 _logger.LogWarning("Circular reference detected: {DatasetName} -> {RelationDataset}", 
                     _schema.name, field.relationDataset);

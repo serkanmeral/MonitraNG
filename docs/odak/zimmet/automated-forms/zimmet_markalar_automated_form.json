@@ -13,17 +13,49 @@
     "columns": [
       { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
       { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
-      { "fieldName": "aktif", "visible": true, "order": 3, "sortable": true, "filterable": true }
+      {
+        "fieldName": "urunTuruIds",
+        "visible": true,
+        "order": 3,
+        "sortable": false,
+        "filterable": false,
+        "displayField": "ad",
+        "arrayDisplayStyle": "chip"
+      },
+      {
+        "fieldName": "aktif",
+        "visible": true,
+        "order": 4,
+        "sortable": true,
+        "filterable": true,
+        "format": {
+          "type": "boolIcon",
+          "trueIcon": "mdi-check-circle",
+          "falseIcon": "mdi-close-circle-outline",
+          "trueColor": "success",
+          "falseColor": "error",
+          "trueLabel": "Aktif",
+          "falseLabel": "Kapalı"
+        }
+      }
     ]
   },
   "formConfig": {
-    "visibleFields": ["kod", "ad", "aktif", "aciklama"],
-    "fieldOrder": ["kod", "ad", "aktif", "aciklama"],
+    "visibleFields": ["kod", "ad", "urunTuruIds", "aktif", "aciklama"],
+    "fieldOrder": ["kod", "ad", "urunTuruIds", "aktif", "aciklama"],
     "readonlyOnEditFields": ["kod"],
+    "relationFieldConfig": {
+      "urunTuruIds": { "displayField": "ad" }
+    },
     "groupOrder": ["Kimlik"],
     "fieldLayout": {
       "kod": { "columnSpan": 6, "group": "Kimlik" },
       "ad": { "columnSpan": 6, "group": "Kimlik" },
+      "urunTuruIds": {
+        "columnSpan": 12,
+        "group": "Kimlik",
+        "hint": "Bu markanın katalogda seçilebildiği türler. Dell hem laptop hem monitör olabilir. Tür seçilmezse marka, o türün listesine gelmez."
+      },
       "aktif": { "columnSpan": 6, "group": "Kimlik" },
       "aciklama": { "columnSpan": 12, "textWidget": "richtext" }
     }

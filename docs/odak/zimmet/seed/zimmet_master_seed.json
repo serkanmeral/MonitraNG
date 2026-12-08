@@ -86,6 +86,7 @@
       "kod": "DEP-ANA",
       "ad": "Ana IT Deposu",
       "adres": "Fabrika — B Blok zemin kat",
+      "varsayilan": true,
       "aktif": true
     }
   ],

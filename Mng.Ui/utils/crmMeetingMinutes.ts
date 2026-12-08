@@ -1,10 +1,11 @@
 import { fetchFromDataGateway } from '@/services/apiService';
 import { diCreateMarkdown } from '@/services/documentIntelligenceService';
-import { ensureCrmAccountLibrary } from '@/utils/crmAccountLibrary';
-import { findChildFolder } from '@/utils/pmJobPack';
+import { ensureCrmAccountLibrary, ensureCrmOpportunityLibrary } from '@/utils/crmAccountLibrary';
+import { ensureFolder, findChildFolder } from '@/utils/pmJobPack';
 
 export interface CrmMeetingMinutesInput {
   accountId: string;
+  opportunityId?: string;
   occurredAt: unknown;
   place: unknown;
   body: unknown;
@@ -74,12 +75,29 @@ export async function createCrmMeetingMinutes(input: CrmMeetingMinutesInput): Pr
     `/api/v1/data/crm_accounts/${encodeURIComponent(accountId)}?expand=false`,
     'GET',
   ));
-  const shortName = text(account.shortName);
-  if (!shortName) throw new Error('Account short name is missing');
-
-  const hubId = await ensureCrmAccountLibrary(accountId, shortName, text(account.diFolderId) || null);
+  const opportunityId = text(input.opportunityId);
+  let hubId = '';
+  if (opportunityId) {
+    const opportunity = asRecord(await fetchFromDataGateway(
+      `/api/v1/data/crm_opportunities/${encodeURIComponent(opportunityId)}?expand=false`,
+      'GET',
+    ));
+    hubId = await ensureCrmOpportunityLibrary({
+      opportunityId,
+      accountId,
+      subject: text(opportunity.subject),
+      accountName: text(account.name) || text(account.shortName),
+      accountHubId: text(account.diFolderId) || null,
+      existingHubId: text(opportunity.diFolderId) || null,
+    });
+  } else {
+    const folderName = text(account.name) || text(account.shortName);
+    if (!folderName) throw new Error('Account name is missing');
+    hubId = await ensureCrmAccountLibrary(accountId, folderName, text(account.diFolderId) || null);
+  }
   const folder = await findChildFolder(hubId, [folderName]);
-  if (!folder?.id) throw new Error('Meeting notes folder is missing');
+  const folderId = folder?.id || await ensureFolder(hubId, folderName);
+  if (!folderId) throw new Error('Meeting notes folder is missing');
 
   const people = await attendeeNames(accountId, idList(input.attendeeIds));
   const when = formatWhen(input.occurredAt);
@@ -95,7 +113,7 @@ export async function createCrmMeetingMinutes(input: CrmMeetingMinutesInput): Pr
     body,
   ];
   const created = await diCreateMarkdown({
-    parentId: folder.id,
+    parentId: folderId,
     title: pageTitle(when, body),
     content: lines.join('\n').trim(),
     isDraft: false,

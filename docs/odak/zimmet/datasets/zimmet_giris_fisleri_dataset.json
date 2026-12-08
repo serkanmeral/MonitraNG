@@ -1,0 +1,83 @@
+{
+  "name": "zimmet_giris_fisleri",
+  "description": "Depoya giren malların fişi. Stoğa alınca satırlardan demirbaş açılır.",
+  "forceSchema": true,
+  "logging": "self",
+  "publish_mode": "none",
+  "indexList": [
+    { "name": "idx_no", "fields": { "no": 1 }, "unique": true }
+  ],
+  "fields": [
+    {
+      "fieldType": "incremental",
+      "name": "no",
+      "title": "Fiş no",
+      "mandatory": true,
+      "unique": true,
+      "isArray": false,
+      "incrementalOptions": { "format": "GRS-{0:D5}", "startValue": 1, "incrementStep": 1 }
+    },
+    {
+      "fieldType": "datetime",
+      "name": "tarih",
+      "title": "Giriş tarihi",
+      "mandatory": true,
+      "unique": false,
+      "isArray": false
+    },
+    {
+      "fieldType": "relation",
+      "name": "tedarikciId",
+      "title": "Tedarikçi",
+      "mandatory": false,
+      "unique": false,
+      "isArray": false,
+      "relationDataset": "tedarikciler"
+    },
+    {
+      "fieldType": "text",
+      "name": "faturaNo",
+      "title": "Fatura no",
+      "mandatory": false,
+      "unique": false,
+      "isArray": false,
+      "validation": { "maxLength": 40 }
+    },
+    {
+      "fieldType": "relation",
+      "name": "depoId",
+      "title": "Depo",
+      "mandatory": false,
+      "unique": false,
+      "isArray": false,
+      "relationDataset": "zimmet_depolar"
+    },
+    {
+      "fieldType": "select",
+      "name": "durum",
+      "title": "Durum",
+      "mandatory": true,
+      "unique": false,
+      "isArray": false,
+      "defaultValue": "taslak",
+      "options": {
+        "lookup": {
+          "source": "static",
+          "staticItems": [
+            { "value": "taslak", "label": "Taslak" },
+            { "value": "stoklandi", "label": "Stoğa alındı" }
+          ]
+        }
+      }
+    },
+    {
+      "fieldType": "text",
+      "name": "notlar",
+      "title": "Notlar",
+      "mandatory": false,
+      "unique": false,
+      "isArray": false,
+      "validation": { "maxLength": 4000 }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "name": "zimmet_depo_lokasyonlari",
-  "description": "Zimmet — depo ic lokasyon (raf, oda)",
+  "description": "Depo içindeki raflar.",
   "forceSchema": true,
   "logging": "self",
   "publish_mode": "none",
@@ -11,7 +11,7 @@
     {
       "fieldType": "text",
       "name": "kod",
-      "title": "Lokasyon kodu",
+      "title": "Raf kodu",
       "mandatory": true,
       "unique": false,
       "isArray": false,
@@ -20,7 +20,7 @@
     {
       "fieldType": "text",
       "name": "ad",
-      "title": "Lokasyon adi",
+      "title": "Raf adı",
       "mandatory": true,
       "unique": false,
       "isArray": false,

@@ -50,6 +50,16 @@
     },
     {
       "fieldType": "bool",
+      "name": "varsayilan",
+      "title": "Varsayılan depo",
+      "description": "Yeni gelen ve henüz dağıtılmamış ürünler bu depoda durur. Yalnız bir depo varsayılan olabilir.",
+      "mandatory": false,
+      "unique": false,
+      "isArray": false,
+      "defaultValue": false
+    },
+    {
+      "fieldType": "bool",
       "name": "aktif",
       "title": "Aktif",
       "mandatory": false,

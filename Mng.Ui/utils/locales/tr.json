@@ -155,6 +155,8 @@
     "two-steps": "İki Adım",
     "apps-events": "Event Mesajları",
     "personnel-activity": "Personel hareketi",
+    "envanter-tanimlar": "Tanımlamalar",
+    "envanter-giris": "Giriş fişleri",
     "apps-side-menu-manager": {
       "title": "Side Menu Manager",
       "subCaption": "Menü yönetim sayfası"
@@ -188,7 +190,8 @@
       "notifier.templates.menuHeader": "Şablonlar",
       "securityManagement.menuHeader": "Güvenlik Yönetimi",
       "odakSiparis.menuHeader": "Odak Sipariş",
-      "ankarabt": "AnkaraBT"
+      "ankarabt": "AnkaraBT",
+      "ankarabtEnvanter": "AnkaraBT-Envanter"
     },
     "odakSiparis.packages.menuTitle": "İş Paketleri",
     "odakSiparis.customers.menuTitle": "Aktörler",
@@ -2270,6 +2273,7 @@
       "library": {
         "pending": "Kayıt kaydedilince kütüphane açılır.",
         "missing": "Doküman kökü bulunamadı.",
+        "create": "Döküman kökü oluştur",
         "failed": "Kütüphane açılamadı."
       },
       "minutes": {
@@ -2357,6 +2361,8 @@
           "Aşama": "Aşama",
           "Tutar": "Tutar",
           "Kapanma": "Kapanma",
+          "Ekip": "Ekip",
+          "Etiketler": "Etiketler",
           "Görüşme yaz": "Görüşme yaz",
           "Bu müşterinin görüşmesi yok": "Bu müşterinin görüşmesi yok.",
           "Tarih": "Tarih",
@@ -8118,6 +8124,7 @@
       "filters": {
         "title": "Filtreler",
         "clear": "Filtreleri temizle",
+        "apply": "Uygula",
         "containsPlaceholder": "İçerir...",
         "advanced": {
           "show": "Gelişmiş arama",
@@ -8144,6 +8151,13 @@
           "gte": "Büyük eşittir",
           "lt": "Küçüktür",
           "lte": "Küçük eşittir"
+        },
+        "column": {
+          "filter": "Sütunu süz",
+          "from": "Başlangıç",
+          "to": "Bitiş",
+          "apply": "Uygula",
+          "clear": "Temizle"
         }
       },
       "actions": {
@@ -8175,6 +8189,7 @@
     },
     "workItemDialog": {
       "createTitle": "Yeni iş",
+      "back": "Geri",
       "editTitle": "İşi düzenle",
       "save": "Kaydet",
       "missingWorkItem": "İş kaydı bulunamadı.",
@@ -12422,7 +12437,37 @@
     "subtitle": "Yetkili olduğunuz modüllere kısa yoldan ulaşın; bekleyen işlerinizi ve son ziyaretlerinizi buradan takip edin.",
     "personnel": {
       "title": "Personel hareketi",
-      "hint": "Bu aralıkta yer aldığınız toplantılar, kapattığınız işler, iş puanı ve eklediğiniz belgeler. Açık işler aralıktan bağımsızdır."
+      "hint": "Bu aralıkta yer aldığınız toplantılar, kapattığınız işler, iş puanı ve eklediğiniz belgeler. Açık işler aralıktan bağımsızdır.",
+      "newWork": {
+        "action": "Yeni iş",
+        "title": "Yeni iş",
+        "hint": "İş açabileceğiniz bir çalışma alanı seçin.",
+        "workspace": "Çalışma alanı",
+        "board": "Pano",
+        "continue": "Devam",
+        "empty": "İş açabileceğiniz çalışma alanı yok.",
+        "noBoard": "Bu çalışma alanında pano yok.",
+        "loadError": "Çalışma alanları alınamadı."
+      },
+      "day": {
+        "title": "Bugün",
+        "absent": "Bugün giriş yok",
+        "arrived": "Geliş",
+        "open": "Henüz çıkış yok",
+        "breakSpan": "Mola {time}",
+        "loadError": "Gün okunamadı.",
+        "status": {
+          "inside": "İçeride",
+          "break": "Molada",
+          "left": "Çıktı"
+        },
+        "direction": {
+          "in": "Giriş",
+          "out": "Çıkış",
+          "break": "Mola",
+          "return": "Dönüş"
+        }
+      }
     },
     "breadcrumbs": {
       "home": "Ana sayfa"
@@ -12571,7 +12616,9 @@
       "placeholder": "Kullanıcı seçmek için tıklayın",
       "open": "Kullanıcı seç",
       "dialogTitle": "Kullanıcı seç",
+      "dialogSubtitle": "Aktif kişiler. Departman süzgeci listedeki departman sütununu daraltır.",
       "searchHint": "Ad, kullanıcı adı veya e-posta ile arayın…",
+      "departmentAll": "Tüm departmanlar",
       "empty": "Kullanıcı bulunamadı.",
       "columnName": "Ad Soyad",
       "columnUsername": "Kullanıcı adı",
@@ -12582,6 +12629,7 @@
       "placeholder": "Grup seçmek için tıklayın",
       "open": "Grup seç",
       "dialogTitle": "Grup seç",
+      "dialogSubtitle": "Listeden bir veya daha fazla grup seçin.",
       "searchHint": "Grup adı ile arayın…",
       "empty": "Grup bulunamadı.",
       "columnName": "Grup adı",
@@ -13090,7 +13138,12 @@
         "shortName": "Kısa ad",
         "sector": "Sektör",
         "status": "İlişki hali",
+        "kind": "Konum",
+        "sourceId": "Kaynak",
+        "programId": "Program",
+        "qualification": "Uygunluk",
         "owner": "Sahip",
+        "team": "Ekip",
         "workspaceIds": "Çalışma alanları",
         "note": "Not",
         "logo": "Logo",
@@ -13101,7 +13154,8 @@
         "name": "Ad",
         "role": "Görev",
         "phone": "Telefon",
-        "email": "E-posta"
+        "email": "E-posta",
+        "address": "Adres"
       },
       "crm_opportunities": {
         "accountId": "Müşteri",
@@ -13109,20 +13163,57 @@
         "amount": "Tutar",
         "closeDate": "Kapanış",
         "stage": "Aşama",
-        "owner": "Sahip"
+        "owner": "Sahip",
+        "team": "Ekip",
+        "tagIds": "Etiketler"
       },
       "crm_activities": {
         "accountId": "Müşteri",
         "contactId": "Kişi",
         "opportunityId": "Fırsat",
         "kind": "Tür",
-        "occurredAt": "Tarih",
+        "status": "Hal",
+        "occurredAt": "Başlangıç",
         "place": "Yer",
-        "attendeeIds": "Katılanlar",
+        "attendeeIds": "Müşteri tarafı",
+        "staffIds": "Bizim taraf",
+        "agenda": "Gündem",
         "body": "Metin",
+        "outcome": "Sonuç",
+        "score": "Skor",
+        "postponeCount": "Erteleme",
         "minutesId": "Tutanak",
         "nextAt": "Sonraki tarih",
         "reminderSentAt": "Hatırlatma gönderildi"
+      },
+      "crm_tags": {
+        "name": "Ad",
+        "color": "Renk"
+      },
+      "crm_sectors": {
+        "name": "Ad",
+        "color": "Renk"
+      },
+      "crm_stages": {
+        "name": "Ad",
+        "color": "Renk",
+        "order": "Sıra",
+        "outcome": "Sonuç"
+      },
+      "crm_folders": {
+        "name": "Ad",
+        "order": "Sıra"
+      },
+      "crm_account_folders": {
+        "name": "Ad",
+        "order": "Sıra"
+      },
+      "crm_sources": {
+        "name": "Ad",
+        "kind": "Tür"
+      },
+      "crm_programs": {
+        "name": "Ad"
       }
     },
     "options": {
@@ -13132,6 +13223,15 @@
           "proposal": "Teklif",
           "care": "Bakım",
           "quiet": "Sessiz"
+        },
+        "qualification": {
+          "candidate": "Aday",
+          "eligible": "Şartları karşılıyor",
+          "unfit": "Uygun değil"
+        },
+        "kind": {
+          "target": "Hedef",
+          "customer": "Müşteri"
         }
       },
       "crm_opportunities": {
@@ -13148,7 +13248,60 @@
         "kind": {
           "call": "Arama",
           "meeting": "Toplantı",
+          "email": "E-posta",
           "note": "Not"
+        },
+        "status": {
+          "planned": "Planlandı",
+          "done": "Yapıldı",
+          "cancelled": "İptal"
+        },
+        "outcome": {
+          "interested": "İlgili",
+          "follow_up": "Takip",
+          "unfit": "Uygun değil"
+        }
+      },
+      "crm_sources": {
+        "kind": {
+          "osb": "OSB",
+          "consultancy": "Danışmanlık",
+          "other": "Diğer"
+        }
+      },
+      "crm_sectors": {
+        "color": {
+          "primary": "primary",
+          "info": "info",
+          "success": "success",
+          "warning": "warning",
+          "error": "error",
+          "secondary": "secondary"
+        }
+      },
+      "crm_tags": {
+        "color": {
+          "primary": "primary",
+          "info": "info",
+          "success": "success",
+          "warning": "warning",
+          "error": "error",
+          "secondary": "secondary"
+        }
+      },
+      "crm_stages": {
+        "color": {
+          "primary": "primary",
+          "info": "info",
+          "success": "success",
+          "warning": "warning",
+          "error": "error",
+          "secondary": "secondary"
+        },
+        "outcome": {
+          "open": "Açık",
+          "won": "Kazanıldı",
+          "lost": "Kaybedildi"
         }
       }
     }

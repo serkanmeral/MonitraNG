@@ -1,0 +1,82 @@
+{
+  "formName": "Giriş fişleri",
+  "formCode": "zimmet-giris-fisleri-form",
+  "description": "Depoya giren mal. Stoğa alınca her satır bir demirbaş olur.",
+  "datasetName": "zimmet_giris_fisleri",
+  "isActive": true,
+  "sideMenuConfig": { "enabled": false },
+  "listConfig": {
+    "enableSearch": true,
+    "selection": "single",
+    "defaultSortBy": "tarih",
+    "defaultSortOrder": "desc",
+    "columns": [
+      { "fieldName": "no", "visible": true, "order": 1, "sortable": true, "filterable": true },
+      { "fieldName": "tarih", "visible": true, "order": 2, "sortable": true, "filterable": false },
+      { "fieldName": "tedarikciId", "visible": true, "order": 3, "sortable": false, "filterable": false, "displayField": "unvan" },
+      { "fieldName": "depoId", "visible": true, "order": 4, "sortable": false, "filterable": false, "displayField": "ad" },
+      { "fieldName": "faturaNo", "visible": true, "order": 5, "sortable": true, "filterable": true },
+      { "fieldName": "durum", "visible": true, "order": 6, "sortable": true, "filterable": true }
+    ]
+  },
+  "formConfig": {
+    "visibleFields": ["no", "tarih", "tedarikciId", "faturaNo", "depoId", "durum", "notlar"],
+    "readonlyFields": ["no", "durum"],
+    "fieldOrder": ["no", "tarih", "tedarikciId", "faturaNo", "depoId", "durum", "notlar"],
+    "groupOrder": ["Fiş"],
+    "summaryFields": ["no", "durum"],
+    "tabs": [
+      { "title": "Fiş", "groups": ["Fiş"] },
+      { "title": "Satırlar", "lines": true }
+    ],
+    "relationFieldConfig": {
+      "tedarikciId": { "displayField": "unvan", "filter": "isActive:eq:true" },
+      "depoId": { "displayField": "ad", "filter": "aktif:eq:true" }
+    },
+    "fieldLayout": {
+      "no": { "columnSpan": 4, "group": "Fiş", "hint": "Sistem verir. GRS-00001 biçimindedir." },
+      "tarih": { "columnSpan": 4, "group": "Fiş" },
+      "durum": { "columnSpan": 4, "group": "Fiş" },
+      "tedarikciId": { "columnSpan": 6, "group": "Fiş" },
+      "faturaNo": { "columnSpan": 6, "group": "Fiş" },
+      "depoId": { "columnSpan": 6, "group": "Fiş", "hint": "Boş bırakılırsa varsayılan depo kullanılır." },
+      "notlar": { "columnSpan": 12, "group": "Fiş", "textWidget": "textarea" }
+    },
+    "lines": {
+      "dataset": "zimmet_giris_satirlari",
+      "linkField": "fisId",
+      "title": "Satırlar",
+      "pending": "Satırlar, fiş kaydedilince bu sekmede açılır.",
+      "allowWhen": { "field": "durum", "equals": "taslak" },
+      "lockWithHeader": true,
+      "emptyText": "Bu fişin satırı yok.",
+      "columns": [
+        { "field": "katalogUrunId", "title": "Katalog ürünü", "displayField": "ad" },
+        { "field": "seriNo", "title": "Seri no" },
+        { "field": "lokasyonId", "title": "Raf", "displayField": "ad" },
+        { "field": "demirbasId", "title": "Demirbaş", "displayField": "demirbasNo" }
+      ],
+      "visibleFields": ["katalogUrunId", "seriNo", "lokasyonId"],
+      "readonlyFields": ["demirbasId"],
+      "groupOrder": ["Satır"],
+      "fieldLayout": {
+        "katalogUrunId": { "columnSpan": 12, "group": "Satır", "hint": "Seri no ile takip edilen üründe seri no zorunludur." },
+        "seriNo": { "columnSpan": 6, "group": "Satır" },
+        "lokasyonId": { "columnSpan": 6, "group": "Satır", "hint": "Raf, fişteki deponun rafı olmalıdır." }
+      },
+      "relationFieldConfig": {
+        "katalogUrunId": { "displayField": "ad", "filter": "aktif:eq:true" },
+        "lokasyonId": { "displayField": "ad" }
+      }
+    },
+    "dataActions": [
+      {
+        "label": "Stoğa al",
+        "dataset": "zimmet_giris_fisleri",
+        "action": "stogaAl",
+        "handler": "stogaAl",
+        "when": { "field": "durum", "equals": "taslak" }
+      }
+    ]
+  }
+}

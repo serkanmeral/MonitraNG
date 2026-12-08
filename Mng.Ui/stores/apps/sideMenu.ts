@@ -174,6 +174,97 @@ async function ensureAnkaraBtSideMenu(items: SideMenuItem[]): Promise<SideMenuIt
   return next;
 }
 
+const envanterRoute = '/apps/envanter/tanimlar';
+const envanterGirisRoute = '/apps/automated-forms/view/zimmet-giris-fisleri-form';
+
+function envanterMenuAccess(allowed: boolean) {
+  return {
+    view: allowed,
+    create: allowed,
+    update: allowed,
+    delete: false,
+    export: allowed,
+  };
+}
+
+function ensureEnvanterSideMenu(items: SideMenuItem[]): SideMenuItem[] {
+  const ankara = items.find(
+    (item) => item.itemType === 'header' && (item.header === ankaraBtHeader || item.pageCode === 'ankarabt'),
+  );
+  const headerId = 'ui-ankarabt-envanter';
+  const permissions = {
+    groups: {
+      admins: envanterMenuAccess(true),
+      managers: envanterMenuAccess(true),
+      Yonetim: envanterMenuAccess(true),
+      'idari isler': envanterMenuAccess(true),
+      users: envanterMenuAccess(false),
+      guests: envanterMenuAccess(false),
+      'Abt Calisan': envanterMenuAccess(false),
+    },
+  };
+  const next = [...items];
+  if (!next.some((item) => item.__dataId === headerId || item.pageCode === 'ankarabtEnvanter')) {
+    next.push({
+      __dataId: headerId,
+      order: (ankara?.order ?? 300) + 5,
+      itemType: 'header',
+      pageType: 'user',
+      header: 'AnkaraBT-Envanter',
+      title: 'AnkaraBT-Envanter',
+      pageCode: 'ankarabtEnvanter',
+      parentId: null,
+      level: 0,
+      disabled: false,
+      permissions,
+    });
+  }
+  if (!next.some((item) => item.pageCode === 'envanter-tanimlar' || item.to === envanterRoute)) {
+    next.push({
+      __dataId: 'ui-ankarabt-envanter-tanimlar',
+      order: 1,
+      itemType: 'item',
+      pageType: 'user',
+      title: 'Tanımlamalar',
+      pageCode: 'envanter-tanimlar',
+      icon: 'SettingsIcon',
+      iconType: 'tabler',
+      to: envanterRoute,
+      type: 'internal',
+      parentId: headerId,
+      level: 1,
+      disabled: false,
+      permissions,
+    });
+  }
+  if (!next.some((item) => item.pageCode === 'envanter-giris' || item.to === envanterGirisRoute)) {
+    next.push({
+      __dataId: 'ui-ankarabt-envanter-giris',
+      order: 2,
+      itemType: 'item',
+      pageType: 'user',
+      title: 'Giriş fişleri',
+      pageCode: 'envanter-giris',
+      icon: 'PackageIcon',
+      iconType: 'tabler',
+      to: envanterGirisRoute,
+      type: 'internal',
+      parentId: headerId,
+      level: 1,
+      disabled: false,
+      permissions,
+    });
+  }
+  return next;
+}
+
+async function withLocalMenu(items: SideMenuItem[]): Promise<SideMenuItem[]> {
+  const withAnkara = await ensureAnkaraBtSideMenu(
+    ensureMeetingsMenuItem(ensureScenarioStudioMenuItem(items)),
+  );
+  return ensureEnvanterSideMenu(withAnkara);
+}
+
 function ensureMeetingsMenuItem(items: SideMenuItem[]): SideMenuItem[] {
   if (items.some((item) => item.to === meetingsRoute)) return items;
 
@@ -285,9 +376,7 @@ export const useSideMenuStore = defineStore('sideMenu', {
               
               // TTL kontrolü (10 dakika)
               if (now - timestamp < (ttl || 600000)) {
-                const items = await ensureAnkaraBtSideMenu(
-                ensureMeetingsMenuItem(ensureScenarioStudioMenuItem(JSON.parse(cachedData) as SideMenuItem[])),
-              );
+                const items = await withLocalMenu(JSON.parse(cachedData) as SideMenuItem[]);
                 this.menuItems = items;
                 this.menuItemsTree = this.buildMenuTree(items);
                 this.lastUpdated = timestamp;
@@ -333,7 +422,7 @@ export const useSideMenuStore = defineStore('sideMenu', {
         }
 
         // Map items to SideMenuItem format (handle different field name cases)
-        this.menuItems = await ensureAnkaraBtSideMenu(ensureMeetingsMenuItem(ensureScenarioStudioMenuItem(items.map((item: any) => ({
+        this.menuItems = await withLocalMenu(items.map((item: any) => ({
           __dataId: item.__dataId ?? item.DataId ?? item.dataId,
           dataId: item.__dataId ?? item.DataId ?? item.dataId,
           itemType: item.itemType ?? item.ItemType ?? 'item',
@@ -357,7 +446,7 @@ export const useSideMenuStore = defineStore('sideMenu', {
           chipVariant: item.chipVariant ?? item.ChipVariant,
           chipIcon: item.chipIcon ?? item.ChipIcon,
           permissions: item.permissions ?? item.Permissions,
-        })) as SideMenuItem[])));
+        })) as SideMenuItem[]);
         this.menuItemsTree = this.buildMenuTree(this.menuItems);
         this.lastUpdated = Date.now();
 

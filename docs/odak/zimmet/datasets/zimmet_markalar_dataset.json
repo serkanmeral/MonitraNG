@@ -32,6 +32,16 @@
       "validation": { "minLength": 2, "maxLength": 80 }
     },
     {
+      "fieldType": "relation",
+      "name": "urunTuruIds",
+      "title": "Ürün türleri",
+      "description": "Bu markanın katalogda seçilebildiği türler. Tür seçilmezse marka, o türün listesine gelmez.",
+      "mandatory": false,
+      "unique": false,
+      "isArray": true,
+      "relationDataset": "zimmet_urun_gruplari"
+    },
+    {
       "fieldType": "text",
       "name": "aciklama",
       "title": "Aciklama",

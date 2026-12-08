@@ -13,8 +13,43 @@ export type AfRelationPickerConfig = {
 export type AfRelationPickerItem = {
   title: string;
   value: string;
-  subtitle?: string;
+  /** İnsan okur kod (ör. DEP-ANA). Kimlik burada durmaz. */
+  code?: string;
+  /** Aynı addan birden fazla satır varken kod etiketi gösterilir. */
+  showCode?: boolean;
 };
+
+const CODE_FIELDS = ['kod', 'code'] as const;
+
+function readRecordCode(
+  row: Record<string, unknown>,
+  labelField: string,
+  valueField: string,
+): string | undefined {
+  for (const key of CODE_FIELDS) {
+    if (key === labelField || key === valueField) continue;
+    const raw = row[key];
+    if (typeof raw !== 'string') continue;
+    const text = raw.trim();
+    if (!text || /^[a-f0-9]{24}$/i.test(text)) continue;
+    return text;
+  }
+  return undefined;
+}
+
+function markDuplicateCodes(items: AfRelationPickerItem[]): AfRelationPickerItem[] {
+  const counts = new Map<string, number>();
+  for (const item of items) {
+    const key = item.title.trim().toLocaleLowerCase('tr-TR');
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return items.map((item) => {
+    const key = item.title.trim().toLocaleLowerCase('tr-TR');
+    const duplicate = (counts.get(key) ?? 0) > 1;
+    const showCode = duplicate && !!item.code && item.code !== item.title;
+    return { ...item, showCode };
+  });
+}
 
 /**
  * Automated Forms relation autocomplete — debounced search, server paging, seçili etiket önbelleği.
@@ -39,12 +74,9 @@ export function useAfRelationPicker(getConfig: () => AfRelationPickerConfig) {
       if (!value || (excludeId && value === excludeId)) continue;
 
       const title = String(o[cfg.labelField] ?? value).trim();
-      const subtitle =
-        cfg.labelField !== cfg.valueField
-          ? `${cfg.valueField}: ${value}`
-          : undefined;
+      const code = readRecordCode(o, cfg.labelField, cfg.valueField);
 
-      mapped.push({ title, value, subtitle });
+      mapped.push({ title, value, code });
       labelCache.value = { ...labelCache.value, [value]: title };
     }
 
@@ -72,7 +104,7 @@ export function useAfRelationPicker(getConfig: () => AfRelationPickerConfig) {
       });
 
       if (generation !== fetchGeneration) return;
-      items.value = mapRows(result.items);
+      items.value = markDuplicateCodes(mapRows(result.items));
     } catch {
       if (generation !== fetchGeneration) return;
       items.value = [];
@@ -100,9 +132,8 @@ export function useAfRelationPicker(getConfig: () => AfRelationPickerConfig) {
       if (mapped.length) {
         labelCache.value = { ...labelCache.value, [value]: mapped[0].title };
         const exists = items.value.some((item) => item.value === value);
-        if (!exists) {
-          items.value = [mapped[0], ...items.value];
-        }
+        const next = exists ? items.value : [mapped[0], ...items.value];
+        items.value = markDuplicateCodes(next);
       }
     } catch {
       // ignore — seçili değer etiketi yüklenemezse ham id gösterilir
