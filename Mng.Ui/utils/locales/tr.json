@@ -4272,10 +4272,19 @@
     },
     "nav": {
       "plan": "Plan",
+      "operation": "Operasyon",
       "delivery": "Teslimat",
       "control": "Kontrol",
       "people": "Taraflar",
       "settings": "Ayarlar"
+    },
+    "operation": {
+      "title": "Operasyon",
+      "empty": "Bu projeye çalışma alanı bağlanmamış. Genel sekmesinden seçip kaydedin.",
+      "openOverview": "Genel sekmeye git",
+      "forbidden": "Bu çalışma alanını görme yetkiniz yok.",
+      "noBoard": "Bu çalışma alanında pano yok.",
+      "loadFailed": "Çalışma alanı yüklenemedi."
     },
     "settings": {
       "title": "Ayarlar",
@@ -4473,6 +4482,7 @@
     "emptyWorkItems": "Bu workspace'te bağlanacak iş bulunamadı.",
     "workspaceNone": "(workspace yok)",
     "workspaceHint": "WBS yalnızca bu workspace'teki işlere bağlanır. Paket kurulumu workspace yoksa ince bir iskelet oluşturur.",
+    "deliveryWorkspaceHint": "Birden fazla alan seçilebilir. Operasyon sekmesinde projenin kendi alanının yanında yan yana görünürler. Panoları ve işleri yerinde kalır.",
     "percentFromWorkItem": "İlerleme bağlı iş kaydından gelir.",
     "percentFromChildren": "İlerleme alt kalemlerden toplanır.",
     "pack": {
@@ -5382,7 +5392,10 @@
       "scaleWeek": "Hafta",
       "undated": "Tarih yok",
       "fsLink": "FS",
-      "actual": "Gerçekleşen"
+      "actual": "Gerçekleşen",
+      "collapse": "Alt kalemleri gizle",
+      "expand": "Alt kalemleri göster",
+      "resizeWbs": "WBS sütun genişliği"
     },
     "deleteTitle": "Projeyi sil",
     "deleteConfirm": "Proje, WBS kalemleri ve bağımlılıklar silinecek. Bu işlem geri alınamaz.",
@@ -5408,6 +5421,7 @@
       "type": "Tip",
       "lagDays": "Lag (gün)",
       "workspace": "Workspace",
+      "deliveryWorkspace": "Teslim çalışma alanları",
       "weight": "Ağırlık",
       "workItem": "İş",
       "evidence": "Kanıt"
@@ -8068,6 +8082,7 @@
       "sprint2Hint": "Kanban / list board görünümü Sprint 2'de burada açılacak.",
       "backToWorkspace": "Çalışma alanına dön",
       "backToBoard": "Board'a dön",
+      "backToProject": "Projeye dön",
       "notFound": "Board bulunamadı.",
       "openFromExplorer": "Board'u aç",
       "refresh": "Yenile",

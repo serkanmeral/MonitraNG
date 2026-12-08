@@ -59,8 +59,10 @@ const props = withDefaults(
     boardId: string;
     /** Workspace hub sağ panelinde; breadcrumb ve geri navigasyon gizlenir. */
     embedded?: boolean;
+    /** İş profilinden dönüş. Yalnızca proje sayfası adresi kullanılır. */
+    profileReturnTo?: string | null;
   }>(),
-  { embedded: false }
+  { embedded: false, profileReturnTo: null }
 );
 
 const emit = defineEmits<{
@@ -212,7 +214,8 @@ function workItemProfilePath(workItemId: string): string {
   return buildWorkItemProfilePath(workItemId, {
     boardId: boardId.value,
     workspaceId: props.embedded ? workspaceId.value : null,
-    from: profileNavFrom.value,
+    from: props.profileReturnTo ? 'project' : profileNavFrom.value,
+    returnTo: props.profileReturnTo,
   });
 }
 

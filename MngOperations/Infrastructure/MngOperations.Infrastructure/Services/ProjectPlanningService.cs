@@ -149,6 +149,26 @@ public sealed partial class ProjectPlanningService : IProjectPlanningService
                 await _metadata.GetWorkspaceAsync(workspaceId, token, ct);
             payload["workspaceId"] = workspaceId;
         }
+        if (request.DeliveryWorkspaceIds is not null)
+        {
+            var primary = request.WorkspaceId is not null
+                ? EmptyToNull(request.WorkspaceId)
+                : EmptyToNull(existing.workspaceId);
+            var ids = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var raw in request.DeliveryWorkspaceIds)
+            {
+                var deliveryId = EmptyToNull(raw);
+                if (deliveryId is null || !seen.Add(deliveryId))
+                    continue;
+                if (primary is not null && string.Equals(deliveryId, primary, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                await _metadata.GetWorkspaceAsync(deliveryId, token, ct);
+                ids.Add(deliveryId);
+            }
+            payload["deliveryWorkspaceIds"] = ids;
+            payload["deliveryWorkspaceId"] = null;
+        }
         if (request.DiFolderId is not null)
             payload["diFolderId"] = EmptyToNull(request.DiFolderId);
         if (request.PlannedStart.HasValue || request.PlannedFinish.HasValue || request.ActualStart.HasValue || request.ActualFinish.HasValue)
@@ -864,6 +884,30 @@ public sealed partial class ProjectPlanningService : IProjectPlanningService
         return false;
     }
 
+    private static IReadOnlyList<string> DeliveryWorkspaceIdsOf(PmProjectRow project)
+    {
+        var ids = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Add(string? raw)
+        {
+            var id = string.IsNullOrWhiteSpace(raw) ? null : raw.Trim();
+            if (id is null || !seen.Add(id))
+                return;
+            if (!string.IsNullOrWhiteSpace(project.workspaceId)
+                && string.Equals(id, project.workspaceId, StringComparison.OrdinalIgnoreCase))
+                return;
+            ids.Add(id);
+        }
+
+        Add(project.deliveryWorkspaceId);
+        if (project.deliveryWorkspaceIds is not null)
+        {
+            foreach (var id in project.deliveryWorkspaceIds)
+                Add(id);
+        }
+        return ids;
+    }
+
     private static ProjectDto ToProjectDto(PmProjectRow p, IReadOnlyList<PmWbsRow> wbs)
     {
         var id = p.__dataId ?? string.Empty;
@@ -885,7 +929,8 @@ public sealed partial class ProjectPlanningService : IProjectPlanningService
             BaselineDrifted = mine.Any(IsDrifted),
             DiFolderId = p.diFolderId,
             WorkspaceId = p.workspaceId,
-            MeetingWorkspaceId = p.meetingWorkspaceId
+            MeetingWorkspaceId = p.meetingWorkspaceId,
+            DeliveryWorkspaceIds = DeliveryWorkspaceIdsOf(p)
         };
     }
 

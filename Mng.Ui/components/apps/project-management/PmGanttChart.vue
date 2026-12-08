@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useAppI18n } from '@/composables/useAppI18n';
 import type { PmDependency, PmWbsItem } from '@/types/apps/projectManagement';
 import {
@@ -29,9 +29,19 @@ const { formatPmDate } = usePmDate();
 
 const ROW_H = 36;
 const HEADER_H = 44;
-const LABEL_W = 260;
+const LABEL_MIN = 180;
+const LABEL_MAX = 960;
+const LABEL_DEFAULT = 260;
+const LABEL_WIDTH_KEY = 'pm.gantt.labelWidth';
 
 const hoveredId = ref<string | null>(null);
+const labelWidth = ref(LABEL_DEFAULT);
+const resizingLabel = ref(false);
+const frameRef = ref<HTMLElement | null>(null);
+const handleTop = ref(0);
+const handleHeight = ref(360);
+let frameResizeObserver: ResizeObserver | null = null;
+const collapsedIds = ref<Set<string>>(new Set());
 const scaleOverride = ref<PmGanttScale | null>(null);
 const range = computed(() => pmBuildGanttRange(props.items));
 const scale = computed<PmGanttScale>({
@@ -41,12 +51,135 @@ const scale = computed<PmGanttScale>({
   },
 });
 const bars = computed(() => pmBuildGanttBars(props.items, range.value));
-const links = computed(() => pmBuildGanttLinks(props.dependencies, bars.value));
+const parentById = computed(() => {
+  const map = new Map<string, string | null>();
+  for (const item of props.items) map.set(item.id, item.parentId || null);
+  return map;
+});
+const parentIdsWithChildren = computed(() => {
+  const ids = new Set<string>();
+  for (const item of props.items) {
+    if (item.parentId) ids.add(item.parentId);
+  }
+  return ids;
+});
+
+function isHidden(id: string) {
+  const seen = new Set<string>();
+  let parent = parentById.value.get(id) ?? null;
+  while (parent) {
+    if (seen.has(parent)) break;
+    seen.add(parent);
+    if (collapsedIds.value.has(parent)) return true;
+    parent = parentById.value.get(parent) ?? null;
+  }
+  return false;
+}
+
+function hasChildren(id: string) {
+  return parentIdsWithChildren.value.has(id);
+}
+
+function isCollapsed(id: string) {
+  return collapsedIds.value.has(id);
+}
+
+function toggleCollapse(id: string) {
+  const next = new Set(collapsedIds.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  collapsedIds.value = next;
+}
+
+function clampLabelWidth(value: number) {
+  return Math.min(LABEL_MAX, Math.max(LABEL_MIN, Math.round(value)));
+}
+
+function persistLabelWidth() {
+  try {
+    localStorage.setItem(LABEL_WIDTH_KEY, String(labelWidth.value));
+  } catch {
+    /* storage may be unavailable */
+  }
+}
+
+function setLabelWidth(value: number) {
+  labelWidth.value = clampLabelWidth(value);
+  persistLabelWidth();
+}
+
+function nudgeLabel(delta: number) {
+  const rtl = document.documentElement.dir === 'rtl';
+  setLabelWidth(labelWidth.value + (rtl ? -delta : delta));
+}
+
+function onResizePointerDown(event: PointerEvent) {
+  if (event.button !== 0) return;
+  event.preventDefault();
+  const handle = event.currentTarget as HTMLElement;
+  const startX = event.clientX;
+  const startW = labelWidth.value;
+  const rtl = document.documentElement.dir === 'rtl';
+  resizingLabel.value = true;
+  try {
+    handle.setPointerCapture(event.pointerId);
+  } catch {
+    /* pointer may already be released */
+  }
+
+  const move = (ev: PointerEvent) => {
+    const delta = rtl ? startX - ev.clientX : ev.clientX - startX;
+    labelWidth.value = clampLabelWidth(startW + delta);
+  };
+  const up = () => {
+    resizingLabel.value = false;
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    window.removeEventListener('pointercancel', up);
+    persistLabelWidth();
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
+}
+
+function syncResizeHandle() {
+  const frame = frameRef.value;
+  if (!frame) return;
+  handleTop.value = frame.scrollTop;
+  handleHeight.value = frame.clientHeight;
+}
+
+onMounted(async () => {
+  try {
+    const saved = Number(localStorage.getItem(LABEL_WIDTH_KEY));
+    if (Number.isFinite(saved) && saved > 0) labelWidth.value = clampLabelWidth(saved);
+  } catch {
+    /* keep the default width */
+  }
+  await nextTick();
+  syncResizeHandle();
+  frameRef.value?.addEventListener('scroll', syncResizeHandle, { passive: true });
+  window.addEventListener('resize', syncResizeHandle);
+  if (frameRef.value && typeof ResizeObserver !== 'undefined') {
+    frameResizeObserver = new ResizeObserver(syncResizeHandle);
+    frameResizeObserver.observe(frameRef.value);
+  }
+});
+
+onBeforeUnmount(() => {
+  frameRef.value?.removeEventListener('scroll', syncResizeHandle);
+  window.removeEventListener('resize', syncResizeHandle);
+  frameResizeObserver?.disconnect();
+});
+
+const visibleBars = computed(() => bars.value.filter((bar) => !isHidden(bar.id)));
+const links = computed(() => pmBuildGanttLinks(props.dependencies, visibleBars.value));
 const ticks = computed(() => pmGanttHeaderTicks(range.value, scale.value));
 const todayDay = computed(() => pmGanttTodayDay(range.value));
 const pxPerDay = computed(() => pmGanttPxPerDay(scale.value));
 const chartWidth = computed(() => Math.max(range.value.dayCount * pxPerDay.value, 320));
-const chartHeight = computed(() => HEADER_H + Math.max(bars.value.length, 1) * ROW_H);
+const chartHeight = computed(() => HEADER_H + Math.max(visibleBars.value.length, 1) * ROW_H);
 
 const scaleItems = computed(() => [
   { title: t('projectManagement.gantt.scaleDay'), value: 'day' as const },
@@ -142,15 +275,33 @@ function stateChipColor(item: { workItemClosed?: boolean; workItemStateCategory?
       {{ t('projectManagement.emptyWbs') }}
     </div>
 
-    <div v-else class="pm-gantt__frame rounded-lg border">
-      <div class="pm-gantt__labels" :style="{ width: `${LABEL_W}px` }">
+    <div v-else ref="frameRef" class="pm-gantt__frame rounded-lg border">
+      <div
+        class="pm-gantt__labels"
+        :class="{ 'pm-gantt__labels--resizing': resizingLabel }"
+        :style="{ width: `${labelWidth}px` }"
+      >
+        <button
+          type="button"
+          class="pm-gantt__resize"
+          aria-orientation="vertical"
+          :aria-label="t('projectManagement.gantt.resizeWbs')"
+          :aria-valuemin="LABEL_MIN"
+          :aria-valuemax="LABEL_MAX"
+          :aria-valuenow="labelWidth"
+          :style="{ top: `${handleTop}px`, height: `${handleHeight}px` }"
+          @pointerdown="onResizePointerDown"
+          @dblclick="setLabelWidth(LABEL_DEFAULT)"
+          @keydown.left.prevent="nudgeLabel(-24)"
+          @keydown.right.prevent="nudgeLabel(24)"
+        />
         <div class="pm-gantt__label-head">{{ t('projectManagement.wbsTitle') }}</div>
         <div
-          v-for="bar in bars"
+          v-for="bar in visibleBars"
           :key="bar.id"
           class="pm-gantt__label"
           :class="{ 'pm-gantt__label--hover': hoveredId === bar.id }"
-          :style="{ paddingLeft: `${8 + bar.depth * 12}px` }"
+          :style="{ paddingLeft: `${4 + bar.depth * 14}px` }"
           :title="tooltip(bar)"
           role="button"
           tabindex="0"
@@ -159,6 +310,17 @@ function stateChipColor(item: { workItemClosed?: boolean; workItemStateCategory?
           @mouseenter="hoveredId = bar.id"
           @mouseleave="hoveredId = null"
         >
+          <button
+            v-if="hasChildren(bar.id)"
+            type="button"
+            class="pm-gantt__twist"
+            :aria-label="isCollapsed(bar.id) ? t('projectManagement.gantt.expand') : t('projectManagement.gantt.collapse')"
+            :aria-expanded="!isCollapsed(bar.id)"
+            @click.stop="toggleCollapse(bar.id)"
+          >
+            <v-icon size="16">{{ isCollapsed(bar.id) ? 'mdi-chevron-right' : 'mdi-chevron-down' }}</v-icon>
+          </button>
+          <span v-else class="pm-gantt__twist" aria-hidden="true" />
           <span class="pm-gantt__code">{{ bar.wbsCode || '—' }}</span>
           <span class="pm-gantt__name text-truncate">{{ bar.name }}</span>
           <NuxtLink
@@ -193,7 +355,7 @@ function stateChipColor(item: { workItemClosed?: boolean; workItemStateCategory?
           </div>
 
           <div
-            v-for="(bar, index) in bars"
+            v-for="(bar, index) in visibleBars"
             :key="bar.id"
             class="pm-gantt__row"
             :class="{ 'pm-gantt__row--alt': index % 2 === 1, 'pm-gantt__row--hover': hoveredId === bar.id }"
@@ -316,16 +478,62 @@ function stateChipColor(item: { workItemClosed?: boolean; workItemStateCategory?
 .pm-gantt__label {
   height: 36px;
   cursor: pointer;
+  overflow: hidden;
   border-bottom: 1px solid rgba(var(--v-border-color), 0.35);
+}
+.pm-gantt__resize {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  z-index: 6;
+  width: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+  appearance: none;
+}
+.pm-gantt__resize::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  background: transparent;
+}
+.pm-gantt__resize:hover::after,
+.pm-gantt__resize:focus-visible::after,
+.pm-gantt__labels--resizing .pm-gantt__resize::after {
+  background: rgb(var(--v-theme-primary));
+}
+.pm-gantt__labels--resizing,
+.pm-gantt__labels--resizing * {
+  user-select: none;
 }
 .pm-gantt__label--hover,
 .pm-gantt__row--hover {
   background: rgba(var(--v-theme-primary), 0.06);
 }
+.pm-gantt__twist {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
 .pm-gantt__code {
+  flex: 0 0 auto;
   font-variant-numeric: tabular-nums;
   color: rgba(var(--v-theme-on-surface), 0.6);
-  min-width: 42px;
+  white-space: nowrap;
 }
 .pm-gantt__name {
   min-width: 0;

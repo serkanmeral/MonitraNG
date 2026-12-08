@@ -17,6 +17,8 @@ public sealed class PmProjectRow
     public string? diFolderId { get; set; }
     public string? workspaceId { get; set; }
     public string? meetingWorkspaceId { get; set; }
+    public string? deliveryWorkspaceId { get; set; }
+    public List<string>? deliveryWorkspaceIds { get; set; }
 }
 
 public sealed class PmWbsRow

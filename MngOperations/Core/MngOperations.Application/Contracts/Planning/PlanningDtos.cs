@@ -18,6 +18,7 @@ public sealed class ProjectDto
     public string? DiFolderId { get; set; }
     public string? WorkspaceId { get; set; }
     public string? MeetingWorkspaceId { get; set; }
+    public IReadOnlyList<string> DeliveryWorkspaceIds { get; set; } = Array.Empty<string>();
 }
 
 public sealed class MeetingWorkspaceDto
@@ -160,6 +161,7 @@ public sealed class UpdateProjectRequest
     public DateTime? ActualStart { get; set; }
     public DateTime? ActualFinish { get; set; }
     public string? WorkspaceId { get; set; }
+    public IReadOnlyList<string>? DeliveryWorkspaceIds { get; set; }
     public string? DiFolderId { get; set; }
 }
 

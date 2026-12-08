@@ -75,7 +75,7 @@
       "pm_progress_claims"
     ],
     "verifyFields": {
-      "pm_projects": ["code", "name", "status", "baselineSetAt", "meetingWorkspaceId"],
+      "pm_projects": ["code", "name", "status", "baselineSetAt", "meetingWorkspaceId", "deliveryWorkspaceId", "deliveryWorkspaceIds"],
       "pm_wbs_items": ["projectId", "kind", "name", "plannedStart", "baselineStart"],
       "pm_dependencies": ["projectId", "predecessorId", "successorId", "type"],
       "pm_decisions": ["projectId", "title", "kind", "status", "wbsIds"],

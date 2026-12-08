@@ -622,3 +622,20 @@ Onay geçişinde mevki seçilmemişse grup durur. Seçilmişse karar anında kol
 | ORG-06 | Onay mevkisi şemadan. İstisna ek mevki listesi | Konuşuldu (2026-11-16). Kod yok |
 
 Ayrıntı: [Organizasyon şeması](dev/org/organizasyon_semasi.md).
+
+## TAKP — UAB Türk Arama Kurtarma Portalı
+
+| | |
+|---|---|
+| Durum | Bitti (2026-12-08). Proje abt alanındadır. Arayüz imajı aynı gün yenilendi. |
+| Sıra | İş kaydı ağacı iki katta kaldı. Plan ağacı WBS ve Gantt’tadır. |
+
+Kaynak `UAB Projesi-PUT_v02`. Dosya kökü atlandı. Proje kodu TAKP, adı UAB TÜRK ARAMA KURTARMA PORTALI GELİŞTİRME PROJESİ. Plan 17 Nisan 2026 – 17 Kasım 2028. WBS 142 satır, 56 FS bağı, üç taraf ataması (İdare, Türksat, Yüklenici). Saatler sıfırdır; başlangıç ve bitiş tarihleri yazıldı. Belge klasörü `Dökümanlar / Projeler / TAKP` (Wiki, Kararlar, Toplantı notları, Yüklemeler).
+
+Projenin çalışma alanı PM TAKP’tır. Klasörü PMO’dur. Ön ek PMTKP’tır; Dev-TAKP’ın TAKP ön ekiyle çakışmaz. Görme ve düzenleme Dev-TAKP, Yönetim ve PMO’dadır. Yönetim sahip ve yöneticidir. Hazır PMO iş paketi uygulanmadı. İş kayıtları WBS satırlarına bağlıdır. Üst iş yalnız kökün doğrudan çocuklarındadır. Daha derin satırların üstü iş kaydında yoktur.
+
+Gantt sol sütunu iki hareket bilir. Altı olan satır açılıp kapanır; çubuklar ve FS okları görünen satırlara göre çizilir. Sütunun sağ kenarı sürüklenir. Genişlik 180 ile 960 piksel arasındadır. Çift tıklama 260 piksele döner. Seçilen genişlik tarayıcıda kalır.
+
+Operasyon sekmesi projenin kendi alanını ve teslim alanlarını yan yana açar. Liste `pm_projects.deliveryWorkspaceIds` alanındadır. Eski tek `deliveryWorkspaceId` okunur ve kayıt sırasında listeye alınır. Genel sekmesindeki kutu çoktan seçmelidir. Görme yetkisi olmayan alan satıra gelmez. TAKP’ın teslim alanı Dev-TAKP’tır. Dev-TAKP’ın panosu taşınmadı.
+
+İş kaydında üst iş iki katta durur. Alt işin altına iş açılmaz. TAKP’taki beş katlık plan bu alana kopyalanmaz. Gantt o ağacı WBS’ten okur.

@@ -98,6 +98,9 @@ const PmPackCatalog = defineAsyncComponent(
 const PmProjectDashboard = defineAsyncComponent(
   () => import('@/components/apps/project-management/PmProjectDashboard.vue'),
 );
+const PmProjectOperationPanel = defineAsyncComponent(
+  () => import('@/components/apps/project-management/PmProjectOperationPanel.vue'),
+);
 
 definePageMeta({ layout: 'default' });
 
@@ -120,6 +123,7 @@ const projectForm = ref({
   plannedStart: '',
   plannedFinish: '',
   workspaceId: '',
+  deliveryWorkspaceIds: [] as string[],
 });
 
 const wbsDialog = ref(false);
@@ -174,9 +178,10 @@ type PmViewTab =
   | 'packs'
   | 'library'
   | 'dashboard'
-  | 'status';
+  | 'status'
+  | 'operation';
 
-const viewTab = ref<PmViewTab>('gantt');
+const viewTab = ref<PmViewTab>(route.query.tab === 'operation' ? 'operation' : 'gantt');
 const meetingFocus = ref<{ id: string; n: number } | null>(null);
 const dutiesAlive = ref(false);
 const dutiesRevision = ref(0);
@@ -227,6 +232,12 @@ const navGroups = computed(() => [
       { value: 'deps' as const, title: t('projectManagement.depsTitle'), icon: 'mdi-source-fork' },
       { value: 'dashboard' as const, title: t('projectManagement.dashboard.title'), icon: 'mdi-view-dashboard-outline' },
       { value: 'status' as const, title: t('projectManagement.statusPack.title'), icon: 'mdi-flag-outline' },
+    ],
+  },
+  {
+    title: t('projectManagement.nav.operation'),
+    items: [
+      { value: 'operation' as const, title: t('projectManagement.operation.title'), icon: 'mdi-view-column-outline' },
     ],
   },
   {
@@ -350,6 +361,23 @@ const workspaceItems = computed(() => [
     value: row.__dataId,
   })),
 ]);
+
+const deliveryWorkspaceItems = computed(() =>
+  workspaces.value
+    .filter((row) => row.__dataId !== projectForm.value.workspaceId)
+    .map((row) => ({
+      title: row.name,
+      value: row.__dataId,
+    })),
+);
+
+watch(
+  () => projectForm.value.workspaceId,
+  (id) => {
+    if (!id) return;
+    projectForm.value.deliveryWorkspaceIds = projectForm.value.deliveryWorkspaceIds.filter((row) => row !== id);
+  },
+);
 
 const editingWbs = computed(() => wbs.value.find((row) => row.id === wbsEditingId.value) ?? null);
 const percentLocked = computed(() => {
@@ -568,6 +596,7 @@ function applyProjectForm(project: PmProjectDetail['project']) {
     plannedStart: pmDateInput(project.plannedStart),
     plannedFinish: pmDateInput(project.plannedFinish),
     workspaceId: project.workspaceId || '',
+    deliveryWorkspaceIds: [...(project.deliveryWorkspaceIds || [])],
   };
 }
 
@@ -774,6 +803,9 @@ async function saveProject() {
       plannedStart: pmDatePayload(projectForm.value.plannedStart),
       plannedFinish: pmDatePayload(projectForm.value.plannedFinish),
       workspaceId: projectForm.value.workspaceId || null,
+      deliveryWorkspaceIds: projectForm.value.deliveryWorkspaceIds.filter(
+        (id) => id && id !== projectForm.value.workspaceId,
+      ),
     });
     if (previousWorkspaceId !== nextWorkspaceId) {
       if (nextWorkspaceId) {
@@ -1144,9 +1176,21 @@ onMounted(() => {
   void loadDetail();
 });
 
+watch(() => route.query.tab, (tab) => {
+  if (tab === 'operation' && viewTab.value !== 'operation') viewTab.value = 'operation';
+});
+
 watch(viewTab, (tab) => {
   if (tab === 'overview') void loadWorkspaces();
   if (tab === 'assignments') dutiesAlive.value = true;
+  const marked = route.query.tab === 'operation';
+  if (tab === 'operation' && !marked) {
+    void router.replace({ query: { ...route.query, tab: 'operation' } });
+  } else if (tab !== 'operation' && marked) {
+    const next = { ...route.query };
+    delete next.tab;
+    void router.replace({ query: next });
+  }
   void ensureTabData(tab);
 });
 </script>
@@ -1232,6 +1276,17 @@ watch(viewTab, (tab) => {
             :label="t('projectManagement.fields.workspace')"
             density="comfortable"
             :hint="t('projectManagement.workspaceHint')"
+            persistent-hint
+          />
+          <v-select
+            v-model="projectForm.deliveryWorkspaceIds"
+            :items="deliveryWorkspaceItems"
+            :label="t('projectManagement.fields.deliveryWorkspace')"
+            density="comfortable"
+            multiple
+            chips
+            closable-chips
+            :hint="t('projectManagement.deliveryWorkspaceHint')"
             persistent-hint
           />
           <div class="d-flex ga-3">
@@ -1698,6 +1753,15 @@ watch(viewTab, (tab) => {
         />
       </v-card-text>
 
+      <div v-else-if="viewTab === 'operation'" class="pm-operation-host">
+        <PmProjectOperationPanel
+          :project-id="projectId"
+          :workspace-id="detail?.project.workspaceId || ''"
+          :delivery-workspace-ids="detail?.project.deliveryWorkspaceIds || []"
+          @open-overview="openProjectTab('overview')"
+        />
+      </div>
+
       <v-card-text v-else-if="viewTab === 'library'" class="pa-0">
         <PmDiLibrary
           :project-id="projectId"
@@ -2161,6 +2225,10 @@ watch(viewTab, (tab) => {
 .pm-project-main {
   min-width: 0;
   flex: 1 1 auto;
+}
+.pm-operation-host {
+  min-width: 0;
+  min-height: 480px;
 }
 .pm-wbs-kind-card {
   cursor: pointer;

@@ -1,4 +1,12 @@
-export type OcProfileNavFrom = 'board' | 'workspace';
+export type OcProfileNavFrom = 'board' | 'workspace' | 'project';
+
+/** Yalnızca proje sayfasına dönüş. Dış adres kabul edilmez. */
+export function safeProjectReturnTo(value: string | null | undefined): string | null {
+  const raw = String(value ?? '').trim();
+  if (!raw.startsWith('/apps/project-management/')) return null;
+  if (raw.startsWith('//') || raw.includes('://') || raw.includes('\\') || raw.includes('\n')) return null;
+  return raw;
+}
 
 const WORKSPACE_PANE_VIEWS = new Set(['library', 'sprints', 'calendar', 'gantt']);
 
@@ -9,6 +17,7 @@ export function buildWorkItemProfilePath(
     workspaceId?: string | null;
     from?: OcProfileNavFrom;
     view?: string | null;
+    returnTo?: string | null;
   }
 ): string {
   const id = workItemId.trim();
@@ -21,6 +30,8 @@ export function buildWorkItemProfilePath(
   if (workspaceId) qs.set('workspaceId', workspaceId);
   const view = opts.view?.trim();
   if (view && WORKSPACE_PANE_VIEWS.has(view)) qs.set('view', view);
+  const returnTo = safeProjectReturnTo(opts.returnTo);
+  if (returnTo) qs.set('returnTo', returnTo);
   return `/apps/operation-core/work-items/${encodeURIComponent(id)}/profile?${qs.toString()}`;
 }
 

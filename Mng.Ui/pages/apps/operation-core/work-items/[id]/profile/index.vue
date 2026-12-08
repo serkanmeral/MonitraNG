@@ -52,7 +52,7 @@ import { buildTransitionRequiredFormContext, enrichFormRuntimeFields } from '@/u
 import { formatCellValue } from '@/utils/ocColumnFormat';
 import { isLegacyHexStatusColor, isTmStatusThemeColor } from '@/utils/taskManagerStatusColor';
 import { ocEnrichTransitionFields, ocSeedTransitionFieldModel } from '@/utils/ocTransitionFieldDefaults';
-import { resolveProfileBackToBoardPath, resolveProfileBackToWorkspacePane } from '@/utils/ocWorkItemProfileNav';
+import { resolveProfileBackToBoardPath, resolveProfileBackToWorkspacePane, safeProjectReturnTo } from '@/utils/ocWorkItemProfileNav';
 
 definePageMeta({ layout: 'default' });
 
@@ -241,7 +241,12 @@ const { breadcrumbs } = useOperationCoreBreadcrumbs({
   })),
 });
 
+const projectReturnTo = computed(() =>
+  safeProjectReturnTo(typeof route.query.returnTo === 'string' ? route.query.returnTo : '')
+);
+
 const backToBoardTo = computed(() => {
+  if (projectReturnTo.value) return projectReturnTo.value;
   if (fromQuery.value === 'workspace') {
     const pane = resolveProfileBackToWorkspacePane(workspaceIdQuery.value, viewQuery.value);
     if (pane) return pane;
@@ -256,11 +261,12 @@ const backToBoardTo = computed(() => {
   });
 });
 
-const backToBoardTitle = computed(() =>
-  fromQuery.value === 'workspace'
+const backToBoardTitle = computed(() => {
+  if (projectReturnTo.value) return t('operationCore.board.backToProject');
+  return fromQuery.value === 'workspace'
     ? t('operationCore.board.backToWorkspace')
-    : t('operationCore.board.backToBoard')
-);
+    : t('operationCore.board.backToBoard');
+});
 
 // --- Lookups (durum/öncelik/tip + kişi adları) ---
 const workspaceIdRef = computed(() => profile.value?.workspaceId ?? null);

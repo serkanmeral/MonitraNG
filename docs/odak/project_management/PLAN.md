@@ -182,6 +182,8 @@ Açık tasarım: F1-4 runtime **MngOperations** (2 Eylül 2026). Yeni mikroservi
 
 Faz 1 kırılımının uygulama durumu (3 Eylül 2026): **F1-0 … F1-9 bitti** (Odak smoke + lokal UI). Ayrıntı: [current_status.md](./current_status.md).
 
+8 Aralık 2026, AbtApp: Gantt satırı alt kalemleriyle açılıp kapanır. WBS sütununun genişliği sürüklenir ve tarayıcıda hatırlanır. Proje `deliveryWorkspaceIds` listesi Operasyon sekmesinde kendi çalışma alanının yanında yan yana açılır. İş kaydının üst iş derinliği iki katta kaldı. Plan ağacı WBS’tedir. TAKP’ta teslim alanı Dev-TAKP’tır.
+
 ---
 
 ## 8. Varsayılan teknik ilkeler

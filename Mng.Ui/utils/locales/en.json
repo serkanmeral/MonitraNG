@@ -4382,10 +4382,19 @@
     },
     "nav": {
       "plan": "Plan",
+      "operation": "Operation",
       "delivery": "Delivery",
       "control": "Control",
       "people": "People",
       "settings": "Settings"
+    },
+    "operation": {
+      "title": "Operation",
+      "empty": "This project has no workspace. Choose one on the Overview tab and save.",
+      "openOverview": "Go to Overview",
+      "forbidden": "You cannot view this workspace.",
+      "noBoard": "This workspace has no board.",
+      "loadFailed": "The workspace could not be loaded."
     },
     "settings": {
       "title": "Settings",
@@ -4583,6 +4592,7 @@
     "emptyWorkItems": "No work items in this workspace to bind.",
     "workspaceNone": "(no workspace)",
     "workspaceHint": "WBS items can only bind work items from this workspace. Installing a pack creates a thin workspace skeleton when none is set.",
+    "deliveryWorkspaceHint": "Several workspaces can be selected. They appear side by side with this project's own workspace on the Operation tab. Their boards and work items stay in place.",
     "percentFromWorkItem": "Progress comes from the bound work item.",
     "percentFromChildren": "Progress rolls up from child items.",
     "pack": {
@@ -5492,7 +5502,10 @@
       "scaleWeek": "Week",
       "undated": "No dates",
       "fsLink": "FS",
-      "actual": "Actual"
+      "actual": "Actual",
+      "collapse": "Hide child items",
+      "expand": "Show child items",
+      "resizeWbs": "WBS column width"
     },
     "deleteTitle": "Delete project",
     "deleteConfirm": "The project, WBS items, and dependencies will be deleted. This cannot be undone.",
@@ -5518,6 +5531,7 @@
       "type": "Type",
       "lagDays": "Lag (days)",
       "workspace": "Workspace",
+      "deliveryWorkspace": "Delivery workspaces",
       "weight": "Weight",
       "workItem": "Work item",
       "evidence": "Evidence"
@@ -7998,6 +8012,7 @@
       "sprint2Hint": "Kanban / list board view will open here in Sprint 2.",
       "backToWorkspace": "Back to workspace",
       "backToBoard": "Back to board",
+      "backToProject": "Back to the project",
       "notFound": "Board not found.",
       "openFromExplorer": "Open board",
       "refresh": "Refresh",

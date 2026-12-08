@@ -126,6 +126,23 @@
         "unique": false,
         "isArray": false,
         "validation": { "maxLength": 64 }
+      },
+      {
+        "fieldType": "text",
+        "name": "deliveryWorkspaceId",
+        "title": "OC workspace id for the delivery team board",
+        "mandatory": false,
+        "unique": false,
+        "isArray": false,
+        "validation": { "maxLength": 64 }
+      },
+      {
+        "fieldType": "text",
+        "name": "deliveryWorkspaceIds",
+        "title": "OC workspace ids for delivery team boards",
+        "mandatory": false,
+        "unique": false,
+        "isArray": true
       }
     ],
     "indexList": [

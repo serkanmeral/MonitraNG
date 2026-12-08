@@ -19,6 +19,7 @@ export interface PmProject {
   diFolderId?: string | null;
   workspaceId?: string | null;
   meetingWorkspaceId?: string | null;
+  deliveryWorkspaceIds?: string[] | null;
 }
 
 export interface PmMeetingWorkspace {
@@ -125,6 +126,7 @@ export interface PmUpdateProjectRequest {
   actualStart?: string | null;
   actualFinish?: string | null;
   workspaceId?: string | null;
+  deliveryWorkspaceIds?: string[] | null;
   diFolderId?: string | null;
 }
 
