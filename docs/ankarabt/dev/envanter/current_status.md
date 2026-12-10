@@ -2,47 +2,45 @@
 
 ## Son Çalışılan Konu
 
-Personel zimmetini Operation Core iş kaleminden çıkarıp tanımlar ve giriş fişi ile kurmak. Tanımlamalar kapatıldı. Giriş fişi ilk hali ofisteki veriye yazıldı.
+Personel zimmeti fiş, tutanak ve telefon imzası ile yürüyor. Tanımlamalara tek sayfalık Ayarlar eklendi. Teslim listesi kişiye ve gruba göre süzülüyor.
 
 ## Tamamlanan İşler
 
-- Yan menüde **AnkaraBT-Envanter**. Altında **Tanımlamalar** ve **Giriş fişleri**. Görme: yöneticiler, `Yonetim`, `idari isler`. `Abt Calisan` görmez.
-- Tanımlamalar sol sekmeli: Depolar, Raflar, Ürün türleri, Markalar, Katalog, Tedarikçiler.
-- Depoda tek varsayılan depo (`DEP-ANA`). Raf sayısı listede hesaplanır. Evet/Hayır yerine ikon.
-- Raf sözü ekranda raf. Veri kümesi adı `zimmet_depo_lokasyonlari` duruyor.
-- Ürün türü listesinde Seri no, Demirbaş ve Aktif yeşil onay / kırmızı çarpı.
-- Marka birden fazla ürün türü taşır (`urunTuruIds`). Katalogda marka kutusu seçilen türe göre daralır. Türü boş marka gelmez. Tür değişince seçili marka silinir.
-- Kişi seçici: arama, departman süzgeci, seçili satır. Departman süzgeci Keeper’da olmadığı için ilk 500 kayıt yerelde süzülür.
-- İlişki kutularında kayıt kimliği görünmez. Aynı addan iki kayıt varsa sağda kod etiketi durur.
-- Tedarikçi formu ofiste yoktu, açıldı. Dört örnek kayıt var. Ödeme vadesi formda yok. Notlar zengin metin. Ana tedarikçi listede ünvan.
-- Katalog tedarikçi tutmaz. Kart tür, ad, marka ve modeldir.
-- Giriş fişi (`zimmet_giris_fisleri` / `zimmet_giris_satirlari`) ofiste oluşturuldu. Fiş kaydedilince satır eklenir. **Stoğa al** her satırdan `depoda` bir demirbaş açar, hareket yazar, fişi kilitler. Depo boşsa varsayılan depo kullanılır. Seri no ile takip edilen üründe seri no zorunlu.
+- Yan menü **AnkaraBT-Envanter**. Tanımlamalar ve Giriş fişleri yöneticiler, `Yonetim` ve `idari isler` içindir. Teslim menüsünü çalışan da açar; tanımları ve giriş fişini açamaz.
+- Manager grubu tanımlamalar ve teslim sayfasına grup yetkisi aranmadan girer ve bütün teslim fişlerini görür.
+- Tanımlamalar sol sekmeli. **Ayarlar** liste değildir. Tek sayfada Envanter yönetim grupları seçilir. Kayıt `zimmet_ayarlar`, anahtar `ayar`. Seçimi Manager grubu kaydeder.
+- Seçilen gruplar bütün teslim fişlerini görür. Diğer kişiler yalnız personel oldukları veya teslim ettikleri fişleri görür.
+- Depo, raf, ürün türü, marka, katalog ve tedarikçi tanımları duruyor. Raf sözü ekranda raf. Veri kümesi adı `zimmet_depo_lokasyonlari`.
+- Giriş fişi stoğa alınca demirbaş `depoda` açılır. Teslim fişi (`zimmet_teslim_fisleri`) taslaktan **Teslim et** ile `teslim_edildi` olur. Teslim eden, oturumdaki kişidir (`teslimEdenId`).
+- Tutanak Word şablonu `ZIMMET-TUTANAK`. Gövde fiş ve demirbaş satırlarıdır. Teslim eden ve teslim alan imza kutuları şablonda yok. İmzalar ayrı sayfadadır.
+- İşlemler menüsü Teslim, Tutanak, İmza ve Kayıt olarak ayrılır. Her maddenin ikonu vardır.
+- İmza telefondadır. Teslim eden ve teslim alan ayrı kod açar. Herkes yalnız kendi fişinde kendi imzasını görür. İkinci imza aynı PDF’i günceller. Teslim alan imzalayınca kabul bekleyen demirbaş `zimmetli` olur.
+- İmzalı tutanak ayrı sütundadır. **İmzayı doğrula**, Word tutanağın yeniden üretilen özeti ile imzada saklanan kodu karşılaştırır. Kod, PDF’in her seferinde değişen belge kimliğini ve tarih damgasını ayıklar.
+- Liste sütunları: ilk Word tutanak ve imzalı PDF.
 
 ## Devam Eden İşler
 
-- Giriş fişi ofis arayüz imajında yok. Yerel `npm run dev` ile bakılır. Ofisteki `mngui` ve `mngdatagateway` imajları bu kodu ancak yayınlanınca taşır.
-- Markaların çoğunun ürün türü boş. Katalogda marka kutusu tür seçilmeden ve tür işaretlenmeden boş kalır.
-- Kendi kendine bağ (ana tedarikçi) veri katmanında tek seviye açılacak şekilde kodlandı. Ofisteki DataGateway imajı bunu henüz taşımayabilir. Liste ünvanı arayüz satırdan okur.
+- İade, zimmetlerim ve etiket yok.
+- Daha önce üretilmiş Word tutanak eski şablondadır. İmza varsa yeniden üretilmez.
+- Eski imza sayfasındaki uzun kod, belge kimliğini de içerir. Düğmenin kaydettiği kodla aynı dizi olmayabilir. Yeni imzalarda sayfadaki kod ile düğme aynı kodu kullanır.
 
 ## Sonraki Adımlar
 
-1. Giriş fişini yerel arayüzde dene: fiş, satır, stoğa al, demirbaş `depoda`, varsayılan depo.
-2. Markalara ürün türü işle, katalogda süzgeci dene.
-3. Sonra zimmet atama ve teslim. Teslim kabul bekler. İmza oturumun üstündedir. Yönetici onayı bu turda yok.
-4. Sıra: tutanak PDF, imza, iade, zimmetlerim, etiket. Adetle takip, garanti süreci, hurda ve sayım daha sonra.
+1. İade: zimmetli demirbaş depoya döner, iade tutanağı ve imzası ayrıca konuşulur.
+2. Zimmetlerim ve etiket.
 
 ## Önemli Notlar
 
-- Eski Operation Core depo girişi ve personel zimmeti duruyor. Yeni ekranlar kullanılana kadar silinmez.
-- Demirbaş alanı `lokasyonId`. Ekranda adı raf. Alan kodu değişmedi.
-- Katalogdaki eski `marka` metin alanı formda yok. Yeni kart `markaId` kullanır.
-- Vergi dairesi bu turda yok. Vergi numarası yeter. Tedarikçi fişte durur, katalog kartında durmaz.
-- Kişi, izin ve belge verisi ofis Mongo’dadır. Bu oturumun form ve fiş kayıtları `http://192.168.1.249:5040` üzerindeki `abt` alanına yazıldı.
+- Eski Operation Core depo girişi ve personel zimmeti duruyor. Yeni ekranlar `AnkaraBT-Envanter` altındadır.
+- Katalog kartı tür, ad, marka ve modeldir. Tedarikçi giriş fişindedir.
+- Kişi kimliği `mng_person_id` ile eşleşir. Oturum kimliği (`sub`) kişi kaydı değildir.
+- Ayar ve fiş verisi ofisteki `abt` alanındadır. Adres `http://192.168.1.249:5040`.
+- Kurulum: `docs/ankarabt/dev/envanter/scripts/setup-abt-envanter-ayarlar.py`.
 
 ## Son Güncelleme
 
-8 Aralık 2026, akşam. Tanımlamalar kapatıldı, giriş fişi veri kümesi ve formu ofise yazıldı. Deneme yarına kaldı.
+10 Aralık 2026, akşam. Ayarlar sayfası, teslim görünürlüğü, tutanak şablonu, telefon imzası ve imza doğrulama ofis verisine ve koda işlendi.
 
 ## Nerede Kalmıştık
 
-Tanımlar bitti. Sıradaki deneme giriş fişi. Menü **AnkaraBT-Envanter / Giriş fişleri**. Fiş kaydı, satır, **Stoğa al**. Olursa zimmet atama ve teslim konuşulacak.
+Teslim fişi, tutanak ve iki taraflı telefon imzası çalışıyor. Sıradaki iş iade.

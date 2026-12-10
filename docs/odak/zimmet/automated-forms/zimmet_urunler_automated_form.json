@@ -59,7 +59,8 @@
       { "key": "detay", "title": "Detay", "fields": ["aciklama"] }
     ],
     "documentScope": {
-      "rootFolderId": "",
+      "rootFolderId": "40a06e76-64b8-4b1e-83d9-68887d6e290a",
+      "recordFolder": { "idField": "diFolderId", "nameFields": ["kod"] },
       "title": "Katalog belgeleri",
       "hint": "Broşür, teknik föy ve ürün görselleri bu karta aittir. Aynı karttan açılan bütün demirbaşlar bu belgeleri paylaşır.",
       "allowUpload": true,

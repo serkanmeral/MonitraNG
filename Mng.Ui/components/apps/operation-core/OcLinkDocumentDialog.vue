@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import CapturePhotoDialog from '@/components/apps/automated-forms/CapturePhotoDialog.vue';
 import DiResourceTree from '@/components/apps/document-intelligence/DiResourceTree.vue';
 import { useAppI18n } from '@/composables/useAppI18n';
 import { usePanelErrorNotify } from '@/composables/useApiErrorNotify';
@@ -31,6 +32,7 @@ const props = defineProps<{
   rootFolderId?: string | null;
   allowUpload?: boolean;
   allowCreateFolder?: boolean;
+  captureLines?: { label: string; value: string }[];
 }>();
 
 const emit = defineEmits<{
@@ -61,8 +63,12 @@ const creatingFolder = ref(false);
 const uploading = ref(false);
 const fileInput = ref<HTMLInputElement | null>(null);
 const sessionLinkedIds = ref<Set<string>>(new Set());
+const captureOpen = ref(false);
 
 const scopeRootId = computed(() => props.rootFolderId?.trim() || null);
+const canCapture = computed(() => Boolean(
+  props.datasetName?.trim() && props.dataId?.trim() && scopeRootId.value && props.allowUpload !== false,
+));
 const treeRootLabel = computed(() => scopeLabel.value || t('documentIntelligence.allDocuments'));
 const currentParentId = computed(() => selectedFolderId.value || scopeRootId.value);
 
@@ -82,21 +88,31 @@ const excludedSet = computed(() => {
   return ids;
 });
 
-const linkableChildren = computed(() =>
+function isAlreadyLinked(id: string): boolean {
+  if (sessionLinkedIds.value.has(id)) return true;
+  return excludedSet.value.has(id.trim().toLowerCase());
+}
+
+const visibleChildren = computed(() =>
   children.value.filter(
-    (r) =>
-      (r.type === DI_RESOURCE_TYPE.markdown || r.type === DI_RESOURCE_TYPE.file) &&
-      !excludedSet.value.has(r.id.trim().toLowerCase()) &&
-      !sessionLinkedIds.value.has(r.id)
+    (r) => r.type === DI_RESOURCE_TYPE.markdown || r.type === DI_RESOURCE_TYPE.file,
   )
 );
 
 const selectedResource = computed(
-  () => linkableChildren.value.find((r) => r.id === selectedResourceId.value) ?? null
+  () =>
+    visibleChildren.value.find(
+      (r) => r.id === selectedResourceId.value && !isAlreadyLinked(r.id),
+    ) ?? null
 );
 
 function resourceLabel(r: DiResource): string {
   return r.type === DI_RESOURCE_TYPE.markdown ? r.title || r.name : r.name;
+}
+
+function chooseResource(id: string) {
+  if (isAlreadyLinked(id)) return;
+  selectedResourceId.value = id;
 }
 
 async function loadFolderFiles(folderId: string | null) {
@@ -216,6 +232,10 @@ async function uploadFile(event: Event) {
       emit('linked');
     }
     await selectFolder(selectedFolderId.value);
+    if (created.id && !children.value.some((item) => item.id === created.id)) {
+      const fresh = await diGetById(created.id).catch(() => created);
+      children.value = [fresh, ...children.value];
+    }
     if (created.id && !(datasetName && dataId)) selectedResourceId.value = created.id;
   } catch (e: unknown) {
     errorLocal.value = panelError(e, 'operationCore.profile.documents.linkError');
@@ -266,9 +286,23 @@ function defaultRelation(): DiLinkRelationType {
   return (first as DiLinkRelationType) || 'reference';
 }
 
+async function onCaptureArrived(ids: string[]) {
+  const linked = new Set(sessionLinkedIds.value);
+  for (const id of ids) linked.add(id);
+  sessionLinkedIds.value = linked;
+  emit('linked');
+  await selectFolder(null);
+  for (const id of ids) {
+    if (children.value.some((item) => item.id === id)) continue;
+    const resource = await diGetById(id).catch(() => null);
+    if (resource) children.value = [resource, ...children.value];
+  }
+}
+
 watch(open, (v) => {
   relationType.value = defaultRelation();
   if (!v) {
+    captureOpen.value = false;
     selectedResourceId.value = null;
     errorLocal.value = null;
     sessionLinkedIds.value = new Set();
@@ -347,6 +381,16 @@ watch(open, (v) => {
               >
                 Dosya yükle
               </v-btn>
+              <v-btn
+                v-if="canCapture"
+                size="small"
+                variant="tonal"
+                class="text-none"
+                prepend-icon="mdi-cellphone"
+                @click="captureOpen = true"
+              >
+                Telefondan fotoğraf
+              </v-btn>
               <input
                 ref="fileInput"
                 type="file"
@@ -355,16 +399,17 @@ watch(open, (v) => {
               />
             </div>
             <v-progress-linear v-if="childrenLoading" indeterminate color="primary" class="mb-2" />
-            <div v-if="!childrenLoading && !linkableChildren.length" class="text-body-2 text-medium-emphasis py-4">
+            <div v-if="!childrenLoading && !visibleChildren.length" class="text-body-2 text-medium-emphasis py-4">
               {{ t('operationCore.profile.documents.noLinkable') }}
             </div>
             <v-list v-else density="compact" class="py-0">
               <v-list-item
-                v-for="r in linkableChildren"
+                v-for="r in visibleChildren"
                 :key="r.id"
                 :active="selectedResourceId === r.id"
+                :disabled="isAlreadyLinked(r.id)"
                 rounded="lg"
-                @click="selectedResourceId = r.id"
+                @click="chooseResource(r.id)"
               >
                 <template #prepend>
                   <v-icon
@@ -373,7 +418,9 @@ watch(open, (v) => {
                   />
                 </template>
                 <v-list-item-title>{{ resourceLabel(r) }}</v-list-item-title>
-                <v-list-item-subtitle class="text-caption">{{ r.type }}</v-list-item-subtitle>
+                <v-list-item-subtitle class="text-caption">
+                  {{ isAlreadyLinked(r.id) ? 'Bağlı' : r.type }}
+                </v-list-item-subtitle>
               </v-list-item>
             </v-list>
           </div>
@@ -398,6 +445,16 @@ watch(open, (v) => {
       </v-card-actions>
     </v-card>
   </v-dialog>
+  <CapturePhotoDialog
+    v-if="canCapture"
+    v-model="captureOpen"
+    :dataset-name="datasetName || ''"
+    :data-id="dataId || ''"
+    :folder-id="scopeRootId || ''"
+    :relation-type="relationType"
+    :lines="captureLines || []"
+    @arrived="onCaptureArrived"
+  />
 </template>
 
 <style scoped>

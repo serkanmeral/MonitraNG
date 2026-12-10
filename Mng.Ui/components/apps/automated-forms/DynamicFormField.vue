@@ -3,6 +3,15 @@ import { computed, watch } from 'vue';
 import { useDatasetStore } from '@/stores/apps/dataset';
 import { useFieldLabel } from '@/composables/useFieldLabel';
 import { useAfRelationPicker } from '@/composables/useAfRelationPicker';
+import { useOcDatasetPicker } from '@/composables/useOcDatasetPicker';
+import OcLookupDatasetPickerField from '@/components/apps/operation-core/OcLookupDatasetPickerField.client.vue';
+import {
+  collectLookupIdsFromValue,
+  type OcLookupColumn,
+  type OcLookupConfig,
+  type OcLookupDefaultSort,
+  type OcLookupSelection,
+} from '@/utils/ocLookupFieldOptions';
 import FileUploadField from './FileUploadField.vue';
 import OcRichTextEditor from '@/components/apps/operation-core/OcRichTextEditor.client.vue';
 import MngDirectoryPickerField from '@/components/shared/directory/MngDirectoryPickerField.vue';
@@ -26,6 +35,18 @@ const props = defineProps<{
     idField?: string; // Which field to use as value (default: '__dataId')
     displayField?: string; // Which field to display in dropdown
     filter?: string;
+    labelFields?: string[];
+    subtitleField?: string;
+    codeField?: string;
+    presentation?: 'autocomplete' | 'select' | 'picker';
+    picker?: {
+      labelField?: string;
+      searchFields?: string[];
+      pageSize?: number;
+      columns?: OcLookupColumn[];
+      defaultSort?: OcLookupDefaultSort | null;
+      selection?: OcLookupSelection | null;
+    };
   };
   form?: any; // Form object (for field label translation)
   datasetName?: string; // Dataset name (for field label translation)
@@ -209,6 +230,40 @@ const relationDisplayField = computed(
   () => props.relationConfig?.displayField || props.field.relationField || 'unvan'
 );
 
+const useRelationModal = computed(() => props.relationConfig?.presentation === 'picker');
+
+const relationLookupConfig = computed<OcLookupConfig | null>(() => {
+  if (!useRelationModal.value) return null;
+  const picker = props.relationConfig?.picker;
+  return {
+    source: 'dataset',
+    presentation: 'picker',
+    valueField: relationIdField.value,
+    labelField: picker?.labelField || relationDisplayField.value,
+    staticItems: [],
+    searchFields: picker?.searchFields ?? [],
+    pageSize: picker?.pageSize ?? 20,
+    filter: props.relationConfig?.filter || null,
+    dependsOn: null,
+    columns: picker?.columns ?? [],
+    defaultSort: picker?.defaultSort ?? null,
+    selection: picker?.selection ?? { mode: 'single' },
+  };
+});
+
+const datasetPicker = useOcDatasetPicker(() => ({
+  dataset: useRelationModal.value ? (props.field.relationDataset || '') : '',
+  valueField: relationIdField.value,
+  labelField: relationLookupConfig.value?.labelField || relationDisplayField.value,
+  pageSize: relationLookupConfig.value?.pageSize ?? 20,
+  baseFilter: props.relationConfig?.filter || null,
+  searchFields: relationLookupConfig.value?.searchFields,
+  defaultSort: relationLookupConfig.value?.defaultSort,
+  columns: relationLookupConfig.value?.columns,
+  displayFields: relationLookupConfig.value?.selection?.displayFields,
+  displaySeparator: relationLookupConfig.value?.selection?.displaySeparator,
+}));
+
 const relationPicker = useAfRelationPicker(() => ({
   dataset: props.field.relationDataset || '',
   valueField: relationIdField.value,
@@ -216,6 +271,9 @@ const relationPicker = useAfRelationPicker(() => ({
   pageSize: useSelectForChoice.value ? 200 : 25,
   filter: props.relationConfig?.filter || null,
   excludeId: props.excludeRelationId ?? null,
+  labelFields: props.relationConfig?.labelFields,
+  subtitleField: props.relationConfig?.subtitleField,
+  codeField: props.relationConfig?.codeField,
 }));
 
 const relationOptions = computed(() => relationPicker.items.value);
@@ -229,6 +287,7 @@ function relationMenuItemProps(itemProps: Record<string, unknown>) {
 const allowAllRelationItems = () => true;
 
 const loadRelationOptions = async (search = '') => {
+  if (useRelationModal.value) return;
   if (props.field.fieldType !== 'relation' || !props.field.relationDataset) return;
   await relationPicker.fetchPage(search);
 };
@@ -257,6 +316,10 @@ watch(
   () => localValue.value,
   (val) => {
     if (props.field.fieldType !== 'relation') return;
+    if (useRelationModal.value) {
+      void datasetPicker.ensureSelectedLabels(collectLookupIdsFromValue(val));
+      return;
+    }
     const id = props.field.isArray
       ? (Array.isArray(val) ? val[0] : null)
       : val;
@@ -652,6 +715,23 @@ const rules = computed(() => {
     </template>
   </v-autocomplete>
 
+  <!-- Relation modal (dataset table picker) -->
+  <client-only v-else-if="field.fieldType === 'relation' && useRelationModal">
+    <OcLookupDatasetPickerField
+      v-model="localValue"
+      :multiple="field.isArray"
+      :disabled="disabled || readonly"
+      :external-picker="datasetPicker"
+      :label="fieldLabel"
+      :lookup-config="relationLookupConfig"
+      :error="!!errorMessages?.length"
+      :error-messages="errorMessages"
+    />
+    <template #fallback>
+      <v-skeleton-loader type="text" />
+    </template>
+  </client-only>
+
   <!-- Relation Field -->
   <v-select
     v-else-if="field.fieldType === 'relation' && useSelectForChoice"
@@ -679,7 +759,7 @@ const rules = computed(() => {
       <v-icon :icon="fieldTypeIcon" size="20" class="text-medium-emphasis mr-2"></v-icon>
     </template>
     <template #item="{ props: itemProps, item: itemData }">
-      <v-list-item v-bind="relationMenuItemProps(itemProps)">
+      <v-list-item v-bind="relationMenuItemProps(itemProps)" :subtitle="itemData.raw?.subtitle || undefined">
         <template v-if="itemData.raw?.showCode && itemData.raw?.code" #append>
           <v-chip size="x-small" variant="tonal" label class="ml-3">{{ itemData.raw.code }}</v-chip>
         </template>
@@ -715,8 +795,14 @@ const rules = computed(() => {
     <template v-slot:prepend-inner>
       <v-icon :icon="fieldTypeIcon" size="20" class="text-medium-emphasis mr-2"></v-icon>
     </template>
+    <template #selection="{ item }">
+      <span class="text-truncate">
+        {{ item.raw?.title || item.title }}
+        <span v-if="item.raw?.subtitle" class="text-medium-emphasis"> · {{ item.raw.subtitle }}</span>
+      </span>
+    </template>
     <template #item="{ props: itemProps, item: itemData }">
-      <v-list-item v-bind="relationMenuItemProps(itemProps)">
+      <v-list-item v-bind="relationMenuItemProps(itemProps)" :subtitle="itemData.raw?.subtitle || undefined">
         <template v-if="itemData.raw?.showCode && itemData.raw?.code" #append>
           <v-chip size="x-small" variant="tonal" label class="ml-3">{{ itemData.raw.code }}</v-chip>
         </template>

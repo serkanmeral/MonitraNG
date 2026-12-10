@@ -17,6 +17,8 @@ import { istanbulWeekRange, readSurfaceVariables } from '@/utils/widgets/dashboa
 import { ensurePersonnelDashboard, PERSONNEL_DASHBOARD_SLUG } from '@/services/personnelDashboard';
 import PersonnelIdentityStrip from '@/components/welcome/PersonnelIdentityStrip.vue';
 import PersonnelMeetingWeek from '@/components/welcome/PersonnelMeetingWeek.vue';
+import PersonnelNewWorkDialog from '@/components/welcome/PersonnelNewWorkDialog.vue';
+import PersonnelDayStrip from '@/components/welcome/PersonnelDayStrip.vue';
 
 const nuxtApp = useNuxtApp();
 const i18n = nuxtApp.vueApp.config.globalProperties.$i18n;
@@ -31,6 +33,13 @@ const authStore = useAuthStore();
 const ready = ref(false);
 const failed = ref(false);
 const errorText = ref('');
+const newWorkOpen = ref(false);
+const dayStrip = ref<{ reload: () => void } | null>(null);
+
+function refreshHome() {
+  refreshBatch();
+  dayStrip.value?.reload();
+}
 
 const { personId, rangeFrom, rangeTo, calendarRange, context: surfaceContext, mutations: surfaceMutations } =
   useDashboardSurfaceContext('24h');
@@ -89,9 +98,15 @@ onMounted(async () => {
 
 <template>
   <v-container v-if="ready && layout" class="welcome-personnel pt-0">
-    <div class="text-h6 mb-1">{{ t('welcome.personnel.title') }}</div>
+    <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-1">
+      <div class="text-h6">{{ t('welcome.personnel.title') }}</div>
+      <v-btn color="primary" variant="flat" class="text-none" prepend-icon="mdi-plus" @click="newWorkOpen = true">
+        {{ t('welcome.personnel.newWork.action') }}
+      </v-btn>
+    </div>
     <p class="text-body-2 text-medium-emphasis mb-3">{{ t('welcome.personnel.hint') }}</p>
     <PersonnelIdentityStrip :person-id="personId" />
+    <PersonnelDayStrip ref="dayStrip" />
     <DashboardSurfaceToolbar
       time-preset="24h"
       :severity="null"
@@ -106,11 +121,12 @@ onMounted(async () => {
       :t="t"
       @update:range-from="rangeFrom = $event"
       @update:range-to="rangeTo = $event"
-      @refresh="refreshBatch()"
+      @refresh="refreshHome()"
     />
     <DashboardLayoutRenderer class="mt-4" :rows="headRows" :surface-context="surfaceContext" :t="t" />
     <PersonnelMeetingWeek :person-id="personId" :from="rangeFrom" :to="rangeTo" />
     <DashboardLayoutRenderer v-if="tailRows.length" :rows="tailRows" :surface-context="surfaceContext" :t="t" />
+    <PersonnelNewWorkDialog v-model="newWorkOpen" @saved="refreshBatch()" />
   </v-container>
   <v-container v-else-if="failed" class="pt-0">
     <v-alert type="warning" variant="tonal" density="compact">

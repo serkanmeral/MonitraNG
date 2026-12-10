@@ -13,6 +13,8 @@ public static class ServiceRegistration
     {
         services.AddHttpClient("MngKeeper", client => client.Timeout = TimeSpan.FromSeconds(15));
         services.AddHttpClient("MngDataGateway", client => client.Timeout = TimeSpan.FromSeconds(30));
+        services.AddHttpClient("CaptureUpload", client => client.Timeout = TimeSpan.FromSeconds(90));
+        services.AddHttpClient("SignLock", client => client.Timeout = TimeSpan.FromSeconds(120));
 
         services.AddSingleton<IConnectionMultiplexer>(sp =>
         {

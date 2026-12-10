@@ -89,6 +89,7 @@
           "source": "static",
           "staticItems": [
             { "value": "depoda", "label": "Depoda" },
+            { "value": "kabul_bekliyor", "label": "Kabul bekliyor" },
             { "value": "zimmetli", "label": "Zimmetli" },
             { "value": "bakimda", "label": "Bakimda" },
             { "value": "hurda", "label": "Hurda" },
@@ -182,6 +183,15 @@
       "unique": false,
       "isArray": false,
       "validation": { "maxLength": 2000 }
+    },
+    {
+      "fieldType": "text",
+      "name": "diFolderId",
+      "title": "Belge klasoru",
+      "mandatory": false,
+      "unique": false,
+      "isArray": false,
+      "validation": { "maxLength": 80 }
     }
   ]
 }

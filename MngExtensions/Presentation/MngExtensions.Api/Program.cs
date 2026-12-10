@@ -1,4 +1,6 @@
 using Asp.Versioning;
+using MngExtensions.Api.Capture;
+using MngExtensions.Api.Sign;
 using MngExtensions.Api.Config;
 using MngExtensions.Application.Configuration;
 using MngExtensions.Infrastructure;
@@ -34,6 +36,9 @@ try
 
     builder.InitOpenApi();
     builder.InitAuthentication();
+    builder.Services.AddSingleton<CaptureSessionStore>();
+    builder.Services.AddSingleton<SignSessionStore>();
+    builder.Services.AddSingleton<SignLocker>();
     builder.Services.AddInfrastructureServices();
     builder.Services.AddPersistenceServices();
 

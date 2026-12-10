@@ -1,0 +1,202 @@
+{
+  "formName": "Teslim fişleri",
+  "formCode": "zimmet-teslim-fisleri-form",
+  "description": "Depodaki demirbaşı personele teslim eder. Kabul bu fişte bekler.",
+  "datasetName": "zimmet_teslim_fisleri",
+  "isActive": true,
+  "sideMenuConfig": { "enabled": false },
+  "listConfig": {
+    "enableSearch": true,
+    "selection": "none",
+    "hideCards": true,
+    "search": {
+      "lines": {
+        "dataset": "zimmet_teslim_satirlari",
+        "linkField": "fisId",
+        "assetDataset": "zimmet_demirbaslar",
+        "assetField": "demirbasId"
+      },
+      "fields": [
+        { "field": "no", "title": "Fiş no", "operators": ["contains", "eq", "startsWith"] },
+        { "field": "tarih", "title": "Tarih" },
+        { "field": "personelId", "title": "Personel" },
+        { "field": "durum", "title": "Durum" },
+        { "field": "notlar", "title": "Teslim notu", "operators": ["contains"] },
+        {
+          "field": "__tutanak",
+          "title": "Tutanak",
+          "source": "tutanak",
+          "operators": ["eq"],
+          "items": [
+            { "value": "var", "label": "Var" },
+            { "value": "yok", "label": "Yok" }
+          ]
+        },
+        { "field": "demirbasNo", "title": "Demirbaş no", "source": "asset", "operators": ["eq", "contains"] },
+        { "field": "seriNo", "title": "Seri no", "source": "asset", "operators": ["contains"] },
+        { "field": "markaId", "title": "Marka", "source": "asset", "dataset": "zimmet_markalar", "displayField": "ad" },
+        { "field": "urunGrubuId", "title": "Ürün türü", "source": "asset", "dataset": "zimmet_urun_gruplari", "displayField": "ad" },
+        { "field": "model", "title": "Model", "source": "asset", "operators": ["contains"] },
+        { "field": "lokasyonId", "title": "Raf", "source": "asset", "dataset": "zimmet_depo_lokasyonlari", "displayField": "ad" },
+        {
+          "field": "fizikiDurum",
+          "title": "Fiziki durum",
+          "source": "line",
+          "operators": ["eq", "in"],
+          "items": [
+            { "value": "saglam", "label": "Sağlam" },
+            { "value": "izli", "label": "Kullanım izi" },
+            { "value": "hasarli", "label": "Hasarlı" },
+            { "value": "eksik", "label": "Eksik parça" }
+          ]
+        }
+      ]
+    },
+    "statusChips": {
+      "durum": {
+        "taslak": "warning",
+        "teslim_edildi": "success"
+      }
+    },
+    "defaultSortBy": "tarih",
+    "defaultSortOrder": "desc",
+    "columns": [
+      { "fieldName": "no", "visible": true, "order": 1, "sortable": true, "filterable": true },
+      { "fieldName": "tarih", "visible": true, "order": 2, "sortable": true, "filterable": false },
+      { "fieldName": "personelId", "visible": true, "order": 3, "sortable": false, "filterable": false },
+      { "fieldName": "durum", "visible": true, "order": 4, "sortable": true, "filterable": true },
+      { "fieldName": "__tutanak", "title": "Tutanak", "visible": true, "order": 5, "sortable": false, "filterable": false },
+      { "fieldName": "__imza", "title": "İmzalı tutanak", "visible": true, "order": 6, "sortable": false, "filterable": false }
+    ],
+    "expand": {
+      "dataset": "zimmet_teslim_satirlari",
+      "linkField": "fisId",
+      "emptyText": "Bu fişin satırı yok.",
+      "columns": [
+        { "field": "demirbasId", "title": "Demirbaş", "displayField": "demirbasNo" },
+        { "field": "demirbasId.markaId", "title": "Marka", "displayField": "ad", "lookupDataset": "zimmet_markalar" },
+        { "field": "demirbasId.model", "title": "Model" },
+        { "field": "demirbasId.seriNo", "title": "Seri no" },
+        {
+          "field": "fizikiDurum",
+          "title": "Fiziki durum",
+          "format": "choiceChip",
+          "colors": {
+            "saglam": "success",
+            "izli": "info",
+            "hasarli": "warning",
+            "eksik": "error"
+          },
+          "labels": {
+            "saglam": "Sağlam",
+            "izli": "Kullanım izi",
+            "hasarli": "Hasarlı",
+            "eksik": "Eksik parça"
+          }
+        },
+        { "field": "__documents", "title": "Bağlı belgeler", "kind": "documents" }
+      ]
+    }
+  },
+  "formConfig": {
+    "visibleFields": ["no", "tarih", "personelId", "durum", "notlar"],
+    "readonlyFields": ["no", "durum"],
+    "fieldOrder": ["no", "tarih", "personelId", "durum", "notlar"],
+    "groupOrder": ["Fiş"],
+    "summaryFields": ["no", "durum"],
+    "editWhen": { "field": "durum", "equals": "taslak" },
+    "tabs": [
+      { "title": "Fiş", "groups": ["Fiş"] },
+      { "title": "Satırlar", "lines": true }
+    ],
+    "fieldLayout": {
+      "no": { "columnSpan": 4, "group": "Fiş", "hint": "Sistem verir. TSL-00001 biçimindedir." },
+      "tarih": { "columnSpan": 4, "group": "Fiş" },
+      "durum": { "columnSpan": 4, "group": "Fiş" },
+      "personelId": { "columnSpan": 12, "group": "Fiş", "hint": "Teslim bu kişiye yapılır. Kabul kendisinden beklenir." },
+      "notlar": { "columnSpan": 12, "group": "Fiş", "textWidget": "richtext", "hint": "Teslimin tamamı. Teslim et penceresinde son kez düzeltilebilir." }
+    },
+    "lines": {
+      "dataset": "zimmet_teslim_satirlari",
+      "linkField": "fisId",
+      "title": "Satırlar",
+      "pending": "Satırlar, fiş kaydedilince bu sekmede açılır.",
+      "allowWhen": { "field": "durum", "equals": "taslak" },
+      "lockWithHeader": true,
+      "emptyText": "Bu fişin satırı yok.",
+      "columns": [
+        { "field": "demirbasId.urunGrubuId", "title": "Ürün türü", "lookupDataset": "zimmet_urun_gruplari", "format": "chip", "chipColor": "primary" },
+        { "field": "demirbasId", "title": "Demirbaş", "displayField": "demirbasNo", "labelFields": ["markaId", "model"] },
+        { "field": "demirbasId.demirbasNo", "title": "Demirbaş no", "format": "chip", "chipColor": "primary", "chipVariant": "outlined" },
+        { "field": "demirbasId.seriNo", "title": "Seri no" },
+        { "field": "demirbasId.lokasyonId", "title": "Raf", "lookupDataset": "zimmet_depo_lokasyonlari", "format": "chip", "chipColor": "secondary" },
+        {
+          "field": "fizikiDurum",
+          "title": "Fiziki durum",
+          "format": "choiceChip",
+          "colors": { "saglam": "success", "izli": "info", "hasarli": "warning", "eksik": "error" }
+        },
+        { "field": "durumNotu", "title": "Durum notu", "format": "truncate" }
+      ],
+      "visibleFields": ["demirbasId", "fizikiDurum", "durumNotu"],
+      "groupOrder": ["Satır"],
+      "fieldLayout": {
+        "demirbasId": { "columnSpan": 12, "group": "Satır", "hint": "Depodaki mallar tablodan seçilir." },
+        "fizikiDurum": { "columnSpan": 12, "group": "Satır", "choiceWidget": "select", "hint": "Teslim anındaki hali. Sağlam varsayılır." },
+        "durumNotu": { "columnSpan": 12, "group": "Satır", "textWidget": "richtext", "hint": "Hasarlı veya eksik parçada ne olduğunu yazın." }
+      },
+      "relationFieldConfig": {
+        "demirbasId": {
+          "displayField": "model",
+          "filter": "durum:eq:depoda",
+          "presentation": "picker",
+          "picker": {
+            "labelField": "model",
+            "searchFields": ["model", "seriNo", "demirbasNo"],
+            "pageSize": 20,
+            "defaultSort": { "field": "demirbasNo", "dir": "asc" },
+            "columns": [
+              { "field": "markaId", "title": "Marka", "format": "relationLabel" },
+              { "field": "model", "title": "Model", "sortable": true },
+              { "field": "seriNo", "title": "Seri no", "sortable": true },
+              { "field": "demirbasNo", "title": "Demirbaş no", "sortable": true },
+              { "field": "lokasyonId", "title": "Raf", "format": "relationLabel" }
+            ],
+            "selection": {
+              "mode": "single",
+              "displayFields": ["markaId", "model", "seriNo"],
+              "displaySeparator": " · "
+            }
+          }
+        }
+      },
+      "documents": {
+        "rootFolderId": "54d6792c-5000-4948-b9d0-be146d3eda3c",
+        "assetField": "demirbasId",
+        "assetLabelField": "demirbasNo",
+        "slipLabelField": "no",
+        "idField": "diFolderId",
+        "title": "Bağlı belgeler",
+        "hint": "Fotoğraf ve evrak bağlama penceresinden eklenir."
+      }
+    },
+    "tutanak": {
+      "templateCode": "ZIMMET-TUTANAK",
+      "libraryRootFolderId": "54d6792c-5000-4948-b9d0-be146d3eda3c",
+      "folderName": "Tutanaklar",
+      "documentName": "tutanak",
+      "slipDataset": "zimmet_teslim_fisleri",
+      "lineDataset": "zimmet_teslim_satirlari",
+      "lineLinkField": "fisId"
+    },
+    "dataActions": [
+      {
+        "label": "Teslim et",
+        "dataset": "zimmet_teslim_fisleri",
+        "action": "teslimEt",
+        "handler": "teslimEt",
+        "when": { "field": "durum", "equals": "taslak" }
+      }
+    ]
+  }
+}

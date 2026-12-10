@@ -12,6 +12,9 @@ public interface IPermissionEvaluator
     /// </summary>
     bool CanSeeWorkspace(WorkspaceRecord workspace);
 
+    /// <summary>İş açma: düzenleme, yönetme veya sahip grubu. Yönetici ve platform yöneticisi her alanda açar.</summary>
+    bool CanCreateWorkspace(WorkspaceRecord workspace);
+
     void EnsureWorkspace(WorkspaceRecord workspace, WorkspaceAction action);
 
     Task EnsureWorkItemView(

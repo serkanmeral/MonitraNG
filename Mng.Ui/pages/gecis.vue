@@ -117,6 +117,13 @@ const outcome = computed(() => {
   return '';
 });
 const failure = computed(() => (result.value && !saved.value ? failureCopy(result.value) : null));
+const exitSure = ref(false);
+const earlyExitText = computed(() => {
+  const clock = preview.value?.expectedExit?.trim();
+  return clock
+    ? `Çıkış saatiniz ${clock}. Çıkmak istediğinize emin misiniz?`
+    : 'Çıkış saatinden erken çıkıyorsunuz. Çıkmak istediğinize emin misiniz?';
+});
 const showFront = computed(() => preview.value?.photoRequired === true && result.value == null && !closed.value);
 const place = computed(() => [preview.value?.locationTitle, preview.value?.doorTitle].filter(Boolean).join(' · '));
 
@@ -252,6 +259,7 @@ async function claim(nextNonce: string) {
     }
     nonce.value = nextNonce;
     preview.value = view;
+    exitSure.value = false;
     phase.value = 'decision';
     stopCamera();
     if (view.photoRequired && view.status === 'ready') await openCamera('user');
@@ -282,6 +290,16 @@ function captureFrame(): string | null {
   return marker >= 0 ? url.slice(marker + 1) : null;
 }
 
+function choose(chosen?: string | null) {
+  if (!chosen || busy.value) return;
+  if (chosen === 'out' && preview.value?.confirmEarlyExit && !exitSure.value) {
+    exitSure.value = true;
+    return;
+  }
+  exitSure.value = false;
+  void confirm(chosen);
+}
+
 async function confirm(chosen?: string | null) {
   if (!phone.value || !nonce.value || !preview.value || busy.value || closed.value || !chosen) return;
   busy.value = true;
@@ -296,7 +314,7 @@ async function confirm(chosen?: string | null) {
       }
     }
     const token = await usableToken();
-    const signature = await signNonce(phone.value.privateKey, nonce.value);
+    const signature = await signNonce(phone.value, nonce.value);
     result.value = await confirmPassage(
       extensionsBase(),
       token,
@@ -354,13 +372,16 @@ async function enter() {
   try {
     const tokens = await loginPassage(selectedUsername, password.value, selectedDomain);
     password.value = '';
-    const existing = phone.value?.privateKey && phone.value.publicKey ? phone.value : null;
+    const existing = phone.value?.publicKey && (phone.value.privateKeyPkcs8 || phone.value.privateKey)
+      ? phone.value
+      : null;
     const key = existing
-      ? { publicKey: existing.publicKey, privateKey: existing.privateKey }
+      ? { publicKey: existing.publicKey, privateKeyPkcs8: existing.privateKeyPkcs8, privateKey: existing.privateKey }
       : await createPhoneKey();
     const next: PhoneVault = {
       publicKey: key.publicKey,
-      privateKey: key.privateKey,
+      privateKeyPkcs8: key.privateKeyPkcs8,
+      privateKey: 'privateKey' in key ? key.privateKey : undefined,
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
       domain: selectedDomain || domainFromToken(tokens.accessToken),
@@ -567,10 +588,15 @@ onUnmounted(() => {
       </template>
       <template v-else>
         <p v-if="cameraError || errorText" class="danger">{{ cameraError || errorText }}</p>
-        <button v-if="action" type="button" :disabled="busy || (showFront && !!cameraError)" @click="confirm(preview?.direction)">
+        <p v-if="exitSure" class="title">{{ earlyExitText }}</p>
+        <button v-if="exitSure" type="button" :disabled="busy || (showFront && !!cameraError)" @click="choose('out')">
+          {{ busy ? 'Kaydediliyor' : 'Çıkışı yaz' }}
+        </button>
+        <button v-if="exitSure" type="button" class="ghost" :disabled="busy" @click="exitSure = false">Vazgeç</button>
+        <button v-if="action && !exitSure" type="button" :disabled="busy || (showFront && !!cameraError)" @click="choose(preview?.direction)">
           {{ busy ? 'Kaydediliyor' : action }}
         </button>
-        <button v-if="breakLabel" type="button" class="ghost" :disabled="busy || (showFront && !!cameraError)" @click="confirm(preview?.breakAction)">
+        <button v-if="breakLabel && !exitSure" type="button" class="ghost" :disabled="busy || (showFront && !!cameraError)" @click="choose(preview?.breakAction)">
           {{ busy ? 'Kaydediliyor' : breakLabel }}
         </button>
       </template>

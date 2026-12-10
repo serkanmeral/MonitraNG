@@ -74,6 +74,18 @@ public sealed class PdksDataGateway : IPdksDataGateway
         return rows.Select(ToPassage).ToArray();
     }
 
+    public async Task<IReadOnlyList<PassageRecord>> ListPersonPassagesAsync(string token, string personId, int limit, CancellationToken cancellationToken)
+    {
+        var filter = $"personId:eq:{Uri.EscapeDataString(personId)},result:eq:accepted";
+        var take = Math.Clamp(limit, 1, 500);
+        var fields = "__dataId,direction,occurredAt,displayName,fullName,greeting,doorKey,locationKey";
+        var rows = await GetRowsAsync(
+            token,
+            $"pdks_gecisler?filter={filter}&sort=-occurredAt&limit={take}&fields={fields}&expand=false",
+            cancellationToken);
+        return rows.Select(ToPassage).ToArray();
+    }
+
     public async Task<int> ExpirePhotosAsync(string token, CancellationToken cancellationToken)
     {
         var recent = await GetRowsAsync(token, "pdks_gecisler?sort=-occurredAt&limit=100&expand=false", cancellationToken);
@@ -187,6 +199,16 @@ public sealed class PdksDataGateway : IPdksDataGateway
         if (!response.IsSuccessStatusCode)
             throw new InvalidOperationException($"Passage write failed with status {(int)response.StatusCode}.");
     }
+
+    public Task SetPassageResultAsync(string token, string passageId, string result, string? rejectReason, CancellationToken cancellationToken) =>
+        PatchPassageAsync(token, passageId, new { result, rejectReason }, cancellationToken);
+
+    public Task MoveReturnAsync(string token, string passageId, DateTime occurredAt, string greeting, CancellationToken cancellationToken) =>
+        PatchPassageAsync(token, passageId, new
+        {
+            occurredAt = DateTime.SpecifyKind(occurredAt, DateTimeKind.Utc).ToString("o", CultureInfo.InvariantCulture),
+            greeting
+        }, cancellationToken);
 
     public async Task<IReadOnlyList<ScreenPlace>> ListActiveLocationsAsync(string token, CancellationToken cancellationToken)
     {
@@ -363,24 +385,56 @@ public sealed class PdksDataGateway : IPdksDataGateway
             "result:eq:accepted",
             "__dataId,personId,displayName,fullName,direction,locationKey,doorKey,sinif,occurredAt,greeting,photo,photoState",
             cancellationToken);
-        return rows.Select(row =>
+        var accepted = rows.Select(row => MapJournal(row, withdrawn: false));
+        var withdrawnRows = await ListPagesAsync(
+            token,
+            "pdks_gecisler",
+            $"result:eq:rejected,rejectReason:eq:{PassageRules.WithdrawnReason}",
+            "__dataId,personId,displayName,fullName,direction,locationKey,doorKey,sinif,occurredAt,greeting,photo,photoState",
+            cancellationToken);
+        var withdrawn = withdrawnRows.Select(row => MapJournal(row, withdrawn: true));
+        return accepted.Concat(withdrawn)
+            .Where(row => !string.IsNullOrWhiteSpace(row.Id) && row.OccurredAt is not null && row.OccurredAt.Value.ToUniversalTime() >= since)
+            .ToArray();
+    }
+
+    public async Task<IReadOnlyList<JournalPassRow>> ListOwnJournalPassesAsync(string token, string personId, int limit, CancellationToken cancellationToken)
+    {
+        var id = Uri.EscapeDataString(personId);
+        var take = Math.Clamp(limit, 1, 50);
+        var fields = "__dataId,personId,direction,locationKey,doorKey,sinif,occurredAt,greeting";
+        var accepted = await GetRowsAsync(
+            token,
+            $"pdks_gecisler?filter=personId:eq:{id},result:eq:accepted&sort=-occurredAt&limit={take}&fields={fields}&expand=false",
+            cancellationToken);
+        var withdrawn = await GetRowsAsync(
+            token,
+            $"pdks_gecisler?filter=personId:eq:{id},result:eq:rejected,rejectReason:eq:{Uri.EscapeDataString(PassageRules.WithdrawnReason)}&sort=-occurredAt&limit={take}&fields={fields}&expand=false",
+            cancellationToken);
+        return accepted.Select(row => MapJournal(row, withdrawn: false))
+            .Concat(withdrawn.Select(row => MapJournal(row, withdrawn: true)))
+            .Where(row => !string.IsNullOrWhiteSpace(row.Id) && row.OccurredAt is not null)
+            .ToArray();
+    }
+
+    private static JournalPassRow MapJournal(JsonElement row, bool withdrawn)
+    {
+        var state = ReadString(row, "photoState");
+        var path = ReadPhotoPath(row);
+        return new JournalPassRow
         {
-            var state = ReadString(row, "photoState");
-            var path = ReadPhotoPath(row);
-            return new JournalPassRow
-            {
-                Id = ReadString(row, "__dataId") ?? ReadString(row, "dataId") ?? string.Empty,
-                PersonId = ReadString(row, "personId"),
-                Name = ReadString(row, "fullName") ?? ReadString(row, "displayName"),
-                Direction = ReadString(row, "direction"),
-                LocationKey = ReadString(row, "locationKey"),
-                DoorKey = ReadString(row, "doorKey"),
-                Sinif = ReadString(row, "sinif"),
-                Greeting = ReadString(row, "greeting"),
-                HasPhoto = !string.IsNullOrWhiteSpace(path) && !string.Equals(state, PassageFrame.Done, StringComparison.OrdinalIgnoreCase),
-                OccurredAt = ReadDate(row, "occurredAt")
-            };
-        }).Where(row => !string.IsNullOrWhiteSpace(row.Id) && row.OccurredAt is not null && row.OccurredAt.Value.ToUniversalTime() >= since).ToArray();
+            Id = ReadString(row, "__dataId") ?? ReadString(row, "dataId") ?? string.Empty,
+            PersonId = ReadString(row, "personId"),
+            Name = ReadString(row, "fullName") ?? ReadString(row, "displayName"),
+            Direction = ReadString(row, "direction"),
+            LocationKey = ReadString(row, "locationKey"),
+            DoorKey = ReadString(row, "doorKey"),
+            Sinif = ReadString(row, "sinif"),
+            Greeting = ReadString(row, "greeting"),
+            HasPhoto = !string.IsNullOrWhiteSpace(path) && !string.Equals(state, PassageFrame.Done, StringComparison.OrdinalIgnoreCase),
+            Withdrawn = withdrawn,
+            OccurredAt = ReadDate(row, "occurredAt")
+        };
     }
 
     public async Task<IReadOnlyDictionary<string, string>> ListKeyedTitlesAsync(string token, string dataset, string keyField, CancellationToken cancellationToken)
@@ -728,11 +782,13 @@ public sealed class PdksDataGateway : IPdksDataGateway
 
     private static PassageRecord ToPassage(JsonElement row) => new()
     {
+        Id = ReadString(row, "__dataId") ?? ReadString(row, "dataId"),
         Direction = ReadString(row, "direction"),
         DisplayName = ReadString(row, "displayName"),
         FullName = ReadString(row, "fullName"),
         Greeting = ReadString(row, "greeting"),
         DoorKey = ReadString(row, "doorKey"),
+        LocationKey = ReadString(row, "locationKey"),
         OccurredAt = ReadDate(row, "occurredAt")
     };
 

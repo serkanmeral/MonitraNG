@@ -35,6 +35,14 @@ public class PermissionEvaluator : IPermissionEvaluator
         return CanViewWorkspace(workspace);
     }
 
+    public bool CanCreateWorkspace(WorkspaceRecord workspace)
+    {
+        if (HasPlatformBypass() || _context.IsManager)
+            return true;
+
+        return CanCreateInWorkspace(workspace);
+    }
+
     public void EnsureWorkspace(WorkspaceRecord workspace, WorkspaceAction action)
     {
         if (HasPlatformBypass())

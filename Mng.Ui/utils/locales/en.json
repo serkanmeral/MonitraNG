@@ -123,6 +123,7 @@
     "apps-events": "Event Messages",
     "personnel-activity": "Personnel activity",
     "envanter-tanimlar": "Tanımlamalar",
+    "envanter-teslim": "Delivery",
     "envanter-giris": "Giriş fişleri",
     "apps-side-menu-manager": {
       "title": "Side Menu Manager",
@@ -8202,6 +8203,7 @@
         "noLinkable": "No linkable markdown or files in this folder.",
         "loadTreeError": "Could not load document tree.",
         "relationTypes": {
+          "tutanak": "Record",
           "reference": "Reference",
           "attachment": "Attachment (DI)",
           "evidence": "Evidence",

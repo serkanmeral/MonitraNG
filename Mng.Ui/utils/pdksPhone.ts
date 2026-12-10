@@ -1,16 +1,28 @@
 const DB_NAME = 'monitrang-passage';
 const STORE = 'vault';
 const RECORD = 'phone';
+const LOCAL_KEY = 'monitrang-passage.phone';
 
 export type PhoneVault = {
   publicKey: string;
-  privateKey: CryptoKey;
+  /** PKCS#8, base64. Safari restores this string. The CryptoKey stays in memory. */
+  privateKeyPkcs8: string;
+  /** Older vaults stored a non-extractable CryptoKey. Kept only when no PKCS#8 exists. */
+  privateKey?: CryptoKey;
   accessToken: string;
   refreshToken: string;
   domain: string;
 };
 
-type VaultRecord = PhoneVault & { id: string };
+type VaultRecord = {
+  id: string;
+  publicKey: string;
+  privateKeyPkcs8?: string;
+  privateKey?: CryptoKey;
+  accessToken?: string;
+  refreshToken?: string;
+  domain?: string;
+};
 
 export type DeviceView = {
   status: string;
@@ -27,6 +39,8 @@ export type PassagePreview = {
   direction?: string | null;
   breakAction?: string | null;
   photoRequired?: boolean;
+  confirmEarlyExit?: boolean;
+  expectedExit?: string | null;
 };
 
 export type PassageResult = {
@@ -61,32 +75,81 @@ function database(): Promise<IDBDatabase> {
   });
 }
 
-export async function readPhone(): Promise<PhoneVault | null> {
+function vaultFromRow(row: VaultRecord | undefined): PhoneVault | null {
+  const pkcs8 = typeof row?.privateKeyPkcs8 === 'string' ? row.privateKeyPkcs8.trim() : '';
+  const legacy = !pkcs8 && row?.privateKey ? row.privateKey : undefined;
+  if (!row?.publicKey || (!pkcs8 && !legacy)) return null;
+  return {
+    publicKey: row.publicKey,
+    privateKeyPkcs8: pkcs8,
+    privateKey: legacy,
+    accessToken: row.accessToken || '',
+    refreshToken: row.refreshToken || '',
+    domain: row.domain || '',
+  };
+}
+
+function readLocalPhone(): PhoneVault | null {
+  try {
+    const raw = localStorage.getItem(LOCAL_KEY);
+    if (!raw) return null;
+    const row = JSON.parse(raw) as VaultRecord;
+    const phone = vaultFromRow(row);
+    return phone?.privateKeyPkcs8 ? phone : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalPhone(phone: PhoneVault): boolean {
+  const pkcs8 = phone.privateKeyPkcs8.trim();
+  if (!phone.publicKey || !pkcs8) return false;
+  try {
+    const row: VaultRecord = {
+      id: RECORD,
+      publicKey: phone.publicKey,
+      privateKeyPkcs8: pkcs8,
+      accessToken: phone.accessToken,
+      refreshToken: phone.refreshToken,
+      domain: phone.domain,
+    };
+    localStorage.setItem(LOCAL_KEY, JSON.stringify(row));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function clearLocalPhone(): void {
+  try {
+    localStorage.removeItem(LOCAL_KEY);
+  } catch {
+    /* private mode can reject storage */
+  }
+}
+
+async function readIndexedPhone(): Promise<PhoneVault | null> {
   const db = await database();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, 'readonly');
     const request = tx.objectStore(STORE).get(RECORD);
-    request.onsuccess = () => {
-      const row = request.result as VaultRecord | undefined;
-      if (!row?.publicKey || !row.privateKey) {
-        resolve(null);
-        return;
-      }
-      resolve({
-        publicKey: row.publicKey,
-        privateKey: row.privateKey,
-        accessToken: row.accessToken || '',
-        refreshToken: row.refreshToken || '',
-        domain: row.domain || '',
-      });
-    };
+    request.onsuccess = () => resolve(vaultFromRow(request.result as VaultRecord | undefined));
     request.onerror = () => reject(request.error);
   });
 }
 
-export async function writePhone(phone: PhoneVault): Promise<void> {
+async function writeIndexedPhone(phone: PhoneVault): Promise<void> {
   const db = await database();
-  const row: VaultRecord = { id: RECORD, ...phone };
+  const pkcs8 = phone.privateKeyPkcs8.trim();
+  const row: VaultRecord = {
+    id: RECORD,
+    publicKey: phone.publicKey,
+    privateKeyPkcs8: pkcs8,
+    accessToken: phone.accessToken,
+    refreshToken: phone.refreshToken,
+    domain: phone.domain,
+  };
+  if (!pkcs8 && phone.privateKey) row.privateKey = phone.privateKey;
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
     tx.objectStore(STORE).put(row);
@@ -95,7 +158,7 @@ export async function writePhone(phone: PhoneVault): Promise<void> {
   });
 }
 
-export async function clearPhone(): Promise<void> {
+async function clearIndexedPhone(): Promise<void> {
   const db = await database();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
@@ -105,7 +168,60 @@ export async function clearPhone(): Promise<void> {
   });
 }
 
-export async function createPhoneKey(): Promise<{ publicKey: string; privateKey: CryptoKey }> {
+function requestPersistentStorage(): void {
+  try {
+    void navigator.storage?.persist?.();
+  } catch {
+    /* Safari may refuse before a user gesture */
+  }
+}
+
+export async function readPhone(): Promise<PhoneVault | null> {
+  let indexed: PhoneVault | null = null;
+  try {
+    indexed = await readIndexedPhone();
+  } catch {
+    indexed = null;
+  }
+  if (indexed?.privateKeyPkcs8) {
+    writeLocalPhone(indexed);
+    return indexed;
+  }
+  const local = readLocalPhone();
+  if (local) {
+    try {
+      await writeIndexedPhone(local);
+    } catch {
+      /* the local copy is enough for the next open */
+    }
+    return local;
+  }
+  return indexed;
+}
+
+export async function writePhone(phone: PhoneVault): Promise<void> {
+  const localOk = writeLocalPhone(phone);
+  let indexedOk = false;
+  try {
+    await writeIndexedPhone(phone);
+    indexedOk = true;
+  } catch {
+    indexedOk = false;
+  }
+  if (!localOk && !indexedOk) throw new Error('Telefon kaydı yazılamadı.');
+  requestPersistentStorage();
+}
+
+export async function clearPhone(): Promise<void> {
+  clearLocalPhone();
+  try {
+    await clearIndexedPhone();
+  } catch {
+    /* local copy is already gone */
+  }
+}
+
+export async function createPhoneKey(): Promise<{ publicKey: string; privateKeyPkcs8: string }> {
   const pair = await crypto.subtle.generateKey(
     { name: 'ECDSA', namedCurve: 'P-256' },
     true,
@@ -113,18 +229,26 @@ export async function createPhoneKey(): Promise<{ publicKey: string; privateKey:
   );
   const spki = new Uint8Array(await crypto.subtle.exportKey('spki', pair.publicKey));
   const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey));
-  const privateKey = await crypto.subtle.importKey(
+  const privateKeyPkcs8 = bytesToBase64(pkcs8);
+  pkcs8.fill(0);
+  return { publicKey: bytesToBase64(spki), privateKeyPkcs8 };
+}
+
+async function importPkcs8(pkcs8: string): Promise<CryptoKey> {
+  return crypto.subtle.importKey(
     'pkcs8',
-    pkcs8,
+    base64ToBytes(pkcs8),
     { name: 'ECDSA', namedCurve: 'P-256' },
     false,
     ['sign'],
   );
-  pkcs8.fill(0);
-  return { publicKey: bytesToBase64(spki), privateKey };
 }
 
-export async function signNonce(privateKey: CryptoKey, nonce: string): Promise<string> {
+export async function signNonce(phone: PhoneVault, nonce: string): Promise<string> {
+  const privateKey = phone.privateKeyPkcs8.trim()
+    ? await importPkcs8(phone.privateKeyPkcs8)
+    : phone.privateKey;
+  if (!privateKey) throw new Error('Anahtar yok.');
   const signed = new Uint8Array(await crypto.subtle.sign(
     { name: 'ECDSA', hash: 'SHA-256' },
     privateKey,
@@ -284,4 +408,11 @@ function bytesToBase64(bytes: Uint8Array): string {
     binary += String.fromCharCode(...bytes.subarray(index, index + size));
   }
   return btoa(binary);
+}
+
+function base64ToBytes(value: string): ArrayBuffer {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes.buffer;
 }

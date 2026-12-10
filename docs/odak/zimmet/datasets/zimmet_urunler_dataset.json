@@ -93,6 +93,15 @@
       "unique": false,
       "isArray": false,
       "defaultValue": true
+    },
+    {
+      "fieldType": "text",
+      "name": "diFolderId",
+      "title": "Belge klasoru",
+      "mandatory": false,
+      "unique": false,
+      "isArray": false,
+      "validation": { "maxLength": 80 }
     }
   ]
 }

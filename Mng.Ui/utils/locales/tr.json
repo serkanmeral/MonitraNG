@@ -156,6 +156,7 @@
     "apps-events": "Event Mesajları",
     "personnel-activity": "Personel hareketi",
     "envanter-tanimlar": "Tanımlamalar",
+    "envanter-teslim": "Teslim",
     "envanter-giris": "Giriş fişleri",
     "apps-side-menu-manager": {
       "title": "Side Menu Manager",
@@ -8242,6 +8243,7 @@
         "noLinkable": "Bu klasörde bağlanabilir dosya veya markdown yok.",
         "loadTreeError": "Döküman ağacı yüklenemedi.",
         "relationTypes": {
+          "tutanak": "Tutanak",
           "reference": "Referans",
           "attachment": "Ek (DI)",
           "evidence": "Kanıt",

@@ -13,7 +13,7 @@ export const SEAT_H = 112;
 export const STAFF_PREVIEW = 3;
 const STAFF_HEAD = 36;
 const STAFF_LINE = 26;
-const STAFF_MORE = 22;
+const STAFF_MORE = 52;
 const GAP_X = 28;
 const GAP_Y = 72;
 

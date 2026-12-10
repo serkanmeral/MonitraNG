@@ -8,7 +8,8 @@ public readonly record struct JournalPass(
     string? DoorKey,
     string? Sinif,
     string? Greeting,
-    bool HasPhoto);
+    bool HasPhoto,
+    bool Withdrawn = false);
 
 public sealed record JournalEvent(
     string Id,
@@ -49,9 +50,10 @@ public static class PersonJournal
         TimeZoneInfo zone)
     {
         var list = passes.Where(pass => !string.IsNullOrWhiteSpace(pass.Id)).ToArray();
+        var counted = list.Where(pass => !pass.Withdrawn).ToArray();
         var summary = PassageTimesheet.Build(
             [("person", "Personel")],
-            list.Select(pass => new TimesheetPass(
+            counted.Select(pass => new TimesheetPass(
                 "person",
                 "Personel",
                 pass.Direction,
@@ -108,6 +110,21 @@ public static class PersonJournal
         var closedByExit = false;
         foreach (var item in events)
         {
+            if (item.Pass.Withdrawn)
+            {
+                var withdrawn = (item.Pass.Direction ?? string.Empty).Trim().ToLowerInvariant();
+                visible.Add(new JournalEvent(
+                    item.Pass.Id,
+                    item.Local.ToString("HH:mm"),
+                    withdrawn,
+                    item.Pass.DoorKey?.Trim() ?? string.Empty,
+                    item.Pass.LocationKey?.Trim() ?? string.Empty,
+                    string.Empty,
+                    PassageRules.WithdrawnNote,
+                    item.Pass.HasPhoto));
+                continue;
+            }
+
             if (Is(item.Pass.Greeting, PassageRules.BreakClosedByExit) && Is(item.Pass.Direction, "return"))
             {
                 closedByExit = true;

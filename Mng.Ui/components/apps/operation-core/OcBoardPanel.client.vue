@@ -8,6 +8,7 @@ const OcBoardKanban = defineAsyncComponent(
 );
 import OcBoardDashboardLink from '@/components/apps/operation-core/OcBoardDashboardLink.vue';
 import OcBoardListFilters from '@/components/apps/operation-core/OcBoardListFilters.vue';
+import OcBoardColumnFilter from '@/components/apps/operation-core/OcBoardColumnFilter.vue';
 import type { OcBoardFilterColumn, OcBoardFilterKind } from '@/components/apps/operation-core/OcBoardListFilters.vue';
 import OcWorkItemFormDialog from '@/components/apps/operation-core/OcWorkItemFormDialog.vue';
 import OcSlaStatusChip from '@/components/apps/operation-core/OcSlaStatusChip.vue';
@@ -681,7 +682,17 @@ const page = ref(1);
 const itemsPerPage = ref(25);
 const sortBy = ref<{ key: string; order: 'asc' | 'desc' }[]>([]);
 const searchInput = ref('');
-const activeFilters = ref<OcBoardListFilter[]>([]);
+const advancedFilters = ref<OcBoardListFilter[]>([]);
+const columnFilters = ref<OcBoardListFilter[]>([]);
+const listFiltersRef = ref<InstanceType<typeof OcBoardListFilters> | null>(null);
+/** Sütun süzgeci aynı alanda gelişmiş koşulun yerine geçer. */
+const activeFilters = computed(() => {
+  const taken = new Set(columnFilters.value.map((row) => row.field));
+  return [
+    ...advancedFilters.value.filter((row) => !taken.has(row.field)),
+    ...columnFilters.value,
+  ];
+});
 const itemsPerPageOptions = [
   { value: 10, title: '10' },
   { value: 25, title: '25' },
@@ -691,6 +702,7 @@ const itemsPerPageOptions = [
 
 let lastSignature = '';
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
+let suppressFilterFetch = false;
 /** loadPage tamamlanana kadar v-data-table mount'unun eski listeyi tetiklemesini engeller. */
 const listBootstrapPending = ref(false);
 
@@ -699,13 +711,53 @@ function resetListUiState() {
   itemsPerPage.value = 25;
   sortBy.value = [];
   searchInput.value = '';
-  activeFilters.value = [];
+  suppressFilterFetch = true;
+  columnFilters.value = [];
+  advancedFilters.value = [];
+  listFiltersRef.value?.reset();
+  suppressFilterFetch = false;
   lastSignature = '';
   clearChildRows();
   if (searchTimer) {
     clearTimeout(searchTimer);
     searchTimer = null;
   }
+}
+
+function filtersForField(field: string): OcBoardListFilter[] {
+  return activeFilters.value.filter((row) => row.field === field);
+}
+
+function optionsForColumn(column: OcBoardFilterColumn): { value: string; title: string }[] {
+  if (column.kind === 'state') return stateFilterOptions.value;
+  if (column.kind === 'priority') return priorityFilterOptions.value;
+  if (column.kind === 'type') return typeFilterOptions.value;
+  if (column.kind === 'relation') return relationOptionsByKey.value[column.key] ?? [];
+  return [];
+}
+
+function publishFilters() {
+  page.value = 1;
+  void fetchList(true);
+}
+
+function onColumnFilterApply(field: string, next: OcBoardListFilter[]) {
+  columnFilters.value = [
+    ...columnFilters.value.filter((row) => row.field !== field),
+    ...next,
+  ];
+  const dropped = listFiltersRef.value?.dropField(field) ?? false;
+  if (!dropped) publishFilters();
+}
+
+function clearFieldFilter(field: string) {
+  columnFilters.value = columnFilters.value.filter((row) => row.field !== field);
+  const dropped = listFiltersRef.value?.dropField(field) ?? false;
+  if (!dropped) publishFilters();
+}
+
+function onColumnFilterOpen(column: OcBoardFilterColumn) {
+  if (column.kind === 'relation') void ensureRelationOptions();
 }
 
 function buildListRequest(): OcBoardListRequest {
@@ -743,10 +795,83 @@ function onListOptions(opts: { page: number; itemsPerPage: number; sortBy: { key
 }
 
 function onFiltersUpdate(filters: OcBoardListFilter[]) {
-  activeFilters.value = filters;
-  page.value = 1;
-  void fetchList(true);
+  const fields = new Set(filters.map((row) => row.field));
+  columnFilters.value = columnFilters.value.filter((row) => !fields.has(row.field));
+  advancedFilters.value = filters;
+  if (suppressFilterFetch) return;
+  publishFilters();
 }
+
+function filterValueTitle(field: string, id: string): string {
+  const column = filterableColumns.value.find((item) => item.key === field);
+  const options = column ? optionsForColumn(column) : [];
+  return options.find((option) => option.value === id)?.title || id;
+}
+
+function formatFilterBound(kind: OcBoardFilterKind, raw: string): string {
+  if (kind !== 'date') return raw;
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return raw;
+  return date.toLocaleString(locale.value || 'tr-TR');
+}
+
+function summarizeFilters(field: string, rows: OcBoardListFilter[]): string {
+  const kind = filterKind(field);
+  const byOp = new Map(rows.map((row) => [row.operator, row.value]));
+  const named = (raw: string) =>
+    raw
+      .split(',')
+      .map((id) => id.trim())
+      .filter((id) => id.length > 0)
+      .map((id) => filterValueTitle(field, id))
+      .join(', ');
+  if (
+    (kind === 'state' || kind === 'priority' || kind === 'type' || kind === 'relation' || kind === 'tags')
+    && byOp.has('in')
+  ) {
+    const raw = byOp.get('in') ?? '';
+    return kind === 'tags' ? raw : named(raw);
+  }
+  if (kind === 'person' && byOp.has('eq')) {
+    const id = byOp.get('eq') ?? '';
+    return boardPeople.value[id]?.name?.trim() || id;
+  }
+  if (kind === 'group') {
+    const raw = byOp.get('in') || byOp.get('eq') || '';
+    return raw
+      .split(',')
+      .map((id) => id.trim())
+      .filter((id) => id.length > 0)
+      .map((id) => boardGroups.value[id]?.name?.trim() || id)
+      .join(', ');
+  }
+  if (kind === 'date' || kind === 'number') {
+    const parts: string[] = [];
+    const from = byOp.get('gte') || byOp.get('gt');
+    const to = byOp.get('lte') || byOp.get('lt');
+    if (from) parts.push(formatFilterBound(kind, from));
+    if (to) parts.push(formatFilterBound(kind, to));
+    if (parts.length) return parts.join(' – ');
+  }
+  if (kind === 'text' && byOp.has('contains')) return byOp.get('contains') ?? '';
+  return rows
+    .map((row) => `${t(`operationCore.board.filters.operators.${row.operator}`)} ${row.value}`)
+    .join(', ');
+}
+
+const filterChips = computed(() => {
+  const grouped = new Map<string, OcBoardListFilter[]>();
+  for (const row of activeFilters.value) {
+    const list = grouped.get(row.field) ?? [];
+    list.push(row);
+    grouped.set(row.field, list);
+  }
+  return [...grouped.entries()].map(([field, rows]) => ({
+    field,
+    label: columnLabel(field),
+    summary: summarizeFilters(field, rows),
+  }));
+});
 
 watch(searchInput, () => {
   if (searchTimer) clearTimeout(searchTimer);
@@ -1190,6 +1315,7 @@ onUnmounted(() => {
             </v-btn>
             <OcBoardListFilters
               v-if="filterableColumns.length"
+              ref="listFiltersRef"
               :columns="filterableColumns"
               :state-options="stateFilterOptions"
               :priority-options="priorityFilterOptions"
@@ -1199,6 +1325,17 @@ onUnmounted(() => {
               @update:filters="onFiltersUpdate"
               @advanced-open="onFiltersPanelOpen"
             />
+            <v-chip
+              v-for="chip in filterChips"
+              :key="chip.field"
+              size="small"
+              variant="tonal"
+              color="primary"
+              closable
+              @click:close="clearFieldFilter(chip.field)"
+            >
+              {{ chip.label }}: {{ chip.summary }}
+            </v-chip>
             <v-spacer />
             <v-alert
               v-if="store.listError"
@@ -1227,6 +1364,28 @@ onUnmounted(() => {
           class="oc-board-list-table"
           @update:options="onListOptions"
         >
+          <template
+            v-for="col in filterableColumns"
+            :key="col.key"
+            #[`header.${col.key}`]="headerSlot"
+          >
+            <div class="v-data-table-header__content oc-list-header">
+              <span>{{ headerSlot.column.title }}</span>
+              <v-icon
+                v-if="headerSlot.column.sortable"
+                class="v-data-table-header__sort-icon"
+                :icon="headerSlot.getSortIcon(headerSlot.column)"
+              />
+              <OcBoardColumnFilter
+                :column="col"
+                :filters="filtersForField(col.key)"
+                :options="optionsForColumn(col)"
+                :tag-options="tagOptionsByKey[col.key] ?? []"
+                @apply="onColumnFilterApply(col.key, $event)"
+                @open="onColumnFilterOpen(col)"
+              />
+            </div>
+          </template>
           <template v-if="listColumnKeys.includes('key')" #item.key="{ item }">
             <span class="d-inline-flex align-center" :class="{ 'oc-list-child': item.depth === 1 }">
               <button
@@ -1505,6 +1664,10 @@ onUnmounted(() => {
 
 .oc-board-list-table :deep(table) > thead > tr > th:last-child {
   z-index: 2;
+}
+
+.oc-list-header {
+  gap: 2px;
 }
 
 .oc-board-panel__content {

@@ -1,100 +1,25 @@
 {
-  "accounts": [
+  "sources": [
     {
-      "name": "TEİAŞ",
-      "shortName": "TEIAS",
-      "status": "active",
-      "workspaceNames": ["TAS-TEI", "TEIAS-Yemekhane", "TEIAS-Turnike", "TEDAS"]
+      "name": "OSTİM OSB",
+      "kind": "osb"
     },
     {
-      "name": "DHMİ",
-      "shortName": "DHMI",
-      "status": "active",
-      "workspaceNames": ["TAS-DHMI"]
+      "name": "İvedik OSB",
+      "kind": "osb"
     },
     {
-      "name": "PTT",
-      "shortName": "PTT",
-      "status": "active",
-      "workspaceNames": ["WebPortal", "ERP"]
-    },
-    {
-      "name": "Çaykur",
-      "shortName": "CAYKUR",
-      "status": "active",
-      "workspaceNames": ["Caykur"]
-    },
-    {
-      "name": "Çevre, Şehircilik ve İklim Değişikliği Bakanlığı",
-      "shortName": "CSB",
-      "status": "active",
-      "workspaceNames": ["HEY", "Dev-TAKP"]
-    },
-    {
-      "name": "Gençlik ve Spor Bakanlığı",
-      "shortName": "GSB",
-      "status": "active",
-      "workspaceNames": ["Su Altı"]
+      "name": "Nova Danışmanlık",
+      "kind": "consultancy"
     }
   ],
-  "contacts": [
-    { "account": "TEIAS", "name": "Saha sorumlusu", "role": "TAS" },
-    { "account": "TEIAS", "name": "Yemekhane irtibat", "role": "Yemekhane" },
-    { "account": "DHMI", "name": "Saha sorumlusu", "role": "TAS" },
-    { "account": "PTT", "name": "Portal irtibat", "role": "WebPortal" }
-  ],
-  "opportunities": [
-    { "account": "TEIAS", "subject": "TAS-TEI", "stage": "need" },
-    { "account": "TEIAS", "subject": "TEIAS-Turnike", "stage": "proposal" },
-    { "account": "TEIAS", "subject": "TEDAS", "stage": "won" },
-    { "account": "DHMI", "subject": "TAS-DHMI", "stage": "first_meeting" },
-    { "account": "PTT", "subject": "WebPortal", "stage": "negotiation" },
-    { "account": "CSB", "subject": "HEY", "stage": "lost" },
-    { "account": "GSB", "subject": "Su Altı", "stage": "need" }
-  ],
-  "activities": [
+  "programs": [
     {
-      "account": "TEIAS",
-      "kind": "call",
-      "body": "TAS-TEI hattı için arandı.",
-      "contact": "Saha sorumlusu",
-      "opportunity": "TAS-TEI",
-      "daysAgo": 1,
-      "nextDays": 1
-    },
-    {
-      "account": "TEIAS",
-      "kind": "note",
-      "body": "Yemekhane çalışma alanı kartta duruyor.",
-      "daysAgo": 3
-    },
-    {
-      "account": "TEIAS",
-      "kind": "meeting",
-      "body": "Turnike için yerinde toplantı.",
-      "place": "TEİAŞ",
-      "contact": "Saha sorumlusu",
-      "attendees": ["Saha sorumlusu", "Yemekhane irtibat"],
-      "opportunity": "TEIAS-Turnike",
-      "daysAgo": 2
-    },
-    {
-      "account": "DHMI",
-      "kind": "meeting",
-      "body": "TAS-DHMI açılış toplantısı.",
-      "place": "DHMİ",
-      "contact": "Saha sorumlusu",
-      "attendees": ["Saha sorumlusu"],
-      "opportunity": "TAS-DHMI",
-      "daysAgo": 1
-    },
-    {
-      "account": "PTT",
-      "kind": "note",
-      "body": "WebPortal fırsatı açıldı.",
-      "contact": "Portal irtibat",
-      "opportunity": "WebPortal",
-      "daysAgo": 0
+      "name": "KOSGEB"
     }
-  ]
+  ],
+  "accounts": [],
+  "contacts": [],
+  "opportunities": [],
+  "activities": []
 }

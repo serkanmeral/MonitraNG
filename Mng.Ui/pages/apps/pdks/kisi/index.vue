@@ -16,6 +16,11 @@ type Passage = {
   mark: string;
   note: string;
   hasPhoto: boolean;
+  canAdjustReturn?: boolean;
+  returnMinutes?: number;
+  maxReturnMinutes?: number;
+  returnOpen?: boolean;
+  breakAt?: string;
 };
 type Day = {
   date: string;
@@ -46,6 +51,9 @@ const days = ref<Day[]>([]);
 const openDays = ref<Record<string, boolean>>({});
 const errorText = ref('');
 const loading = ref(false);
+const acting = ref(false);
+const adjust = ref<Passage | null>(null);
+const adjustMinutes = ref(1);
 
 const breadcrumbs = [
   { text: 'AnkaraBT', disabled: false, href: '/dashboards/analytical' },
@@ -187,6 +195,58 @@ function markNote(kind: string, direction: string) {
   return '';
 }
 
+function clock(value: Date) {
+  return new Intl.DateTimeFormat('tr-TR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: ZONE,
+  }).format(value);
+}
+
+function openAdjust(event: Passage) {
+  if (acting.value) return;
+  adjust.value = event;
+  adjustMinutes.value = Math.max(1, event.returnMinutes || event.maxReturnMinutes || 1);
+}
+
+function adjustPreview() {
+  const event = adjust.value;
+  if (!event?.breakAt) return '';
+  const max = event.maxReturnMinutes || 0;
+  if (event.returnOpen && adjustMinutes.value >= max) return clock(new Date());
+  return clock(new Date(new Date(event.breakAt).getTime() + adjustMinutes.value * 60000));
+}
+
+async function confirmAdjust() {
+  const event = adjust.value;
+  if (!event || !personId.value || acting.value) return;
+  const max = event.maxReturnMinutes || 0;
+  if (max >= 1 && (!Number.isInteger(adjustMinutes.value) || adjustMinutes.value < 1 || adjustMinutes.value > max)) {
+    errorText.value = 'Süre, sonraki geçişten ve şu andan ileriye yazılamaz.';
+    return;
+  }
+  const minutes = max >= 1 ? adjustMinutes.value : undefined;
+  acting.value = true;
+  errorText.value = '';
+  try {
+    await $fetch(`${gateway()}/extensions/api/v1/pdks/people/${encodeURIComponent(personId.value)}/breaks/${encodeURIComponent(event.id)}/return`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${auth.accessToken}` },
+      body: {
+        minutes,
+        useNow: event.returnOpen === true && (max < 1 || adjustMinutes.value >= max),
+      },
+    });
+    adjust.value = null;
+    await load();
+  } catch (error: unknown) {
+    errorText.value = messageOf(error) || 'Dönüş güncellenemedi.';
+  } finally {
+    acting.value = false;
+  }
+}
+
 function choose(start: string, end: string) {
   from.value = start;
   to.value = end;
@@ -314,12 +374,39 @@ onMounted(() => {
               {{ event.door }}<span v-if="event.location"> · {{ event.location }}</span>
             </div>
             <div v-if="event.note" class="text-body-2">{{ event.note }}</div>
+            <button v-if="event.canAdjustReturn" type="button" class="adjust" @click="openAdjust(event)">Dönüşü güncelle</button>
           </div>
         </div>
         </template>
       </v-card>
       <p v-if="!days.length && !loading" class="text-body-2 text-medium-emphasis">Bu aralıkta kayıt yok.</p>
     </div>
+
+    <v-dialog :model-value="adjust != null" max-width="440" @update:model-value="(open) => { if (!open) adjust = null }">
+      <v-card v-if="adjust" rounded="lg">
+        <v-card-title class="text-h6">Dönüşü güncelle</v-card-title>
+        <v-card-text>
+          <p>{{ name }} molası {{ adjust.time }} başladı.</p>
+          <v-text-field
+            v-if="(adjust.maxReturnMinutes || 0) >= 1"
+            v-model.number="adjustMinutes"
+            type="number"
+            :min="1"
+            :max="adjust.maxReturnMinutes"
+            label="Süre (dakika)"
+            density="comfortable"
+            hide-details
+            class="mb-3"
+          />
+          <p class="mb-0">Dönüş {{ adjustPreview() }} olarak yazılır.</p>
+        </v-card-text>
+        <v-card-actions class="px-4 pb-4">
+          <v-spacer />
+          <v-btn variant="text" :disabled="acting" @click="adjust = null">Vazgeç</v-btn>
+          <v-btn color="primary" variant="flat" :loading="acting" @click="confirmAdjust">Kaydet</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </div>
 </template>
 
@@ -381,6 +468,15 @@ onMounted(() => {
 }
 .time {
   font-variant-numeric: tabular-nums;
+}
+.adjust {
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgb(var(--v-theme-primary));
+  font: inherit;
+  cursor: pointer;
 }
 :global(.v-theme--dark) .legend.late-in,
 :global(.v-theme--dark) .event-line.late-in {

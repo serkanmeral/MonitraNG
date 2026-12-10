@@ -2,8 +2,22 @@
 import { computed, ref, watch } from 'vue';
 import DynamicFormField from '@/components/apps/automated-forms/DynamicFormField.vue';
 import CrmActivityCalendar from '@/components/apps/automated-forms/CrmActivityCalendar.vue';
+import LinkedDatasetDocuments from '@/components/apps/automated-forms/LinkedDatasetDocuments.vue';
+import DiFilePreviewDialog from '@/components/apps/document-intelligence/DiFilePreviewDialog.vue';
+import DiMarkdownPreviewDialog from '@/components/apps/document-intelligence/DiMarkdownPreviewDialog.vue';
+import DiResourceEditorDialog from '@/components/apps/document-intelligence/DiResourceEditorDialog.vue';
 import { useDatasetStore } from '@/stores/apps/dataset';
 import { fetchFromDataGateway } from '@/services/apiService';
+import {
+  diCreateFolder,
+  diDeleteResourceLink,
+  diDownloadResource,
+  diGetById,
+  diGetChildren,
+  diGetLinkedResourcesForDatasetRow,
+} from '@/services/documentIntelligenceService';
+import { DI_RESOURCE_TYPE, type DiLinkedResource, type DiResource } from '@/types/apps/documentIntelligence';
+import { isDiOfficeEditable } from '@/utils/diFilePreview';
 import { parseAfStaticSelectItems } from '@/utils/afFormFieldPresentation';
 import { formatTrDisplayDate } from '@/utils/trDisplayDate';
 import { PlusIcon, EditIcon, XIcon, CheckIcon } from 'vue-tabler-icons';
@@ -28,7 +42,17 @@ const props = defineProps<{
     allowWhen?: { field: string; equals: string };
     editWhen?: { field: string; equals: string };
     lockWithHeader?: boolean;
-    columns?: Array<{ field: string; title?: string; displayField?: string; format?: string }>;
+    columns?: Array<{
+      field: string;
+      title?: string;
+      displayField?: string;
+      format?: string;
+      chipColor?: string;
+      chipVariant?: 'tonal' | 'outlined' | 'flat';
+      colors?: Record<string, string>;
+      labelFields?: string[];
+      lookupDataset?: string;
+    }>;
     visibleFields?: string[];
     readonlyFields?: string[];
     groupOrder?: string[];
@@ -40,7 +64,16 @@ const props = defineProps<{
       hint?: string;
       showWhen?: { field: string; equals: string };
     }>;
-    relationFieldConfig?: Record<string, { idField?: string; displayField?: string; filterField?: string; filterFrom?: string }>;
+    relationFieldConfig?: Record<string, {
+      idField?: string;
+      displayField?: string;
+      filterField?: string;
+      filterFrom?: string;
+      filter?: string;
+      labelFields?: string[];
+      subtitleField?: string;
+      codeField?: string;
+    }>;
     minutes?: {
       whenField: string;
       whenValue: string;
@@ -61,6 +94,15 @@ const props = defineProps<{
     emptyText?: string;
     defaultsFromParent?: string[];
     userFields?: string[];
+    documents?: {
+      rootFolderId: string;
+      assetField: string;
+      assetLabelField: string;
+      slipLabelField: string;
+      idField: string;
+      title?: string;
+      hint?: string;
+    };
   };
 }>();
 
@@ -92,6 +134,19 @@ const dialogSaving = ref(false);
 const dialogLocked = ref(false);
 const vatRates = ref<Record<string, number>>({});
 const vatRatesReady = ref(false);
+const brandNames = ref<Record<string, string>>({});
+const lookupNames = ref<Record<string, Record<string, string>>>({});
+const deleteTarget = ref<any>(null);
+const deleteBusy = ref(false);
+const lineLinks = ref<Record<string, DiLinkedResource[]>>({});
+const linkBusyId = ref<string | null>(null);
+const linkPreviewBusyId = ref<string | null>(null);
+const linkFilePreviewOpen = ref(false);
+const linkFilePreviewResource = ref<DiResource | null>(null);
+const linkEditorOpen = ref(false);
+const linkEditorResource = ref<DiResource | null>(null);
+const linkMarkdownOpen = ref(false);
+const linkMarkdownResource = ref<DiResource | null>(null);
 
 const title = computed(() => textOf(props.config.title) || 'Kalemler');
 const addLabel = computed(() => textOf(props.config.addLabel) || 'Yeni kalem');
@@ -146,14 +201,39 @@ const editorFields = computed(() =>
   )
 );
 
+function relationId(value: unknown): string {
+  if (typeof value === 'string') return value.trim();
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const row = value as Record<string, unknown>;
+    return String(row.__dataId || row.dataId || row.id || '').trim();
+  }
+  return '';
+}
+
+function takenAssetIds(): string[] {
+  const current = dialogId.value || '';
+  return lines.value
+    .filter((row) => String(row?.__dataId || '') !== current)
+    .map((row) => relationId(row?.demirbasId))
+    .filter(Boolean);
+}
+
 function relationConfigFor(name: string) {
   const config = props.config.relationFieldConfig?.[name];
   if (!config) return undefined;
+  let next = config;
   const source = config.filterFrom;
   const field = config.filterField;
-  if (!source || !field) return config;
-  const value = String(dialogData.value?.[source] ?? '').trim();
-  return { ...config, filter: `${field}:eq:${value || '__none__'}` };
+  if (source && field) {
+    const value = String(dialogData.value?.[source] ?? '').trim();
+    next = { ...config, filter: `${field}:eq:${value || '__none__'}` };
+  }
+  if (name !== 'demirbasId') return next;
+  const taken = takenAssetIds();
+  if (!taken.length) return next;
+  const base = next.filter?.trim();
+  const exclude = `__dataId:nin:[${taken.join(',')}]`;
+  return { ...next, filter: base ? `${base},${exclude}` : exclude };
 }
 
 const editorForm = computed(() => ({
@@ -207,6 +287,126 @@ watch(
   { immediate: true }
 );
 
+watch(dialogOpen, (open) => {
+  if (!open) void loadLineLinks();
+});
+
+function linkLabel(item: DiLinkedResource): string {
+  return item.title?.trim() || item.name?.trim() || item.resourceId;
+}
+
+function linksFor(row: any): DiLinkedResource[] {
+  const id = String(row?.__dataId || '').trim();
+  return id ? lineLinks.value[id] || [] : [];
+}
+
+async function loadLineLinks() {
+  if (!props.config.documents) {
+    lineLinks.value = {};
+    return;
+  }
+  const dataset = props.config.dataset;
+  const entries = await Promise.all(
+    lines.value.map(async (row) => {
+      const id = String(row?.__dataId || '').trim();
+      if (!id) return ['', []] as const;
+      try {
+        const result = await diGetLinkedResourcesForDatasetRow(dataset, id);
+        return [id, result.items] as const;
+      } catch {
+        return [id, []] as const;
+      }
+    }),
+  );
+  const next: Record<string, DiLinkedResource[]> = {};
+  for (const [id, items] of entries) {
+    if (id) next[id] = [...items];
+  }
+  lineLinks.value = next;
+}
+
+async function viewLineLink(item: DiLinkedResource) {
+  const resourceId = item.resourceId?.trim();
+  if (!resourceId) return;
+  linkPreviewBusyId.value = item.linkId;
+  errorText.value = '';
+  try {
+    const resource = await diGetById(resourceId);
+    if (resource.type === DI_RESOURCE_TYPE.markdown) {
+      linkMarkdownResource.value = resource;
+      linkMarkdownOpen.value = true;
+      return;
+    }
+    if (resource.type === DI_RESOURCE_TYPE.file && isDiOfficeEditable(resource)) {
+      linkEditorResource.value = resource;
+      linkEditorOpen.value = true;
+      return;
+    }
+    linkFilePreviewResource.value = resource;
+    linkFilePreviewOpen.value = true;
+  } catch (error: any) {
+    errorText.value = error?.message || 'Belge açılamadı.';
+  } finally {
+    linkPreviewBusyId.value = null;
+  }
+}
+
+async function downloadLineLink(resource: DiResource) {
+  const { blob, fileName } = await diDownloadResource(resource.id, resource.fileName || resource.name);
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = fileName || resource.fileName || resource.name || 'dosya';
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
+async function removeLine(row: any) {
+  const id = String(row?.__dataId || '').trim();
+  if (!id || !canAdd.value) return;
+  deleteBusy.value = true;
+  errorText.value = '';
+  try {
+    for (const item of linksFor(row)) {
+      const linkId = item.linkId?.trim();
+      if (linkId) await diDeleteResourceLink(linkId);
+    }
+    await fetchFromDataGateway(
+      `/api/v1/data/${encodeURIComponent(props.config.dataset)}/${encodeURIComponent(id)}`,
+      'DELETE',
+    );
+    deleteTarget.value = null;
+    await loadLines();
+    emit('changed');
+  } catch (error: any) {
+    errorText.value = error?.message || 'Satır silinemedi.';
+  } finally {
+    deleteBusy.value = false;
+  }
+}
+
+async function unlinkLineDocument(row: any, item: DiLinkedResource) {
+  if (!canAdd.value) return;
+  const lineId = String(row?.__dataId || '').trim();
+  const linkId = item.linkId?.trim();
+  if (!lineId || !linkId) return;
+  linkBusyId.value = linkId;
+  errorText.value = '';
+  try {
+    await diDeleteResourceLink(linkId);
+    lineLinks.value = {
+      ...lineLinks.value,
+      [lineId]: (lineLinks.value[lineId] || []).filter((link) => link.linkId !== linkId),
+    };
+  } catch (error: any) {
+    errorText.value = error?.message || 'Belge bağı kaldırılamadı.';
+  } finally {
+    linkBusyId.value = null;
+  }
+}
+
 function rowsOf(payload: any): any[] {
   if (Array.isArray(payload)) return payload;
   if (Array.isArray(payload?.data)) return payload.data;
@@ -227,6 +427,14 @@ async function loadLines() {
       `/api/v1/data/${encodeURIComponent(props.config.dataset)}` +
       `?skip=0&limit=100&expand=true&filter=${encodeURIComponent(filter)}`;
     lines.value = rowsOf(await fetchFromDataGateway(url, 'GET'));
+    if ((props.config.columns || []).some((column) => column.labelFields?.includes('markaId'))) {
+      await loadBrandNames();
+    }
+    const lookupDatasets = [...new Set(
+      (props.config.columns || []).map((column) => column.lookupDataset).filter(Boolean),
+    )] as string[];
+    await Promise.all(lookupDatasets.map((name) => loadLookupNames(name)));
+    await loadLineLinks();
   } catch (error: any) {
     errorText.value = error?.message || 'Kalemler yüklenemedi.';
     lines.value = [];
@@ -262,9 +470,71 @@ const sharedRejectReason = computed(() => {
 
 watch(sharedRejectReason, (text) => emit('sharedReason', text), { immediate: true });
 
-function cellText(row: any, column: { field: string; displayField?: string; format?: string }) {
+async function loadLookupNames(datasetName: string) {
+  if (lookupNames.value[datasetName]) return;
+  const rows = rowsOf(
+    await fetchFromDataGateway(`/api/v1/data/${encodeURIComponent(datasetName)}?limit=500&expand=false`, 'GET'),
+  );
+  const map: Record<string, string> = {};
+  for (const row of rows) {
+    const id = String(row?.__dataId || row?.dataId || '').trim();
+    const name = String(row?.ad || row?.name || row?.unvan || row?.kod || '').trim();
+    if (id && name) map[id] = name;
+  }
+  lookupNames.value = { ...lookupNames.value, [datasetName]: map };
+}
+
+function cellRaw(row: any, field: string): unknown {
+  if (!field.includes('.')) return row?.[field];
+  let current: unknown = row;
+  for (const part of field.split('.')) {
+    if (!current || typeof current !== 'object') return undefined;
+    current = (current as Record<string, unknown>)[part];
+  }
+  return current;
+}
+
+async function loadBrandNames() {
+  if (Object.keys(brandNames.value).length) return;
+  const rows = rowsOf(await fetchFromDataGateway('/api/v1/data/zimmet_markalar?limit=500&expand=false', 'GET'));
+  const map: Record<string, string> = {};
+  for (const row of rows) {
+    const id = String(row?.__dataId || row?.dataId || '').trim();
+    const name = String(row?.ad || '').trim();
+    if (id && name) map[id] = name;
+  }
+  brandNames.value = map;
+}
+
+function relationPart(value: unknown): string {
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (!text) return '';
+    if (brandNames.value[text]) return brandNames.value[text];
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(text)) return '';
+    if (/^[a-f0-9]{24}$/i.test(text)) return '';
+    return text;
+  }
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const row = value as Record<string, unknown>;
+    for (const key of ['ad', 'name', 'unvan', 'title']) {
+      if (typeof row[key] === 'string' && row[key].trim()) return row[key].trim();
+    }
+  }
+  return '';
+}
+
+function cellText(row: any, column: { field: string; displayField?: string; format?: string; labelFields?: string[]; lookupDataset?: string }) {
   const field = fieldByName(column.field);
-  const value = row?.[column.field];
+  const value = cellRaw(row, column.field);
+  if (column.lookupDataset) {
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      const named = (value as Record<string, unknown>).ad || (value as Record<string, unknown>).name;
+      return named ? String(named) : '—';
+    }
+    const id = typeof value === 'string' ? value.trim() : '';
+    return (id && lookupNames.value[column.lookupDataset]?.[id]) || '—';
+  }
   if (value == null || value === '') return '—';
   if (column.format === 'currency' || field?.fieldType === 'number') {
     const number = Number(value);
@@ -283,11 +553,29 @@ function cellText(row: any, column: { field: string; displayField?: string; form
     return text || '—';
   }
   if (typeof value === 'object' && !Array.isArray(value)) {
+    if (column.labelFields?.length) {
+      const text = column.labelFields.map((name) => relationPart(value[name])).filter(Boolean).join(' ');
+      if (text) return text;
+    }
     const display = column.displayField || 'ad';
     return String(value[display] || value.ad || value.no || value.__dataId || '—');
   }
   const text = String(value);
   return /<[a-z][\s\S]*>/i.test(text) ? (ocRichTextToPlainText(text) || '—') : text;
+}
+
+function choiceChip(row: any, column: { field: string; colors?: Record<string, string> }) {
+  const value = cellRaw(row, column.field);
+  if (value == null || value === '') return null;
+  const code = String(value);
+  const field = fieldByName(column.field);
+  const match = field?.fieldType === 'select'
+    ? parseAfStaticSelectItems(field).find((item) => item.value === code)
+    : undefined;
+  const label = match
+    ? getOptionLabel(props.config.dataset, column.field, match.value, match.label)
+    : code;
+  return { label, color: column.colors?.[code] || 'primary' };
 }
 
 function fileItems(row: any, column: { field: string; format?: string }) {
@@ -430,9 +718,9 @@ function openCreate(at?: string) {
   loadVatRates();
 }
 
-function openLine(row: any) {
+function openLine(row: any, viewOnly = false) {
   const rule = props.config.editWhen;
-  dialogLocked.value = !!props.locked || headerClosed() || (!!rule?.field && String(row?.[rule.field] ?? '') !== String(rule.equals ?? ''));
+  dialogLocked.value = viewOnly || !!props.locked || headerClosed() || (!!rule?.field && String(row?.[rule.field] ?? '') !== String(rule.equals ?? ''));
   dialogMode.value = 'edit';
   dialogId.value = row.__dataId;
   dialogError.value = '';
@@ -445,6 +733,7 @@ function openLine(row: any) {
   if (pageField) data[pageField] = row[pageField] ?? null;
   openedAt.value = String(row?.occurredAt || '');
   openedPostpone.value = Number(row?.postponeCount) || 0;
+  if (fieldByName('fizikiDurum') && (data.fizikiDurum == null || data.fizikiDurum === '')) data.fizikiDurum = 'saglam';
   dialogData.value = data;
   dialogOpen.value = true;
   if (!dialogLocked.value) loadVatRates();
@@ -524,6 +813,32 @@ function isReadonly(name: string) {
   return dialogLocked.value || (props.config.readonlyFields || []).includes(name);
 }
 
+const captureLines = computed(() => {
+  const documents = props.config.documents;
+  if (!documents || !dialogOpen.value || !dialogId.value) return [] as { label: string; value: string }[];
+  const row = lines.value.find((item) => String(item?.__dataId || '') === dialogId.value);
+  if (!row) return [];
+  const result: { label: string; value: string }[] = [];
+  const typeColumn = (props.config.columns || []).find((column) => column.field.endsWith('urunGrubuId'));
+  if (typeColumn) {
+    const typeName = cellText(row, typeColumn);
+    if (typeName && typeName !== '—') result.push({ label: 'Ürün türü', value: typeName });
+  }
+  const asset = row[documents.assetField];
+  if (asset && typeof asset === 'object') {
+    const record = asset as Record<string, unknown>;
+    const name = [relationPart(record.markaId), typeof record.model === 'string' ? record.model.trim() : ''].filter(Boolean).join(' ');
+    if (name) result.push({ label: 'Demirbaş', value: name });
+    const serial = typeof record.seriNo === 'string' ? record.seriNo.trim() : '';
+    if (serial) result.push({ label: 'Seri no', value: serial });
+    const assetNo = typeof record[documents.assetLabelField] === 'string' ? record[documents.assetLabelField].trim() : '';
+    if (assetNo) result.push({ label: 'Demirbaş no', value: assetNo });
+  }
+  const slipNo = textValue(props.header?.[documents.slipLabelField]);
+  if (slipNo) result.push({ label: 'Fiş no', value: slipNo });
+  return result;
+});
+
 function textValue(value: unknown): string {
   if (typeof value === 'string') return value.trim();
   if (value && typeof value === 'object') {
@@ -553,8 +868,73 @@ function minutesIdOf(row: any): string {
   return textValue(row?.[props.config.minutes?.pageField || '']);
 }
 
+async function childFolder(parentId: string, name: string): Promise<string> {
+  const listed = await diGetChildren(parentId, { limit: 500 });
+  const found = listed.items.find(
+    (item) => item.type === DI_RESOURCE_TYPE.folder && item.name === name,
+  );
+  if (found?.id) return found.id;
+  const created = await diCreateFolder({ name, parentId });
+  if (!created.id) throw new Error('Klasör açılmadı.');
+  return created.id;
+}
+
+async function prepareLineFolder(): Promise<string | null> {
+  const documents = props.config.documents;
+  const lineId = dialogId.value?.trim();
+  if (!documents?.rootFolderId || !lineId) return null;
+  const stored = String(dialogData.value[documents.idField] || '').trim();
+  if (stored) {
+    try {
+      await diGetById(stored);
+      return stored;
+    } catch {
+      // The stored folder is gone. Open it again.
+    }
+  }
+  const assetId = textValue(dialogData.value[documents.assetField]);
+  const slipNo = textValue(props.header?.[documents.slipLabelField]);
+  if (!assetId || !slipNo) throw new Error('Belge klasörü için demirbaş ve fiş numarası gerekir.');
+  const asset = await fetchFromDataGateway(
+    `/api/v1/data/zimmet_demirbaslar/${encodeURIComponent(assetId)}?expand=false`,
+    'GET',
+  );
+  const assetRow = (Array.isArray(asset) ? asset[0] : asset) as Record<string, unknown>;
+  const nested = assetRow?.data && typeof assetRow.data === 'object' ? assetRow.data as Record<string, unknown> : assetRow;
+  const assetNo = textValue(nested?.[documents.assetLabelField]);
+  if (!assetNo) throw new Error('Demirbaş numarası okunamadı.');
+  const assetFolder = await childFolder(documents.rootFolderId, assetNo);
+  const slipFolder = await childFolder(assetFolder, slipNo);
+  await fetchFromDataGateway(
+    `/api/v1/data/${encodeURIComponent(props.config.dataset)}/${encodeURIComponent(lineId)}`,
+    'PUT',
+    { [documents.idField]: slipFolder },
+  );
+  dialogData.value[documents.idField] = slipFolder;
+  return slipFolder;
+}
+
 async function saveLine() {
   if (dialogLocked.value) return;
+  if (fieldByName('fizikiDurum')) {
+    const condition = String(dialogData.value.fizikiDurum || '').trim();
+    if (!condition) {
+      dialogError.value = 'Fiziki durum seçin.';
+      return;
+    }
+    const note = ocRichTextToPlainText(String(dialogData.value.durumNotu || ''));
+    if ((condition === 'hasarli' || condition === 'eksik') && !note) {
+      dialogError.value = 'Hasarlı veya eksik parçada durum notu yazın.';
+      return;
+    }
+  }
+  if (fieldByName('demirbasId')) {
+    const assetId = relationId(dialogData.value.demirbasId);
+    if (assetId && takenAssetIds().includes(assetId)) {
+      dialogError.value = 'Bu demirbaş fişte zaten var.';
+      return;
+    }
+  }
   dialogSaving.value = true;
   dialogError.value = '';
   try {
@@ -646,7 +1026,7 @@ async function saveLine() {
     </v-card-title>
     <v-card-text class="pt-0">
       <p v-if="!canAdd" class="text-body-2 text-medium-emphasis mb-3">
-        Bu masraf taslak değil. Kalemler burada görünür. Yeni kalem taslak masrafa eklenir.
+        Bu kayıt taslak değil. Satırlar burada görünür. Yeni satır yalnızca taslakken eklenir.
       </p>
       <v-alert v-if="errorText" type="error" variant="tonal" density="compact" class="mb-3">{{ errorText }}</v-alert>
       <div v-if="loading" class="text-body-2">Kalemler yükleniyor.</div>
@@ -694,6 +1074,7 @@ async function saveLine() {
         <thead>
           <tr>
             <th v-for="column in config.columns || []" :key="column.field">{{ textOf(column.title) || column.field }}</th>
+            <th v-if="config.documents">{{ config.documents.title || 'Bağlı belgeler' }}</th>
             <th class="text-right">İşlem</th>
           </tr>
         </thead>
@@ -732,11 +1113,75 @@ async function saveLine() {
                 <span v-if="!rejectText(row)" class="text-medium-emphasis">—</span>
                 <span v-else class="d-inline-block text-truncate" style="max-width: 220px" :title="rejectText(row)">{{ rejectText(row) }}</span>
               </template>
+              <template v-else-if="column.format === 'choiceChip'">
+                <span v-if="!choiceChip(row, column)" class="text-medium-emphasis">—</span>
+                <v-chip v-else size="small" variant="tonal" :color="choiceChip(row, column)!.color">
+                  {{ choiceChip(row, column)!.label }}
+                </v-chip>
+              </template>
+              <template v-else-if="column.format === 'chip'">
+                <span v-if="cellText(row, column) === '—'" class="text-medium-emphasis">—</span>
+                <v-chip
+                  v-else
+                  size="small"
+                  :variant="column.chipVariant || 'tonal'"
+                  :color="column.chipColor || 'primary'"
+                >
+                  {{ cellText(row, column) }}
+                </v-chip>
+              </template>
+              <template v-else-if="column.format === 'truncate'">
+                <span
+                  class="d-inline-block text-truncate align-bottom"
+                  style="max-width: 220px"
+                  :title="cellText(row, column)"
+                >{{ cellText(row, column) }}</span>
+              </template>
               <template v-else>{{ cellText(row, column) }}</template>
             </td>
-            <td class="text-right">
-              <v-btn icon size="small" variant="text" :title="canAdd ? 'Düzenle' : 'Aç'" @click="openLine(row)">
+            <td v-if="config.documents">
+              <span v-if="!linksFor(row).length" class="text-medium-emphasis">—</span>
+              <div v-else class="d-flex flex-wrap ga-1 py-1">
+                <v-chip
+                  v-for="item in linksFor(row)"
+                  :key="item.linkId"
+                  size="small"
+                  variant="tonal"
+                  color="primary"
+                  :closable="canAdd"
+                  close-icon="mdi-link-variant-off"
+                  @click:close="unlinkLineDocument(row, item)"
+                >
+                  <template #prepend>
+                    <v-progress-circular
+                      v-if="linkPreviewBusyId === item.linkId || linkBusyId === item.linkId"
+                      indeterminate
+                      size="14"
+                      width="2"
+                      class="mr-1"
+                    />
+                    <v-icon
+                      v-else
+                      icon="mdi-eye-outline"
+                      size="16"
+                      class="mr-1"
+                      title="Görüntüle"
+                      @click.stop="viewLineLink(item)"
+                    />
+                  </template>
+                  <span class="text-truncate" style="max-width: 160px" title="Görüntüle" @click.stop="viewLineLink(item)">{{ linkLabel(item) }}</span>
+                </v-chip>
+              </div>
+            </td>
+            <td class="text-right text-no-wrap">
+              <v-btn icon size="small" variant="text" title="Görüntüle" @click="openLine(row, true)">
+                <v-icon icon="mdi-eye-outline" size="18" />
+              </v-btn>
+              <v-btn v-if="canAdd" icon size="small" variant="text" title="Düzenle" @click="openLine(row)">
                 <EditIcon size="18" />
+              </v-btn>
+              <v-btn v-if="canAdd" icon size="small" variant="text" color="error" title="Sil" @click="deleteTarget = row">
+                <v-icon icon="mdi-delete-outline" size="18" />
               </v-btn>
             </td>
           </tr>
@@ -752,7 +1197,7 @@ async function saveLine() {
       </v-card-title>
       <v-card-text class="pa-5">
         <v-alert v-if="dialogLocked" type="info" variant="tonal" density="compact" class="mb-4">
-          Bu kalem taslak değil. Onaydayken kalem değişmez.
+          Bu satır kilitli. Taslak olmayan kayıtta satır değişmez.
         </v-alert>
         <v-alert v-if="dialogError" type="error" variant="tonal" density="compact" class="mb-4">{{ dialogError }}</v-alert>
         <div v-for="group in editorGroups" :key="group.name || 'alan'" class="mb-2">
@@ -790,6 +1235,25 @@ async function saveLine() {
             </v-col>
           </v-row>
         </div>
+        <v-card
+          v-if="config.documents && dialogMode === 'edit' && dialogId"
+          variant="outlined"
+          class="mt-4"
+          rounded="lg"
+        >
+          <v-card-title class="text-subtitle-1">{{ config.documents.title || 'Bağlı belgeler' }}</v-card-title>
+          <v-card-text>
+            <LinkedDatasetDocuments
+              :dataset-name="config.dataset"
+              :data-id="dialogId"
+              :can-edit="!dialogLocked"
+              :hint="config.documents.hint || ''"
+              :root-folder-id="config.documents.rootFolderId"
+              :prepare-root="prepareLineFolder"
+              :capture-lines="captureLines"
+            />
+          </v-card-text>
+        </v-card>
       </v-card-text>
       <v-card-actions class="pa-4">
         <v-spacer />
@@ -804,6 +1268,26 @@ async function saveLine() {
       </v-card-actions>
     </v-card>
   </v-dialog>
+  <v-dialog v-model="deleteTarget" max-width="420">
+    <v-card rounded="lg">
+      <v-card-title class="text-h6">Satır silinsin mi?</v-card-title>
+      <v-card-text>
+        Demirbaş depoda kalır. Satırdaki belge bağları kalkar; dosyalar kütüphanede durur.
+      </v-card-text>
+      <v-card-actions class="pa-4">
+        <v-spacer />
+        <v-btn variant="text" :disabled="deleteBusy" @click="deleteTarget = null">Vazgeç</v-btn>
+        <v-btn color="error" variant="flat" :loading="deleteBusy" @click="removeLine(deleteTarget)">Sil</v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
+  <DiFilePreviewDialog
+    v-model="linkFilePreviewOpen"
+    :resource="linkFilePreviewResource"
+    @download="downloadLineLink"
+  />
+  <DiMarkdownPreviewDialog v-model="linkMarkdownOpen" :resource="linkMarkdownResource" />
+  <DiResourceEditorDialog v-model="linkEditorOpen" :resource="linkEditorResource" />
 </template>
 
 <style scoped>

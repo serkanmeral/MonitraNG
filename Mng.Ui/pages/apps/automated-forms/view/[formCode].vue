@@ -2,6 +2,8 @@
 import { ref, onMounted, onBeforeUnmount, computed, watch, nextTick, inject, type Ref } from 'vue';
 import BaseBreadcrumb from '@/components/shared/BaseBreadcrumb.vue';
 import DynamicFormField from '@/components/apps/automated-forms/DynamicFormField.vue';
+import AfListExpandPanel from '@/components/apps/automated-forms/AfListExpandPanel.vue';
+import OcRichTextEditor from '@/components/apps/operation-core/OcRichTextEditor.client.vue';
 import AfListFilters from '@/components/apps/automated-forms/AfListFilters.vue';
 import MngDirectoryPickerField from '@/components/shared/directory/MngDirectoryPickerField.vue';
 import {
@@ -9,7 +11,9 @@ import {
   resolveAfFilterKind,
   type AfFilterColumn,
   type AfListFilter,
+  type AfListFilterKind,
 } from '@/utils/afListFilters';
+import { searchFieldKey, slipFilterFromSearch, type AfListSearchField } from '@/utils/afListSearch';
 import { isFieldVisibleForValues, parseAfStaticSelectItems } from '@/utils/afFormFieldPresentation';
 import { ocListDatasetPage } from '@/services/operationCoreService';
 import { useAutomatedFormsStore, type AfDataAction } from '@/stores/apps/automatedForms';
@@ -44,9 +48,15 @@ import ReportingRunnerView from '@/components/apps/reporting/ReportingRunnerView
 import LinkedDatasetDocuments from '@/components/apps/automated-forms/LinkedDatasetDocuments.vue';
 import AfRecordLines from '@/components/apps/automated-forms/AfRecordLines.vue';
 import { stockEnvanterGiris } from '@/composables/useEnvanterGirisStock';
+import { deliverEnvanterTeslim } from '@/composables/useEnvanterTeslim';
+import { loadEnvanterAyarlar, seesAllEnvanterRecords } from '@/composables/useEnvanterAyarlar';
+import { userHasManagerRole } from '@/utils/authRoles';
 import AfEmbeddedDatasetList, { type AfEmbeddedListState } from '@/components/apps/automated-forms/AfEmbeddedDatasetList.vue';
 import CrmRecordLibrary from '@/components/apps/automated-forms/CrmRecordLibrary.vue';
 import AfApprovalDialog from '@/components/apps/automated-forms/AfApprovalDialog.vue';
+import EnvanterImzaDialog from '@/components/apps/automated-forms/EnvanterImzaDialog.vue';
+import EnvanterTutanakDialog from '@/components/apps/automated-forms/EnvanterTutanakDialog.vue';
+import AfSlipTutanakChip from '@/components/apps/automated-forms/AfSlipTutanakChip.vue';
 import AfPaymentDialog from '@/components/apps/automated-forms/AfPaymentDialog.vue';
 import { REPORTING_EMBED_SHARE_PATH } from '@/utils/reportingShareLink';
 import { formatTrDisplayDate } from '@/utils/trDisplayDate';
@@ -111,6 +121,16 @@ const errorMessage = ref('');
 const actionMessage = ref('');
 const actionRunning = ref(false);
 const actionDialogOpen = ref(false);
+const tutanakOpen = ref(false);
+const tutanakSlipId = ref('');
+const imzaOpen = ref(false);
+const imzaSlipId = ref('');
+const imzaRole = ref<'teslim_eden' | 'teslim_alan' | ''>('');
+const verifyOpen = ref(false);
+const verifyLoading = ref(false);
+const verifyStatus = ref('');
+const verifyMessage = ref('');
+const verifyCode = ref('');
 const actionDialog = ref<AfDataAction | null>(null);
 const actionDialogLoading = ref(false);
 const actionDialogDescription = ref('');
@@ -128,6 +148,8 @@ const actionDialogScheduleError = ref('');
 const actionDialogError = ref('');
 const actionDialogResult = ref('');
 const actionDialogRanAt = ref('');
+const actionDialogNote = ref('');
+const expandedRowIds = ref<string[]>([]);
 
 // Data items (for list view)
 const dataItems = ref<any[]>([]);
@@ -142,6 +164,7 @@ const tableOptions = ref({
 // Liste filtreleri (gelişmiş — yalnızca filterable sütunlar)
 const activeListFilters = ref<AfListFilter[]>([]);
 const mineOnly = ref(false);
+const teslimScopeLocked = ref(false);
 const relationFilterOptions = ref<Record<string, { value: string; title: string }[]>>({});
 /** Liste relation sütunları: fieldName → (__dataId → görünen etiket) */
 const relationListLabelCache = ref<Record<string, Record<string, string>>>({});
@@ -314,8 +337,10 @@ const loadForm = async () => {
     applyDefaultListFilters();
     if (!embed) await applyHubRouteQuery();
 
-    listPresentation.value = embed?.presentation || afListPresentation(loadedForm.listConfig);
+    const presentation = embed?.presentation || afListPresentation(loadedForm.listConfig);
+    listPresentation.value = loadedForm.listConfig?.hideCards && presentation === 'cards' ? 'table' : presentation;
     mineOnly.value = typeof embed?.mine === 'boolean' ? embed.mine : mineOnlyFromRoute(loadedForm);
+    await applyTeslimScope();
     const defaultSortBy = loadedForm.listConfig?.defaultSortBy;
     if (defaultSortBy && tableOptions.value.sortBy.length === 0) {
       tableOptions.value.sortBy = [{
@@ -339,8 +364,60 @@ const loadForm = async () => {
   }
 };
 
+function searchFilterColumn(field: AfListSearchField): AfFilterColumn | null {
+  const key = searchFieldKey(field);
+  const source = field.source || (key === '__tutanak' ? 'tutanak' : 'slip');
+  if (source === 'tutanak') {
+    return {
+      key,
+      label: field.title || 'Tutanak',
+      kind: 'select',
+      operators: field.operators || ['eq'],
+      selectItems: (field.items || [{ value: 'var', label: 'Var' }, { value: 'yok', label: 'Yok' }])
+        .map((item) => ({ value: item.value, title: item.label })),
+    };
+  }
+  if (source === 'slip') {
+    const datasetField = dataset.value?.fields?.find((item: { name: string }) => item.name === field.field);
+    if (!datasetField || !form.value) return null;
+    const kind = resolveAfFilterKind(datasetField.fieldType);
+    const entry: AfFilterColumn = {
+      key,
+      label: field.title || getFieldLabel(datasetField.name, datasetField, form.value, form.value.datasetName),
+      kind,
+      operators: field.operators,
+    };
+    if (kind === 'select') {
+      entry.selectItems = parseAfStaticSelectItems(datasetField).map((item) => ({
+        value: item.value,
+        title: getOptionLabel(form.value!.datasetName, datasetField.name, item.value, item.label),
+      }));
+    }
+    return entry;
+  }
+  const kind = (field.source === 'line' || field.source === 'asset')
+    ? ((field.items?.length ? 'select' : field.dataset ? 'relation' : 'text') as AfListFilterKind)
+    : 'text';
+  return {
+    key,
+    label: field.title || field.field,
+    kind,
+    operators: field.operators,
+    relationDataset: field.dataset,
+    displayField: field.displayField || 'ad',
+    selectItems: field.items?.map((item) => ({ value: item.value, title: item.label })),
+  };
+}
+
 const filterableColumns = computed<AfFilterColumn[]>(() => {
   if (!dataset.value?.fields || !form.value) return [];
+
+  const searchFields = form.value.listConfig?.search?.fields;
+  if (searchFields?.length) {
+    return searchFields
+      .map((field) => searchFilterColumn(field))
+      .filter((column): column is AfFilterColumn => Boolean(column));
+  }
 
   const columnConfigs = form.value.listConfig?.columns || [];
   const cols: AfFilterColumn[] = [];
@@ -387,13 +464,13 @@ async function loadFilterLookupOptions() {
 
   for (const col of filterableColumns.value) {
     const field = dataset.value.fields.find((f: { name: string }) => f.name === col.key);
-    if (!field) continue;
-
-    if (col.kind === 'relation' && field.relationDataset) {
+    const relationDataset = col.relationDataset || field?.relationDataset;
+    if (!field && !relationDataset) continue;
+    if (col.kind === 'relation' && relationDataset) {
       const idField = relationConfig[col.key]?.idField || '__dataId';
-      const displayField = relationConfig[col.key]?.displayField || 'unvan';
+      const displayField = relationConfig[col.key]?.displayField || col.displayField || 'ad';
       try {
-        const result = await ocListDatasetPage(field.relationDataset, { limit: 200 });
+        const result = await ocListDatasetPage(relationDataset, { limit: 500 });
         nextRelation[col.key] = result.items
           .map((row) => {
             if (!row || typeof row !== 'object') return null;
@@ -492,6 +569,7 @@ function personKey(value: any): string {
 }
 
 function mineFieldNames(config = form.value): string[] {
+  if (teslimScopeLocked.value) return ['personelId', 'teslimEdenId'];
   const mine = config?.listConfig?.mine;
   const listed = Array.isArray(mine?.fields)
     ? mine.fields.map((item: unknown) => String(item ?? '').trim()).filter(Boolean)
@@ -828,6 +906,7 @@ const selectedRow = computed(() => {
 });
 
 function actionAllowed(action: AfDataAction) {
+  if (form.value?.listConfig?.selection === 'none') return false;
   if (form.value?.listConfig?.selection !== 'single') return true;
   const row = selectedRow.value;
   if (!row) return false;
@@ -909,7 +988,22 @@ function setAccountKind(value: string | null) {
   onListFiltersUpdate(next);
 }
 
+async function applyTeslimScope() {
+  teslimScopeLocked.value = false;
+  if (form.value?.datasetName !== 'zimmet_teslim_fisleri') return;
+  if (userHasManagerRole(authStore.userInfo)) return;
+  try {
+    const settings = await loadEnvanterAyarlar();
+    if (seesAllEnvanterRecords(settings.groups)) return;
+  } catch (scopeError) {
+    console.error('Teslim gorunurlugu okunamadi', scopeError);
+  }
+  teslimScopeLocked.value = true;
+  mineOnly.value = true;
+}
+
 function toggleMine() {
+  if (teslimScopeLocked.value) return;
   mineOnly.value = !mineOnly.value;
   if (tableOptions.value.page !== 1) tableOptions.value.page = 1;
   fetchDataItems();
@@ -929,6 +1023,23 @@ const buildFilterString = (): string => {
   return afListFiltersToQueryString(filters);
 };
 
+async function resolveListFilter(): Promise<string> {
+  const search = form.value?.listConfig?.search;
+  const datasetName = form.value?.datasetName || '';
+  if (!search?.fields?.length || !datasetName) return buildFilterString();
+  const locked = embeddedList?.value?.filters || [];
+  const filters = [
+    ...locked,
+    ...activeListFilters.value.filter((item) => !locked.some((lock) => lock.field === item.field)),
+  ];
+  const fields = mineFieldNames();
+  const personId = currentPersonId();
+  if (mineOnly.value && fields.length === 1 && personId && !filters.some((item) => item.field === fields[0])) {
+    filters.push({ field: fields[0], operator: 'eq', value: personId });
+  }
+  return slipFilterFromSearch(filters, search, datasetName);
+}
+
 // Fetch data items from dataset
 function searchableText(value: unknown): string {
   if (typeof value === 'string' || typeof value === 'number') return String(value);
@@ -942,6 +1053,7 @@ function searchableText(value: unknown): string {
 function rowMatchesListFilter(row: any, filter: AfListFilter): boolean {
   const raw = row?.[filter.field];
   const expected = String(filter.value ?? '');
+  if (filter.field.includes('.') || filter.field === '__tutanak' || filter.field === '__imza') return true;
   if (filter.field === 'mailStatus' && expected === '__none__') {
     return raw == null || raw === '';
   }
@@ -1066,7 +1178,7 @@ const fetchDataItems = async () => {
     }
     
     // Add filter if available
-    const filterString = buildFilterString();
+    const filterString = await resolveListFilter();
     if (filterString) {
       queryParams.append('filter', filterString);
     }
@@ -1144,6 +1256,151 @@ const fetchDataItems = async () => {
 function rowDataId(row: any): string {
   return String(row?.__dataId || row?.dataId || row?.id || '');
 }
+
+const slipTutanak = ref<Record<string, { resourceId: string; name: string }>>({});
+const slipImza = ref<Record<string, { resourceId: string; name: string }>>({});
+const slipSignRoles = ref<Record<string, { eden: boolean; alan: boolean }>>({});
+let slipTutanakGeneration = 0;
+
+function slipDocOf(item: any, key: string) {
+  const id = rowDataId(rowRecord(item));
+  if (key === '__imza') return slipImza.value[id] || null;
+  return slipTutanak.value[id] || null;
+}
+
+function openImza(item: any, role: 'teslim_eden' | 'teslim_alan') {
+  imzaSlipId.value = rowDataId(rowRecord(item));
+  imzaRole.value = role;
+  imzaOpen.value = true;
+}
+
+function slipHasDeliverAction(item: any) {
+  return dataActions.value.some((action) => rowMatches(rowRecord(item), action.when));
+}
+
+function slipHasSignatureActions(item: any) {
+  return canSignRole(item, 'teslim_eden')
+    || canSignRole(item, 'teslim_alan')
+    || Boolean(slipImza.value[rowDataId(rowRecord(item))]);
+}
+
+function slipHasRecordActions(item: any) {
+  return (canUpdate.value && rowMatches(rowRecord(item), form.value?.listConfig?.editWhen)) || Boolean(canDelete.value);
+}
+
+async function verifySignature(item: any) {
+  const slipId = rowDataId(rowRecord(item));
+  verifyOpen.value = true;
+  verifyLoading.value = true;
+  verifyStatus.value = '';
+  verifyMessage.value = '';
+  verifyCode.value = '';
+  try {
+    const result = await $fetch<{ status?: string; message?: string; code?: string }>(
+      `/api/sign/verify?slipId=${encodeURIComponent(slipId)}`,
+    );
+    verifyStatus.value = String(result?.status || '');
+    verifyMessage.value = String(result?.message || 'Doğrulama sonucu alınamadı.');
+    verifyCode.value = String(result?.code || '');
+  } catch (error: any) {
+    verifyStatus.value = 'error';
+    verifyMessage.value = String(error?.data?.message || error?.message || 'İmza doğrulanamadı.');
+  } finally {
+    verifyLoading.value = false;
+  }
+}
+
+function canSignRole(item: any, role: 'teslim_eden' | 'teslim_alan'): boolean {
+  const row = rowRecord(item);
+  if (String(row?.durum || '') !== 'teslim_edildi') return false;
+  const personId = currentPersonId();
+  if (!personId) return false;
+  const signed = slipSignRoles.value[rowDataId(row)];
+  if (role === 'teslim_eden') {
+    if (signed?.eden) return false;
+    return personKeys(row?.teslimEdenId).includes(personId);
+  }
+  if (signed?.alan) return false;
+  return personKeys(row?.personelId).includes(personId);
+}
+
+async function loadSlipTutanakColumn() {
+  const config = form.value?.formConfig?.tutanak;
+  const generation = ++slipTutanakGeneration;
+  if (!config) {
+    slipTutanak.value = {};
+    slipImza.value = {};
+    slipSignRoles.value = {};
+    return;
+  }
+  const ids = dataItems.value.map((row) => rowDataId(row)).filter(Boolean);
+  if (!ids.length) {
+    slipTutanak.value = {};
+    slipImza.value = {};
+    slipSignRoles.value = {};
+    return;
+  }
+  const filter = [
+    'relationType:in:["tutanak","imza","imza_eden","imza_alan"]',
+    `datasetName:eq:${config.slipDataset}`,
+    `targetId:in:[${ids.map((id) => `"${id}"`).join(',')}]`,
+  ].join(',');
+  try {
+    const payload = await fetchFromDataGateway(
+      `/api/v1/data/dm_resource_links?filter=${encodeURIComponent(filter)}&limit=200&expand=false`,
+      'GET',
+    );
+    const rows = Array.isArray(payload)
+      ? payload
+      : (Array.isArray(payload?.data) ? payload.data : (Array.isArray(payload?.items) ? payload.items : []));
+    const tutanakBySlip: Record<string, string> = {};
+    const imzaBySlip: Record<string, string> = {};
+    const roles: Record<string, { eden: boolean; alan: boolean }> = {};
+    for (const row of rows) {
+      const slipId = String(row?.targetId || '').trim();
+      const resourceId = String(row?.resourceId || '').trim();
+      const relation = String(row?.relationType || '');
+      if (!slipId) continue;
+      const mark = roles[slipId] || { eden: false, alan: false };
+      if (relation === 'imza_eden') mark.eden = true;
+      if (relation === 'imza_alan') mark.alan = true;
+      roles[slipId] = mark;
+      if (relation === 'tutanak' && resourceId) tutanakBySlip[slipId] = resourceId;
+      if (relation === 'imza' && resourceId) imzaBySlip[slipId] = resourceId;
+    }
+    const names = await Promise.all(
+      [...new Set([...Object.values(tutanakBySlip), ...Object.values(imzaBySlip)])].map(async (resourceId) => {
+        try {
+          const resource = await diGetById(resourceId);
+          return [resourceId, resource.name || resource.title || 'Tutanak'] as const;
+        } catch {
+          return [resourceId, 'Tutanak'] as const;
+        }
+      }),
+    );
+    if (generation !== slipTutanakGeneration) return;
+    const nameOf = new Map(names);
+    const nextTutanak: Record<string, { resourceId: string; name: string }> = {};
+    const nextImza: Record<string, { resourceId: string; name: string }> = {};
+    for (const [slipId, resourceId] of Object.entries(tutanakBySlip)) {
+      nextTutanak[slipId] = { resourceId, name: nameOf.get(resourceId) || 'Tutanak' };
+    }
+    for (const [slipId, resourceId] of Object.entries(imzaBySlip)) {
+      nextImza[slipId] = { resourceId, name: nameOf.get(resourceId) || 'İmzalı tutanak' };
+    }
+    slipTutanak.value = nextTutanak;
+    slipImza.value = nextImza;
+    slipSignRoles.value = roles;
+  } catch {
+    if (generation === slipTutanakGeneration) {
+      slipTutanak.value = {};
+      slipImza.value = {};
+      slipSignRoles.value = {};
+    }
+  }
+}
+
+watch(dataItems, () => { void loadSlipTutanakColumn(); });
 
 function relationObjectLabel(value: unknown, displayField: string): string {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return '';
@@ -1237,11 +1494,32 @@ const tableHeaders = computed(() => {
   const visibleColumns = columnConfigs
     .filter(col => col.visible)
     .sort((a, b) => a.order - b.order);
+  if (form.value?.formConfig?.tutanak && !visibleColumns.some(col => col.fieldName === '__imza')) {
+    const tutanakAt = visibleColumns.findIndex(col => col.fieldName === '__tutanak');
+    visibleColumns.splice(tutanakAt >= 0 ? tutanakAt + 1 : visibleColumns.length, 0, {
+      fieldName: '__imza',
+      title: 'İmzalı tutanak',
+      visible: true,
+      order: 6,
+      sortable: false,
+      filterable: false,
+    });
+  }
   
   if (visibleColumns.length > 0) {
     // Use column configs
     visibleColumns.forEach(colConfig => {
       const field = fields.find(f => f.name === colConfig.fieldName);
+      if (colConfig.fieldName === '__tutanak' || colConfig.fieldName === '__imza') {
+        headers.push({
+          title: String(colConfig.title || (colConfig.fieldName === '__imza' ? 'İmzalı tutanak' : 'Tutanak')),
+          key: colConfig.fieldName,
+          sortable: false,
+          filterable: false,
+          minWidth: '180px',
+        });
+        return;
+      }
       if (colConfig.fieldName === 'mailStatus') {
         headers.push({
           title: String(colConfig.title || 'E-posta'),
@@ -1291,7 +1569,7 @@ const tableHeaders = computed(() => {
   }
   
   // Add actions column only when user has update or delete permission
-  if ((canUpdate.value || canDelete.value) && !form.value.listConfig?.approvalInbox && !form.value.listConfig?.paymentInbox) {
+  if ((canUpdate.value || canDelete.value || form.value.formConfig?.tutanak) && !form.value.listConfig?.approvalInbox && !form.value.listConfig?.paymentInbox) {
     headers.push({
       title: t('automated-forms.view.table.headers.actions'),
       key: 'actions',
@@ -1300,6 +1578,19 @@ const tableHeaders = computed(() => {
       align: 'end',
       minWidth: '110px',
       width: '110px',
+    });
+  }
+
+  if (form.value.listConfig?.expand?.dataset) {
+    headers.unshift({
+      title: '',
+      key: 'data-table-expand',
+      sortable: false,
+      filterable: false,
+      width: 40,
+      minWidth: '40px',
+      maxWidth: '40px',
+      headerProps: { class: 'af-expand-col' },
     });
   }
   
@@ -1451,7 +1742,7 @@ function cardInitials(title: string): string {
 const cardModels = computed<AfListCardModel[]>(() => {
   const visibleFields = tableHeaders.value
     .map((header) => header.key)
-    .filter((key) => key !== 'actions');
+    .filter((key) => key !== 'actions' && key !== 'data-table-expand');
   const slots = resolveAfCardSlots(
     normalizeAfListView(form.value?.listConfig?.listView).card,
     visibleFields
@@ -1562,7 +1853,7 @@ const isInitialLoad = ref(true);
 watch(
   () => String(Array.isArray(route.query.mine) ? route.query.mine[0] : route.query.mine ?? ''),
   (next, previous) => {
-    if (isInitialLoad.value || next === previous || embeddedList?.value) return;
+    if (isInitialLoad.value || next === previous || embeddedList?.value || teslimScopeLocked.value) return;
     mineOnly.value = mineOnlyFromRoute(form.value);
     if (tableOptions.value.page !== 1) tableOptions.value.page = 1;
     fetchDataItems();
@@ -1870,6 +2161,9 @@ const createNewItem = (preset?: Record<string, unknown>) => {
 };
 
 const dataActions = computed((): AfDataAction[] => form.value?.formConfig?.dataActions ?? []);
+const toolbarActions = computed(() => (
+  form.value?.listConfig?.selection === 'none' ? [] : dataActions.value
+));
 
 function resolveDataActionParameters(action: AfDataAction): Record<string, unknown> {
   const body: Record<string, unknown> = {};
@@ -2006,9 +2300,15 @@ async function openDataAction(action: AfDataAction) {
   actionDialogError.value = '';
   actionDialogResult.value = '';
   actionDialogRanAt.value = '';
+  actionDialogNote.value = '';
   try {
     if (action.handler === 'stogaAl') {
       actionDialogDescription.value = 'Seçili fişin her satırından bir demirbaş açılır. Depo boşsa varsayılan depo kullanılır. Açılmış satır yeniden yazılmaz.';
+      return;
+    }
+    if (action.handler === 'teslimEt') {
+      actionDialogDescription.value = 'Depodaki demirbaşlar seçilen personele teslim edilir ve kabul bekler. Kabul bu fişte tamamlanmaz.';
+      actionDialogNote.value = String(selectedRow.value?.notlar || '');
       return;
     }
     const schemaPromise = action.dataset
@@ -2054,11 +2354,20 @@ async function runDataAction(action: AfDataAction) {
   actionDialogError.value = '';
   actionDialogResult.value = '';
   try {
-    if (action.handler === 'stogaAl') {
+    if (action.handler === 'stogaAl' || action.handler === 'teslimEt') {
       const row = selectedRow.value;
       const fisId = row ? rowDataId(row) : '';
       if (!fisId) throw new Error('Bir fiş seçin.');
-      actionDialogResult.value = await stockEnvanterGiris(fisId);
+      if (action.handler === 'teslimEt') {
+        await fetchFromDataGateway(
+          `/api/v1/data/zimmet_teslim_fisleri/${encodeURIComponent(fisId)}`,
+          'PUT',
+          { notlar: actionDialogNote.value || '' },
+        );
+      }
+      actionDialogResult.value = action.handler === 'stogaAl'
+        ? await stockEnvanterGiris(fisId)
+        : await deliverEnvanterTeslim(fisId);
       actionDialogRanAt.value = new Date().toLocaleString('tr-TR', {
         day: '2-digit',
         month: '2-digit',
@@ -2124,7 +2433,11 @@ const editItem = async (item: any, options?: { readOnly?: boolean }) => {
   if (!form.value || !dataset.value) return;
   const row = rowRecord(item);
   
-  formDialogReadOnly.value = !!options?.readOnly;
+  const editWhen = form.value.formConfig?.editWhen;
+  const recordLocked = Boolean(
+    editWhen?.field && String(row?.[editWhen.field] ?? '') !== String(editWhen.equals ?? ''),
+  );
+  formDialogReadOnly.value = !!options?.readOnly || recordLocked;
   formDialogMode.value = 'edit';
   formDialogError.value = '';
   formDialogSuccess.value = '';
@@ -3768,7 +4081,7 @@ const exportToJSON = async () => {
     const queryParams = new URLSearchParams();
     
     // Add filter if available
-    const filterString = buildFilterString();
+    const filterString = await resolveListFilter();
     if (filterString) {
       queryParams.append('filter', filterString);
     }
@@ -3795,7 +4108,7 @@ const exportToJSON = async () => {
     }
     
     // Get visible columns (excluding actions)
-    const visibleHeaders = tableHeaders.value.filter(h => h.key !== 'actions');
+    const visibleHeaders = tableHeaders.value.filter(h => h.key !== 'actions' && h.key !== 'data-table-expand');
     
     // Create export data with field names as keys
     const exportData = itemsArray.map(item => {
@@ -3835,7 +4148,7 @@ const exportToCSV = async () => {
     const queryParams = new URLSearchParams();
     
     // Add filter if available
-    const filterString = buildFilterString();
+    const filterString = await resolveListFilter();
     if (filterString) {
       queryParams.append('filter', filterString);
     }
@@ -3862,7 +4175,7 @@ const exportToCSV = async () => {
     }
     
     // Get visible columns (excluding actions)
-    const visibleHeaders = tableHeaders.value.filter(h => h.key !== 'actions');
+    const visibleHeaders = tableHeaders.value.filter(h => h.key !== 'actions' && h.key !== 'data-table-expand');
     
     // Helper function to escape CSV values
     const escapeCSV = (value: any): string => {
@@ -3982,7 +4295,7 @@ const getFormDescription = (): string => {
           </v-btn>
 
           <v-btn
-            v-for="action in dataActions"
+            v-for="action in toolbarActions"
             :key="`${action.dataset}-${action.action}`"
             variant="outlined"
             :disabled="loading || actionRunning || !form || !actionAllowed(action)"
@@ -4059,7 +4372,7 @@ const getFormDescription = (): string => {
             class="flex-grow-0"
           ></v-text-field>
           <v-btn
-            v-if="mineField"
+            v-if="mineField && !teslimScopeLocked"
             size="small"
             :variant="mineOnly ? 'flat' : 'outlined'"
             :color="mineOnly ? 'primary' : undefined"
@@ -4068,7 +4381,7 @@ const getFormDescription = (): string => {
             {{ t('automated-forms.view.presentation.mine') }}
           </v-btn>
           <v-btn-toggle
-            v-if="form && dataset && !useReportListView"
+            v-if="form && dataset && !useReportListView && (!form.listConfig?.hideCards || boardConfig)"
             v-model="listPresentation"
             mandatory
             density="compact"
@@ -4077,7 +4390,7 @@ const getFormDescription = (): string => {
             divided
           >
             <v-btn value="table" size="small">{{ t('automated-forms.view.presentation.table') }}</v-btn>
-            <v-btn value="cards" size="small">{{ t('automated-forms.view.presentation.cards') }}</v-btn>
+            <v-btn v-if="!form.listConfig?.hideCards" value="cards" size="small">{{ t('automated-forms.view.presentation.cards') }}</v-btn>
             <v-btn v-if="boardConfig" value="board" size="small">{{ t('automated-forms.view.presentation.board') }}</v-btn>
           </v-btn-toggle>
           <v-select
@@ -4157,7 +4470,7 @@ const getFormDescription = (): string => {
       </div>
       
       <AfListFilters
-        v-if="form && dataset && !useReportListView && listPresentation !== 'table' && filterableColumns.length > 0"
+        v-if="form && dataset && !useReportListView && filterableColumns.length > 0 && (listPresentation !== 'table' || form.listConfig?.search)"
         :columns="filterableColumns"
         :relation-options-by-key="relationFilterOptions"
         :initial-filters="activeListFilters"
@@ -4254,7 +4567,10 @@ const getFormDescription = (): string => {
       <div v-if="form && dataset && !useReportListView && listPresentation === 'table'" class="af-automated-form-list-scroll">
         <v-data-table
           v-model="selectedItems"
+          v-model:expanded="expandedRowIds"
           v-model:options="tableOptions"
+          :show-expand="Boolean(form?.listConfig?.expand?.dataset)"
+          :expand-on-click="false"
           :show-select="form?.listConfig?.selection === 'single'"
           select-strategy="single"
           return-object
@@ -4364,11 +4680,18 @@ const getFormDescription = (): string => {
         </template>
         <!-- Dynamic Field Columns -->
         <template 
-          v-for="header in tableHeaders.filter(h => h.key !== 'actions')" 
+          v-for="header in tableHeaders.filter(h => h.key !== 'actions' && h.key !== 'data-table-expand')" 
           :key="header.key"
           #[`item.${header.key}`]="{ value, item }"
         >
-          <template v-if="header.key === 'mailStatus'">
+          <template v-if="header.key === '__tutanak' || header.key === '__imza'">
+            <AfSlipTutanakChip
+              v-if="slipDocOf(item, header.key)"
+              :name="slipDocOf(item, header.key)?.name || ''"
+              :resource-id="slipDocOf(item, header.key)?.resourceId || ''"
+            />
+          </template>
+          <template v-else-if="header.key === 'mailStatus'">
             <span v-if="!rowRecord(item).mailActivityId" class="text-medium-emphasis">—</span>
             <v-chip v-else size="small" variant="tonal" :color="rowRecord(item).mailStatus === 'done' ? 'success' : 'warning'">
               {{ mailStatusChoices.find((choice) => choice.value === rowRecord(item).mailStatus)?.title || '—' }}
@@ -4622,11 +4945,101 @@ const getFormDescription = (): string => {
           </span>
         </template>
         
+        <template v-if="form?.listConfig?.expand" #expanded-row="{ columns, item }">
+          <tr>
+            <td :colspan="columns.length" class="pa-0">
+              <AfListExpandPanel
+                :parent-id="rowDataId(rowRecord(item))"
+                :config="form.listConfig.expand"
+                @preview="openFilePreview"
+              />
+            </td>
+          </tr>
+        </template>
+
         <!-- Actions Column (only rendered when canUpdate || canDelete via tableHeaders) -->
         <template v-slot:item.actions="{ item }">
           <div class="d-flex ga-2 justify-end">
+            <v-menu v-if="form?.formConfig?.tutanak" location="bottom end">
+              <template #activator="{ props: menuProps }">
+                <v-btn v-bind="menuProps" icon size="small" variant="text" title="İşlemler">
+                  <v-icon icon="mdi-dots-vertical" />
+                </v-btn>
+              </template>
+              <v-list class="af-slip-menu" density="compact" min-width="248" nav>
+                <template v-if="slipHasDeliverAction(item)">
+                  <v-list-subheader>Teslim</v-list-subheader>
+                  <template v-for="action in dataActions" :key="`${action.dataset}-${action.action}`">
+                    <v-list-item
+                      v-if="rowMatches(rowRecord(item), action.when)"
+                      :title="action.label"
+                      prepend-icon="mdi-package-variant-closed-check"
+                      @click="selectedItems = [rowRecord(item)]; openDataAction(action)"
+                    />
+                  </template>
+                </template>
+                <v-divider v-if="slipHasDeliverAction(item)" class="my-1" />
+                <v-list-subheader>Tutanak</v-list-subheader>
+                <v-list-item
+                  title="Zimmet tutanağı"
+                  prepend-icon="mdi-file-document-outline"
+                  @click="tutanakSlipId = rowDataId(rowRecord(item)); tutanakOpen = true"
+                />
+                <template v-if="slipHasSignatureActions(item)">
+                  <v-divider class="my-1" />
+                  <v-list-subheader>İmza</v-list-subheader>
+                  <v-list-item
+                    v-if="canSignRole(item, 'teslim_eden')"
+                    title="Teslim eden imzası"
+                    prepend-icon="mdi-pen"
+                    @click="openImza(item, 'teslim_eden')"
+                  />
+                  <v-list-item
+                    v-if="canSignRole(item, 'teslim_alan')"
+                    title="Teslim alan imzası"
+                    prepend-icon="mdi-draw"
+                    @click="openImza(item, 'teslim_alan')"
+                  />
+                  <v-list-item
+                    v-if="slipImza[rowDataId(rowRecord(item))]"
+                    title="İmzayı doğrula"
+                    prepend-icon="mdi-shield-check-outline"
+                    @click="verifySignature(item)"
+                  />
+                </template>
+                <template v-if="slipHasRecordActions(item)">
+                  <v-divider class="my-1" />
+                  <v-list-subheader>Kayıt</v-list-subheader>
+                  <v-list-item
+                    v-if="canUpdate && rowMatches(rowRecord(item), form?.listConfig?.editWhen)"
+                    title="Düzenle"
+                    prepend-icon="mdi-pencil-outline"
+                    @click="editItem(item)"
+                  />
+                  <v-list-item
+                    v-if="canDelete"
+                    title="Sil"
+                    prepend-icon="mdi-trash-can-outline"
+                    base-color="error"
+                    @click="deleteItem(item)"
+                  />
+                </template>
+              </v-list>
+            </v-menu>
             <v-btn
-              v-if="canUpdate && rowMatches(rowRecord(item), form?.listConfig?.editWhen)"
+              v-for="action in dataActions"
+              v-show="!form?.formConfig?.tutanak && form?.listConfig?.selection === 'none' && rowMatches(rowRecord(item), action.when)"
+              :key="`${action.dataset}-${action.action}`"
+              size="small"
+              variant="tonal"
+              color="primary"
+              class="text-none"
+              @click="selectedItems = [rowRecord(item)]; openDataAction(action)"
+            >
+              {{ action.label }}
+            </v-btn>
+            <v-btn
+              v-if="!form?.formConfig?.tutanak && canUpdate && rowMatches(rowRecord(item), form?.listConfig?.editWhen)"
               icon
               size="small"
               variant="text"
@@ -4636,7 +5049,7 @@ const getFormDescription = (): string => {
               <EditIcon size="18" />
             </v-btn>
             <v-btn
-              v-if="canDelete"
+              v-if="!form?.formConfig?.tutanak && canDelete"
               icon
               size="small"
               variant="text"
@@ -4998,7 +5411,7 @@ const getFormDescription = (): string => {
     </v-card>
   </v-dialog>
 
-  <v-dialog v-model="actionDialogOpen" max-width="640">
+  <v-dialog v-model="actionDialogOpen" :max-width="actionDialog?.handler === 'teslimEt' ? 760 : 640">
     <v-card v-if="actionDialog">
       <v-card-title class="text-h6 pa-4">{{ actionDialog.label }}</v-card-title>
       <v-card-text>
@@ -5010,6 +5423,11 @@ const getFormDescription = (): string => {
           <p class="text-body-1 mb-3">
             {{ actionDialogDescription || t('automated-forms.view.buttons.dataActionNoDescription') }}
           </p>
+          <div v-if="actionDialog.handler === 'teslimEt'" class="mb-4">
+            <div class="text-subtitle-2 mb-2">Teslim notu</div>
+            <OcRichTextEditor v-model="actionDialogNote" :disabled="actionRunning || Boolean(actionDialogResult)" :min-height="140" />
+          </div>
+          <template v-if="!actionDialog.handler">
           <p v-if="actionDialogMode === 'atla'" class="text-body-2 text-medium-emphasis mb-2">
             {{ t('automated-forms.view.buttons.dataActionWriteModeSkip') }}
           </p>
@@ -5051,6 +5469,7 @@ const getFormDescription = (): string => {
           <p v-else class="text-body-2 text-medium-emphasis mb-3">
             {{ t('automated-forms.view.buttons.dataActionNotScheduled') }}
           </p>
+          </template>
 
           <v-alert v-if="actionDialogResult" type="success" variant="tonal" density="compact" class="mb-3">
             {{ actionDialogResult }}
@@ -5125,6 +5544,44 @@ const getFormDescription = (): string => {
     </v-card>
   </v-dialog>
 
+  <EnvanterTutanakDialog
+    v-model="tutanakOpen"
+    :slip-id="tutanakSlipId"
+    :config="form?.formConfig?.tutanak || null"
+    @changed="loadSlipTutanakColumn"
+  />
+  <EnvanterImzaDialog
+    v-model="imzaOpen"
+    :slip-id="imzaSlipId"
+    :role="imzaRole"
+    :config="form?.formConfig?.tutanak || null"
+    @changed="loadSlipTutanakColumn"
+  />
+  <v-dialog v-model="verifyOpen" max-width="520">
+    <v-card>
+      <v-card-title class="pa-4">İmza doğrulaması</v-card-title>
+      <v-card-text class="pa-4 pt-0">
+        <div v-if="verifyLoading" class="d-flex align-center ga-3 py-2">
+          <v-progress-circular indeterminate size="22" width="2" />
+          <span>Tutanak yeniden kontrol ediliyor.</span>
+        </div>
+        <v-alert
+          v-else
+          :type="verifyStatus === 'valid' ? 'success' : verifyStatus === 'changed' ? 'warning' : 'info'"
+          variant="tonal"
+        >
+          {{ verifyMessage }}
+        </v-alert>
+        <p v-if="!verifyLoading && verifyCode" class="text-caption mt-3 mb-0" style="word-break: break-all;">
+          Kayıtlı doğrulama kodu: {{ verifyCode }}
+        </p>
+      </v-card-text>
+      <v-card-actions class="pa-4">
+        <v-spacer />
+        <v-btn variant="text" @click="verifyOpen = false">Kapat</v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
   <AfApprovalDialog
     :open="approvalOpen"
     :expense-id="approvalId"
@@ -5281,6 +5738,15 @@ const getFormDescription = (): string => {
   min-width: 160px;
 }
 
+.af-automated-form-list-table :deep(th.af-expand-col),
+.af-automated-form-list-table :deep(td.v-data-table__td--expanded-row) {
+  width: 40px !important;
+  min-width: 40px !important;
+  max-width: 40px !important;
+  padding-left: 4px !important;
+  padding-right: 4px !important;
+}
+
 .af-automated-form-list-table :deep(thead th:last-child),
 .af-automated-form-list-table :deep(tbody td:last-child) {
   min-width: 110px;
@@ -5301,5 +5767,18 @@ const getFormDescription = (): string => {
 
 .af-automated-form-list-table :deep(table) > thead > tr > th:last-child {
   z-index: 2;
+}
+
+.af-slip-menu :deep(.v-list-subheader) {
+  min-height: 28px;
+  padding-top: 6px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.af-slip-menu :deep(.v-list-item__prepend > .v-icon) {
+  opacity: 0.9;
 }
 </style>

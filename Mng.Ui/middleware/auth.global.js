@@ -24,7 +24,9 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
     // Public route kontrolü
     const isKapi = to.path === '/kapi' || to.path.startsWith('/kapi/');
     const isGecis = to.path === '/gecis' || to.path.startsWith('/gecis/');
-    const isPublicRoute = isKapi || isGecis || publicRoutes.some(route => to.path.startsWith(route)) || 
+    const isCapture = to.path === '/envanter/foto' || to.path.startsWith('/envanter/foto/');
+    const isSign = to.path === '/envanter/imza' || to.path.startsWith('/envanter/imza/');
+    const isPublicRoute = isKapi || isGecis || isCapture || isSign || publicRoutes.some(route => to.path.startsWith(route)) || 
         to.name === 'auth-login' || 
         to.name === 'auth-register' || 
         to.name === 'auth-reset-password' ||

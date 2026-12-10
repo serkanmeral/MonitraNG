@@ -8,7 +8,7 @@
  */
 export default defineNuxtRouteMiddleware(async (to) => {
   // Auth / hata sayfaları ve ana sayfa — menü izni kontrolü yok
-  if (to.path === '/' || to.path === '/welcome' || to.path === '/gecis' || to.path === '/kapi' || to.path.startsWith('/kapi/')) {
+  if (to.path === '/' || to.path === '/welcome' || to.path === '/gecis' || to.path === '/kapi' || to.path.startsWith('/kapi/') || to.path === '/envanter/foto' || to.path.startsWith('/envanter/foto/') || to.path === '/envanter/imza' || to.path.startsWith('/envanter/imza/')) {
     return;
   }
   const publicRoutes = ['/auth/login', '/auth/register', '/unauthorized', '/error'];
@@ -69,6 +69,14 @@ export default defineNuxtRouteMiddleware(async (to) => {
   // Manager sayfaları: Manager kullanıcılar kısıtlamasız erişebilir (permission kontrolü yok)
   if (pageType === 'manager' && authStore.isManager) {
     return; // Bypass permission kontrolü
+  }
+
+  if (authStore.isManager && (
+    to.path === '/apps/envanter/tanimlar'
+    || to.path.startsWith('/apps/envanter/tanimlar/')
+    || to.path.includes('zimmet-teslim-fisleri-form')
+  )) {
+    return;
   }
 
   // Check view permission

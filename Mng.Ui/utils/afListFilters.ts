@@ -21,6 +21,11 @@ export interface AfFilterColumn {
   label: string;
   kind: AfListFilterKind;
   selectItems?: { value: string; title: string }[];
+  /** Boşsa türün standart işleçleri kullanılır. */
+  operators?: string[];
+  /** İlişki seçeneklerinin okunacağı dataset. */
+  relationDataset?: string;
+  displayField?: string;
 }
 
 export function resolveAfFilterKind(fieldType: string): AfListFilterKind {

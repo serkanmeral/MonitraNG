@@ -191,6 +191,105 @@ public class PassageRulesTests
     }
 
     [Fact]
+    public void Early_exit_confirm_opens_only_before_the_lead()
+    {
+        var zone = Zone;
+        var before = TimeZoneInfo.ConvertTimeToUtc(new DateTime(2026, 12, 8, 17, 29, 0), zone);
+        var gate = TimeZoneInfo.ConvertTimeToUtc(new DateTime(2026, 12, 8, 17, 30, 0), zone);
+        var close = TimeZoneInfo.ConvertTimeToUtc(new DateTime(2026, 12, 8, 17, 45, 0), zone);
+        Assert.True(PassageRules.ConfirmEarlyExit(before, "18:00", PassageRules.EarlyExitLeadMinutes, zone));
+        Assert.False(PassageRules.ConfirmEarlyExit(gate, "18:00", PassageRules.EarlyExitLeadMinutes, zone));
+        Assert.False(PassageRules.ConfirmEarlyExit(close, "18:00", PassageRules.EarlyExitLeadMinutes, zone));
+        Assert.False(PassageRules.ConfirmEarlyExit(before, null, PassageRules.EarlyExitLeadMinutes, zone));
+    }
+
+    [Fact]
+    public void Withdraw_takes_the_last_exit_and_the_silent_return_before_it()
+    {
+        var morning = new DateTime(2026, 11, 20, 6, 0, 0, DateTimeKind.Utc);
+        var exit = morning.AddHours(7);
+        var now = exit.AddMinutes(5);
+        PassageRules.CorrectionPass[] rows =
+        [
+            new("in", "in", morning, null),
+            new("out-only", "out", exit, "Güle güle.")
+        ];
+        Assert.Equal(["out-only"], PassageRules.WithdrawExitIds(rows, now, Zone));
+
+        PassageRules.CorrectionPass[] closed =
+        [
+            new("in", "in", morning, null),
+            new("break", "break", morning.AddHours(3), PassageRules.BreakGreeting),
+            new("silent", "return", exit, PassageRules.BreakClosedByExit),
+            new("out", "out", exit.AddMilliseconds(1), "Güle güle.")
+        ];
+        Assert.Equal(["out", "silent"], PassageRules.WithdrawExitIds(closed, now, Zone));
+    }
+
+    [Fact]
+    public void Open_break_keeps_now_when_the_shown_minutes_stay()
+    {
+        var start = new DateTime(2026, 12, 8, 9, 30, 0, DateTimeKind.Utc);
+        var now = start.AddMinutes(250).AddSeconds(20);
+        var kept = PassageRules.PlaceReturn(start, null, 250, false, now, null, Zone);
+        Assert.True(kept.Ok);
+        Assert.False(kept.Unchanged);
+        Assert.Equal(now, kept.At);
+
+        var shortened = PassageRules.PlaceReturn(start, null, 25, false, now, null, Zone);
+        Assert.Equal(start.AddMinutes(25), shortened.At);
+
+        var fresh = start.AddSeconds(40);
+        var immediate = PassageRules.PlaceReturn(start, null, null, true, fresh, null, Zone);
+        Assert.Equal(fresh, immediate.At);
+    }
+
+    [Fact]
+    public void Return_move_stops_before_the_next_passage_and_keeps_an_unchanged_minute()
+    {
+        var start = new DateTime(2026, 12, 8, 9, 30, 0, DateTimeKind.Utc);
+        var back = start.AddMinutes(250).AddSeconds(10);
+        var exit = start.AddHours(6);
+        var now = exit.AddHours(1);
+        var same = PassageRules.PlaceReturn(start, back, 250, false, now, exit, Zone);
+        Assert.True(same.Unchanged);
+        Assert.Equal(back, same.At);
+
+        var moved = PassageRules.PlaceReturn(start, back, 25, false, now, exit, Zone);
+        Assert.False(moved.Unchanged);
+        Assert.Equal(start.AddMinutes(25), moved.At);
+
+        var tooFar = PassageRules.PlaceReturn(start, back, 400, false, now, exit, Zone);
+        Assert.False(tooFar.Ok);
+        Assert.Equal(PassageRules.ReturnTooLong, tooFar.Error);
+    }
+
+    [Fact]
+    public void Describe_breaks_pairs_a_hidden_return_and_an_open_break()
+    {
+        var start = new DateTime(2026, 12, 8, 9, 30, 0, DateTimeKind.Utc);
+        var back = start.AddMinutes(20);
+        var exit = start.AddHours(5);
+        var later = exit.AddMinutes(30);
+        var now = later.AddMinutes(10);
+        PassageRules.BreakPass[] passes =
+        [
+            new("b1", "break", start, false),
+            new("r1", "return", back, false),
+            new("o1", "out", exit, false),
+            new("b2", "break", later, false)
+        ];
+        var described = PassageRules.DescribeBreaks(passes, now, Zone);
+        Assert.Equal(2, described.Count);
+        Assert.Equal("r1", described[0].ReturnId);
+        Assert.Equal(20, described[0].Minutes);
+        Assert.False(described[0].Open);
+        Assert.True(described[1].Open);
+        Assert.Equal("", described[1].ReturnId);
+        Assert.True(described[1].MaxMinutes >= 1);
+    }
+
+    [Fact]
     public void Frame_accepts_a_jpeg_and_rejects_other_bytes()
     {
         var jpeg = new byte[40];

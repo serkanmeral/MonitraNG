@@ -1,12 +1,34 @@
 import { defineStore } from 'pinia';
 import { fetchFromDataGateway } from '@/services/apiService';
 import type { AfListViewConfig } from '@/utils/afListView';
+import type { AfListSearchConfig } from '@/utils/afListSearch';
 
 export interface AfDataActionParameter {
   name: string;
   source: 'today' | 'now' | 'year' | 'literal' | 'field' | 'user' | 'groups';
   value?: string | number | boolean;
   field?: string;
+}
+
+export interface AfListExpandColumn {
+  field: string;
+  title: string;
+  displayField?: string;
+  /** İlişki kimliği düz metinse adın okunacağı dataset. */
+  lookupDataset?: string;
+  /** Saklanan kodun liste etiketi. */
+  labels?: Record<string, string>;
+  kind?: 'text' | 'count' | 'files' | 'documents';
+  format?: 'chip' | 'choiceChip';
+  chipColor?: string;
+  colors?: Record<string, string>;
+}
+
+export interface AfListExpand {
+  dataset: string;
+  linkField: string;
+  emptyText?: string;
+  columns: AfListExpandColumn[];
 }
 
 export interface AfDataAction {
@@ -17,7 +39,18 @@ export interface AfDataAction {
   /** Seçili satır bu alana eşitse düğme açılır. */
   when?: { field: string; equals: string };
   /** Sorgu yerine ekranın kendi işlemi. Giriş fişinde stoğa alma. */
-  handler?: 'stogaAl';
+  handler?: 'stogaAl' | 'teslimEt';
+}
+
+/** Fiş satırından üretilen veya seçilen tek tutanak. */
+export interface AfTutanakConfig {
+  templateCode: string;
+  libraryRootFolderId: string;
+  folderName: string;
+  documentName: string;
+  slipDataset: string;
+  lineDataset: string;
+  lineLinkField: string;
 }
 
 /**
@@ -86,6 +119,12 @@ export interface AutomatedForm {
       name: string;
       parameters?: Record<string, string | number | boolean>;
     };
+    /** Satır oku ile açılan alt liste. */
+    expand?: AfListExpand;
+    /** Kart görünümü bu formda kapalı. */
+    hideCards?: boolean;
+    /** Gelişmiş arama. Satır alanları fiş listesine indirgenir. */
+    search?: AfListSearchConfig;
   };
   formConfig?: {
     visibleFields: string[];
@@ -101,6 +140,9 @@ export interface AutomatedForm {
         filterFrom?: string;
         filterField?: string;
         filter?: string;
+        labelFields?: string[];
+        subtitleField?: string;
+        codeField?: string;
       };
     };
     fieldLayout?: {
@@ -118,6 +160,10 @@ export interface AutomatedForm {
     /** Bu alan true olunca aynı dataset’teki diğer satırlarda false yazılır. */
     exclusiveTrue?: string[];
     dataActions?: AfDataAction[];
+    /** Kayıt bu değerde değilse form salt okunur açılır. */
+    editWhen?: { field: string; equals: string };
+    /** Satır menüsünden açılan tutanak. */
+    tutanak?: AfTutanakConfig;
     library?: {
       idField: string;
       nameField: string;
@@ -203,6 +249,12 @@ export interface CreateAutomatedFormDto {
       name: string;
       parameters?: Record<string, string | number | boolean>;
     };
+    /** Satır oku ile açılan alt liste. */
+    expand?: AfListExpand;
+    /** Kart görünümü bu formda kapalı. */
+    hideCards?: boolean;
+    /** Gelişmiş arama. Satır alanları fiş listesine indirgenir. */
+    search?: AfListSearchConfig;
   };
   formConfig?: {
     visibleFields: string[];
@@ -218,6 +270,9 @@ export interface CreateAutomatedFormDto {
         filterFrom?: string;
         filterField?: string;
         filter?: string;
+        labelFields?: string[];
+        subtitleField?: string;
+        codeField?: string;
       };
     };
     fieldLayout?: {
@@ -235,6 +290,10 @@ export interface CreateAutomatedFormDto {
     /** Bu alan true olunca aynı dataset’teki diğer satırlarda false yazılır. */
     exclusiveTrue?: string[];
     dataActions?: AfDataAction[];
+    /** Kayıt bu değerde değilse form salt okunur açılır. */
+    editWhen?: { field: string; equals: string };
+    /** Satır menüsünden açılan tutanak. */
+    tutanak?: AfTutanakConfig;
     library?: {
       idField: string;
       nameField: string;
@@ -303,6 +362,12 @@ export interface UpdateAutomatedFormDto {
       name: string;
       parameters?: Record<string, string | number | boolean>;
     };
+    /** Satır oku ile açılan alt liste. */
+    expand?: AfListExpand;
+    /** Kart görünümü bu formda kapalı. */
+    hideCards?: boolean;
+    /** Gelişmiş arama. Satır alanları fiş listesine indirgenir. */
+    search?: AfListSearchConfig;
   };
   formConfig?: {
     visibleFields: string[];
@@ -318,6 +383,9 @@ export interface UpdateAutomatedFormDto {
         filterFrom?: string;
         filterField?: string;
         filter?: string;
+        labelFields?: string[];
+        subtitleField?: string;
+        codeField?: string;
       };
     };
     fieldLayout?: {
@@ -335,6 +403,10 @@ export interface UpdateAutomatedFormDto {
     /** Bu alan true olunca aynı dataset’teki diğer satırlarda false yazılır. */
     exclusiveTrue?: string[];
     dataActions?: AfDataAction[];
+    /** Kayıt bu değerde değilse form salt okunur açılır. */
+    editWhen?: { field: string; equals: string };
+    /** Satır menüsünden açılan tutanak. */
+    tutanak?: AfTutanakConfig;
     library?: {
       idField: string;
       nameField: string;

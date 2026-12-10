@@ -65,6 +65,26 @@ public class PdksController : ControllerBase
         return Ok(new { people = result.People });
     }
 
+    [HttpGet("me/today")]
+    [Authorize]
+    public async Task<IActionResult> MyDay(CancellationToken cancellationToken)
+    {
+        var result = await _pdks.GetMyDayAsync(PdksClaims.ReadActor(User), cancellationToken);
+        if (result.StatusCode != StatusCodes.Status200OK)
+            return StatusCode(result.StatusCode, new { message = result.Message });
+
+        return Ok(new
+        {
+            member = result.Member,
+            status = result.Status,
+            entry = result.Entry,
+            exit = result.Exit,
+            breakMinutes = result.BreakMinutes,
+            open = result.Open,
+            events = result.Events
+        });
+    }
+
     [HttpGet("people/{personId}")]
     [Authorize]
     public async Task<IActionResult> Person(string personId, [FromQuery] string? from, [FromQuery] string? to, [FromQuery] string? locationKey, CancellationToken cancellationToken)
@@ -131,8 +151,45 @@ public class PdksController : ControllerBase
             cards = result.Cards,
             inside = result.Inside,
             breaks = result.Breaks,
-            left = result.Left
+            left = result.Left,
+            absent = result.Absent
         });
+    }
+
+    [HttpPost("live/return")]
+    [Authorize]
+    public async Task<IActionResult> MarkReturn([FromBody] LivePersonRequest? request, CancellationToken cancellationToken)
+    {
+        var result = await _pdks.MarkReturnAsync(PdksClaims.ReadActor(User), request?.PersonId, request?.Minutes, request?.UseNow == true, cancellationToken);
+        if (result.StatusCode != StatusCodes.Status200OK)
+            return StatusCode(result.StatusCode, new { message = result.Message, result = result.Result });
+        return Ok(new { result = result.Result, message = result.Message, direction = result.Direction, occurredAt = result.OccurredAt });
+    }
+
+    [HttpPost("people/{personId}/breaks/{breakId}/return")]
+    [Authorize]
+    public async Task<IActionResult> AdjustReturn(string personId, string breakId, [FromBody] ReturnMinutesRequest? request, CancellationToken cancellationToken)
+    {
+        var result = await _pdks.AdjustReturnAsync(
+            PdksClaims.ReadActor(User),
+            personId,
+            breakId,
+            request?.Minutes,
+            request?.UseNow == true,
+            cancellationToken);
+        if (result.StatusCode != StatusCodes.Status200OK)
+            return StatusCode(result.StatusCode, new { message = result.Message, result = result.Result });
+        return Ok(new { result = result.Result, message = result.Message, direction = result.Direction, occurredAt = result.OccurredAt });
+    }
+
+    [HttpPost("live/withdraw-exit")]
+    [Authorize]
+    public async Task<IActionResult> WithdrawExit([FromBody] LivePersonRequest? request, CancellationToken cancellationToken)
+    {
+        var result = await _pdks.WithdrawExitAsync(PdksClaims.ReadActor(User), request?.PersonId, cancellationToken);
+        if (result.StatusCode != StatusCodes.Status200OK)
+            return StatusCode(result.StatusCode, new { message = result.Message, result = result.Result });
+        return Ok(new { result = result.Result, message = result.Message });
     }
 
     [HttpGet("locations")]
@@ -205,7 +262,9 @@ public class PdksController : ControllerBase
             personName = result.PersonName,
             direction = result.Direction,
             breakAction = result.BreakAction,
-            photoRequired = result.PhotoRequired
+            photoRequired = result.PhotoRequired,
+            confirmEarlyExit = result.ConfirmEarlyExit,
+            expectedExit = result.ExpectedExit
         });
     }
 
@@ -262,6 +321,19 @@ public class PdksController : ControllerBase
     public sealed class ConsumeRequest
     {
         public string? Nonce { get; set; }
+    }
+
+    public sealed class LivePersonRequest
+    {
+        public string? PersonId { get; set; }
+        public int? Minutes { get; set; }
+        public bool UseNow { get; set; }
+    }
+
+    public sealed class ReturnMinutesRequest
+    {
+        public int? Minutes { get; set; }
+        public bool UseNow { get; set; }
     }
 
     public sealed class MobilePassageRequest

@@ -8,6 +8,12 @@ export type AfRelationPickerConfig = {
   pageSize?: number;
   filter?: string | null;
   excludeId?: string | null;
+  /** Başlık bu alanlardan birleşir. İlişki nesnesinde ad okunur. */
+  labelFields?: string[];
+  /** Açılır satırın alt metni. Boşsa "Seri no yok". */
+  subtitleField?: string;
+  /** Her satırda gösterilen kısa kod. */
+  codeField?: string;
 };
 
 export type AfRelationPickerItem = {
@@ -15,6 +21,7 @@ export type AfRelationPickerItem = {
   value: string;
   /** İnsan okur kod (ör. DEP-ANA). Kimlik burada durmaz. */
   code?: string;
+  subtitle?: string;
   /** Aynı addan birden fazla satır varken kod etiketi gösterilir. */
   showCode?: boolean;
 };
@@ -46,9 +53,21 @@ function markDuplicateCodes(items: AfRelationPickerItem[]): AfRelationPickerItem
   return items.map((item) => {
     const key = item.title.trim().toLocaleLowerCase('tr-TR');
     const duplicate = (counts.get(key) ?? 0) > 1;
-    const showCode = duplicate && !!item.code && item.code !== item.title;
+    const showCode = item.showCode || (duplicate && !!item.code && item.code !== item.title);
     return { ...item, showCode };
   });
+}
+
+function readPart(row: Record<string, unknown>, field: string): string {
+  const raw = row[field];
+  if (typeof raw === 'string') return raw.trim();
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    const record = raw as Record<string, unknown>;
+    for (const key of ['ad', 'name', 'unvan', 'title', 'label']) {
+      if (typeof record[key] === 'string' && record[key].trim()) return record[key].trim();
+    }
+  }
+  return '';
 }
 
 /**
@@ -73,10 +92,22 @@ export function useAfRelationPicker(getConfig: () => AfRelationPickerConfig) {
       const value = String(o[cfg.valueField] ?? o.__dataId ?? o.dataId ?? '').trim();
       if (!value || (excludeId && value === excludeId)) continue;
 
-      const title = String(o[cfg.labelField] ?? value).trim();
-      const code = readRecordCode(o, cfg.labelField, cfg.valueField);
+      const labelFields = (cfg.labelFields ?? []).map((field) => field.trim()).filter(Boolean);
+      const parts = labelFields.map((field) => readPart(o, field)).filter(Boolean);
+      const coded = cfg.codeField ? readPart(o, cfg.codeField) : '';
+      const title = parts.join(' ') || String(o[cfg.labelField] ?? '').trim() || coded || value;
+      const code = coded || readRecordCode(o, cfg.labelField, cfg.valueField);
+      const subtitle = cfg.subtitleField
+        ? (readPart(o, cfg.subtitleField) || 'Seri no yok')
+        : undefined;
 
-      mapped.push({ title, value, code });
+      mapped.push({
+        title,
+        value,
+        code,
+        subtitle,
+        showCode: !!cfg.codeField && !!code && code !== title,
+      });
       labelCache.value = { ...labelCache.value, [value]: title };
     }
 
@@ -104,7 +135,28 @@ export function useAfRelationPicker(getConfig: () => AfRelationPickerConfig) {
       });
 
       if (generation !== fetchGeneration) return;
-      items.value = markDuplicateCodes(mapRows(result.items));
+      const mapped = mapRows(result.items);
+      const term = search.trim();
+      const codeField = cfg.codeField?.trim();
+      if (term && codeField && !term.includes(',') && !term.includes(':')) {
+        const extraFilter = [cfg.filter?.trim(), `${codeField}:contains:${term}`].filter(Boolean).join(',');
+        try {
+          const extra = await ocListDatasetPage(dataset, {
+            skip: 0,
+            limit: cfg.pageSize ?? 25,
+            filter: extraFilter,
+            expand: true,
+          });
+          if (generation !== fetchGeneration) return;
+          const seen = new Set(mapped.map((item) => item.value));
+          for (const item of mapRows(extra.items)) {
+            if (!seen.has(item.value)) mapped.push(item);
+          }
+        } catch {
+          // The text search result still stands.
+        }
+      }
+      items.value = markDuplicateCodes(mapped);
     } catch {
       if (generation !== fetchGeneration) return;
       items.value = [];

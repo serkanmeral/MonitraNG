@@ -69,6 +69,18 @@ Hata geçişi geri alır. Stok yarım kalmaz.
 
 Altı rapor vardır: depolar, ürünler, ürün grupları, demirbaş envanteri, garanti, personel özeti. Üç belge vardır: personel dökümü, teslim tutanağı, iade tutanağı. Tutanak rapor satırından da açılır. Abt’de teslim ve iade geçişi tutanağı kendisi yazar; düğme yalnız zimmetli satırda görünür. Odak test sunucusu bu davranışı henüz taşımaz.
 
+## Aralık 2026 — AnkaraBT fişi
+
+Günlük kullanım Operation Core geçişinden ayrıldı. Menü **AnkaraBT-Envanter**.
+
+| Adım | Sonuç |
+|---|---|
+| Giriş fişi stoğa alınır | Demirbaş depoda açılır |
+| Teslim et | Fiş teslim edildi olur, demirbaş kabul bekler |
+| Teslim alan imzalar | Demirbaş zimmetli olur |
+
+Tutanak Word’dür. İmzalar telefon sayfasında alınır ve PDF’nin sonuna eklenir. Ayarlar sayfası envanter yönetim gruplarını tutar. Bu gruplar ve Manager bütün teslim fişlerini görür. Diğer kişiler kendi fişlerini görür. İade bu turda yok.
+
 ## Biten ve duran
 
 Uçtan uca çekirdek Odak testte kapandı: tanım, stok girişi, demirbaş, verme, iade, rapor, belge. Aynı çekirdek abt alanına 2 Kasım 2026’da indi. Günlük kullanım dilimi 3 Kasım’da AbtApp’e alındı ve 4 Kasım 2026’da duraklatıldı. Ayrıntı yol haritası OC-04’tedir.

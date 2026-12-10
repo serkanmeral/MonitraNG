@@ -3,6 +3,16 @@ import { fetchFromDataGateway } from '@/services/apiService';
 import type { SideMenuItem } from './sideMenu';
 import { useAuthStore } from '@/stores/auth';
 
+function menuParentId(value: unknown): string | null {
+  if (typeof value === 'string' && value) return value;
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    const id = record.__dataId ?? record.dataId ?? record.DataId;
+    return typeof id === 'string' && id ? id : null;
+  }
+  return null;
+}
+
 interface SideMenuManagerState {
   menuItems: SideMenuItem[];
   menuItemsTree: SideMenuItem[];
@@ -47,7 +57,7 @@ export const useSideMenuManagerStore = defineStore('sideMenuManager', {
       this.error = null;
 
       try {
-        const response = await fetchFromDataGateway('/api/v1/data/@side_menu?limit=10000');
+        const response = await fetchFromDataGateway('/api/v1/data/@side_menu?limit=10000&expand=false');
 
         // Console log: Backend'den gelen raw response
         console.log('[SideMenuManager] Backend Response:', response);
@@ -85,7 +95,7 @@ export const useSideMenuManagerStore = defineStore('sideMenuManager', {
           type: item.type ?? item.Type ?? 'internal',
           order: item.order ?? item.Order ?? 0,
           level: item.level ?? item.Level ?? 0,
-          parentId: item.parentId ?? item.ParentId ?? null,
+          parentId: menuParentId(item.parentId ?? item.ParentId),
           disabled: item.disabled ?? item.Disabled ?? false,
           subCaption: item.subCaption ?? item.SubCaption,
           chip: item.chip ?? item.Chip,
@@ -346,7 +356,7 @@ export const useSideMenuManagerStore = defineStore('sideMenuManager', {
             type: response.type ?? response.Type ?? 'internal',
             order: response.order ?? response.Order ?? 0,
             level: response.level ?? response.Level ?? 0,
-            parentId: response.parentId ?? response.ParentId ?? null,
+            parentId: menuParentId(response.parentId ?? response.ParentId),
             disabled: response.disabled ?? response.Disabled ?? false,
             subCaption: response.subCaption ?? response.SubCaption,
             chip: response.chip ?? response.Chip,
@@ -417,7 +427,7 @@ export const useSideMenuManagerStore = defineStore('sideMenuManager', {
             type: response.type ?? response.Type ?? 'internal',
             order: response.order ?? response.Order ?? 0,
             level: response.level ?? response.Level ?? 0,
-            parentId: response.parentId ?? response.ParentId ?? null,
+            parentId: menuParentId(response.parentId ?? response.ParentId),
             disabled: response.disabled ?? response.Disabled ?? false,
             subCaption: response.subCaption ?? response.SubCaption,
             chip: response.chip ?? response.Chip,

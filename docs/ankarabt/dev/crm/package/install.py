@@ -218,7 +218,32 @@ def menus(order_start: int) -> list[dict]:
             "icon": "BriefcaseIcon",
             "groups": ["admins", "managers", "Yonetim"],
         },
+        {
+            "pageCode": "crm.activities",
+            "to": "/apps/crm/gorusmeler",
+            "title": "Görüşmeler",
+            "order": order_start + 4,
+            "icon": "CalendarIcon",
+            "groups": ["admins", "managers", "Yonetim"],
+        },
+        {
+            "pageCode": "crm.settings",
+            "to": "/apps/crm/ayarlar",
+            "title": "Ayarlar",
+            "order": order_start + 5,
+            "icon": "SettingsIcon",
+            "groups": ["admins", "managers", "Yonetim"],
+        },
     ]
+
+
+def retire_menu(request, access: str, page_code: str) -> None:
+    rows = find_all(request, access, "@side_menu")
+    current = next((row for row in rows if row.get("pageCode") == page_code), None)
+    if not current:
+        return
+    request("DELETE", f"/data/api/v1/data/@side_menu/{row_id(current)}", access)
+    print(f"menu kaldirildi: {page_code}")
 
 
 REMINDER_JOB_ID = "crm-activity-reminder"
@@ -301,6 +326,9 @@ def install_package(
     parent = ensure_header(request, access, header_code, header_title, header_order, groups)
     for menu in menus(menu_order_start):
         ensure_menu(request, access, menu, parent, groups)
+    retire_menu(request, access, "crm.tags")
+    retire_menu(request, access, "crm.opportunities.all")
+    retire_menu(request, access, "crm.quick")
     ensure_reminder_job(request, access)
 
 

@@ -60,7 +60,9 @@ const boolOptions = computed(() => [
   { value: 'false', title: t('automated-forms.view.cellFormat.no') },
 ]);
 
-function defaultOperatorForKind(kind: AfListFilterKind): string {
+function defaultOperatorForKind(kind: AfListFilterKind, field?: string): string {
+  const custom = field ? columnByKey.value.get(field)?.operators?.filter(Boolean) : undefined;
+  if (custom?.length) return custom[0];
   return OPERATORS_BY_KIND[kind]?.[0] ?? 'eq';
 }
 
@@ -85,7 +87,9 @@ const fieldOptions = computed(() =>
 function operatorOptions(field: string): { value: string; title: string }[] {
   const kind = kindOf(field);
   if (!kind) return [];
-  return OPERATORS_BY_KIND[kind].map((op) => ({
+  const custom = columnByKey.value.get(field)?.operators?.filter(Boolean);
+  const operators = custom?.length ? custom : OPERATORS_BY_KIND[kind];
+  return operators.map((op) => ({
     value: op,
     title: t(`operationCore.board.filters.operators.${op}`),
   }));
@@ -174,7 +178,7 @@ function onRowFieldChange(row: AdvancedRow) {
     row.value = null;
     return;
   }
-  row.operator = defaultOperatorForKind(kind);
+  row.operator = defaultOperatorForKind(kind, row.field);
   row.value = defaultValueFor(kind, row.operator);
 }
 

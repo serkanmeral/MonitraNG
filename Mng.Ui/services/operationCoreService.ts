@@ -185,6 +185,7 @@ function mapWorkspace(raw: Record<string, unknown>): OpWorkspace {
     workItemKeyPrefix: raw.workItemKeyPrefix != null ? String(raw.workItemKeyPrefix) : undefined,
     folderId: resolveRelationId(raw.folderId ?? raw.FolderId),
     diFolderId: resolveRelationId(raw.diFolderId ?? raw.DiFolderId),
+    canCreate: raw.canCreate === true || raw.CanCreate === true,
   };
 }
 
@@ -1409,6 +1410,7 @@ function mapBoard(raw: Record<string, unknown>): OpBoard {
     columns: parseBoardColumns(raw.config ?? raw.Config),
     listColumns: parseBoardListColumns(raw.config ?? raw.Config),
     defaultSort: parseBoardDefaultSort(raw.config ?? raw.Config),
+    isDefault: Boolean(raw.isDefault ?? raw.IsDefault ?? false),
   };
 }
 

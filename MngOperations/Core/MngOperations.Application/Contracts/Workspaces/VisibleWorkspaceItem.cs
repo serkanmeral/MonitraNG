@@ -22,4 +22,8 @@ public sealed class VisibleWorkspaceItem
 
     [JsonPropertyName("diFolderId")]
     public string? DiFolderId { get; init; }
+
+    /// <summary>Çağıran bu alanda iş açabilir. Görme yetkisi tek başına yetmez.</summary>
+    [JsonPropertyName("canCreate")]
+    public bool CanCreate { get; init; }
 }

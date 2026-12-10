@@ -1,0 +1,31 @@
+{
+  "name": "zimmet_ayarlar",
+  "description": "Tek envanter ayar satırı. Envanter yönetim grupları bütün teslim fişlerini görür.",
+  "forceSchema": true,
+  "logging": "none",
+  "publish_mode": "none",
+  "indexList": [
+    { "name": "idx_tekil", "fields": { "tekil": 1 }, "unique": true }
+  ],
+  "fields": [
+    {
+      "fieldType": "text",
+      "name": "tekil",
+      "title": "Tekil anahtar",
+      "mandatory": true,
+      "unique": true,
+      "isArray": false,
+      "defaultValue": "ayar"
+    },
+    {
+      "fieldType": "text",
+      "name": "yonetimGruplari",
+      "title": "Envanter yönetim grupları",
+      "mandatory": false,
+      "unique": false,
+      "isArray": true
+    }
+  ],
+  "validations": [],
+  "queries": []
+}

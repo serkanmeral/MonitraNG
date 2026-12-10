@@ -31,6 +31,7 @@ const notice = ref('');
 const noticeColor = ref<'error' | 'success'>('error');
 const publishOpen = ref(false);
 const editorOpen = ref(false);
+const staffListId = ref('');
 const form = ref({ departman: '', sira: 0, oturan: '', calisanlar: [] as string[] });
 
 const flowNodes = ref<Node[]>([]);
@@ -40,6 +41,22 @@ const selected = computed(() => seats.value.find((row) => row.id === selectedId.
 const childCount = computed(() => seats.value.filter((row) => row.ust === selectedId.value).length);
 const hasRoot = computed(() => seats.value.some((row) => !row.ust));
 const hasPeople = computed(() => seats.value.some((row) => row.oturan || row.calisanlar.length > 0));
+const canEdit = computed(() => auth.isManager);
+const staffListOpen = computed({
+  get: () => Boolean(staffListId.value),
+  set: (open: boolean) => {
+    if (!open) staffListId.value = '';
+  },
+});
+const staffListNames = computed(() => {
+  const seat = seats.value.find((row) => row.id === staffListId.value);
+  if (!seat) return [];
+  return seat.calisanlar.map((id) => userTitle.value(id) || 'Kişi');
+});
+const staffListTitle = computed(() => {
+  const seat = seats.value.find((row) => row.id === staffListId.value);
+  return seat?.departman.trim() || 'Çalışanlar';
+});
 
 const userTitle = computed(() => {
   const map = new Map(users.value.map((user) => [user.id, user.title]));
@@ -142,12 +159,11 @@ function paint() {
         unnamed: !boxHeadline(seat),
         oturan: userTitle.value(seat.oturan) || (seat.oturan ? 'Kişi' : 'Boş koltuk'),
         staff: staffNames.slice(0, STAFF_PREVIEW),
-        staffAll: staffNames,
         staffMore: Math.max(0, staffNames.length - STAFF_PREVIEW),
         h: box.h,
         empty: !seat.oturan,
       },
-      draggable: true,
+      draggable: canEdit.value,
       connectable: false,
     };
   });
@@ -241,7 +257,12 @@ watch(selected, (row) => {
   if (!row) editorOpen.value = false;
 }, { immediate: true });
 
+function openStaff(id: string) {
+  staffListId.value = id;
+}
+
 function openEditor(id: string) {
+  if (!canEdit.value) return;
   const row = seats.value.find((seat) => seat.id === id) || null;
   if (!row) return;
   selectedId.value = id;
@@ -277,6 +298,7 @@ watch(
 );
 
 async function write(path: string, method: string, body?: object) {
+  if (!canEdit.value) return false;
   saving.value = true;
   try {
     await dg(path, method, body);
@@ -362,6 +384,7 @@ async function keeper(path: string, method = 'GET', body?: object) {
 }
 
 function askPublish() {
+  if (!canEdit.value) return;
   const plan = planOrgPublish(seats.value, []);
   if (plan.error) {
     show(plan.error);
@@ -371,6 +394,7 @@ function askPublish() {
 }
 
 async function publish() {
+  if (!canEdit.value) return;
   publishOpen.value = false;
   saving.value = true;
   try {
@@ -406,6 +430,10 @@ async function publish() {
 }
 
 async function onDragStop(event: { node: Node }) {
+  if (!canEdit.value) {
+    paint();
+    return;
+  }
   const node = event.node;
   const boxes = layoutSeats(seats.value);
   const height = Number(node.data?.h) || 92;
@@ -437,17 +465,19 @@ onMounted(async () => {
 <template>
   <div>
     <div class="d-flex flex-wrap align-center ga-2 mb-3">
-      <v-btn v-if="!hasRoot" color="primary" :disabled="saving" @click="createRoot">Kök mevki</v-btn>
-      <v-btn variant="tonal" :disabled="saving || !selected" @click="createChild">Alt mevki</v-btn>
-      <v-btn variant="text" :disabled="saving || !selected || childCount > 0" @click="removeSeat">Sil</v-btn>
+      <template v-if="canEdit">
+        <v-btn v-if="!hasRoot" color="primary" :disabled="saving" @click="createRoot">Kök mevki</v-btn>
+        <v-btn variant="tonal" :disabled="saving || !selected" @click="createChild">Alt mevki</v-btn>
+        <v-btn variant="text" :disabled="saving || !selected || childCount > 0" @click="removeSeat">Sil</v-btn>
+      </template>
       <div class="org-legend">
         <span><i class="swatch occupant" /> Oturan</span>
         <span><i class="swatch staff" /> Çalışan</span>
       </div>
       <v-spacer />
-      <v-btn variant="outlined" :disabled="saving || !hasPeople" @click="askPublish">Yayınla</v-btn>
+      <v-btn v-if="canEdit" variant="outlined" :disabled="saving || !hasPeople" @click="askPublish">Yayınla</v-btn>
     </div>
-    <p class="text-body-2 text-medium-emphasis mb-3">
+    <p v-if="canEdit" class="text-body-2 text-medium-emphasis mb-3">
       Kutuyu başka kutunun üzerine bırakınca o mevkinin altına bağlanır.
     </p>
     <v-alert v-if="notice" :type="noticeColor" variant="tonal" class="mb-3" closable @click:close="notice = ''">
@@ -465,6 +495,12 @@ onMounted(async () => {
           <v-btn variant="text" @click="publishOpen = false">Vazgeç</v-btn>
           <v-btn color="primary" :loading="saving" @click="publish">Yayınla</v-btn>
         </div>
+      </v-card>
+    </v-dialog>
+    <v-dialog v-model="staffListOpen" max-width="420">
+      <v-card class="pa-2">
+        <div class="text-subtitle-1 px-2 pt-2">{{ staffListTitle }}</div>
+        <OrgStaffList :names="staffListNames" />
       </v-card>
     </v-dialog>
     <v-dialog v-model="editorOpen" max-width="560" :persistent="saving">
@@ -500,6 +536,7 @@ onMounted(async () => {
             class="org-flow"
             :nodes="flowNodes"
             :edges="flowEdges"
+            :nodes-draggable="canEdit"
             :nodes-connectable="false"
             :edges-updatable="false"
             fit-view-on-init
@@ -521,6 +558,7 @@ onMounted(async () => {
                 <div class="seat-accent" />
                 <div class="seat-body">
                   <button
+                    v-if="canEdit"
                     type="button"
                     class="seat-title nodrag nopan"
                     :class="{ 'is-empty': data.unnamed }"
@@ -530,6 +568,9 @@ onMounted(async () => {
                   >
                     {{ data.ad }}
                   </button>
+                  <div v-else class="seat-title is-static" :class="{ 'is-empty': data.unnamed }">
+                    {{ data.ad }}
+                  </div>
                   <div class="person occupant" :class="{ vacant: data.empty }">
                     <span v-if="data.empty" class="avatar occupant">
                       <v-icon size="16" icon="mdi-account-outline" />
@@ -551,27 +592,16 @@ onMounted(async () => {
                         <span>{{ name }}</span>
                       </li>
                     </ul>
-                    <v-menu
+                    <button
                       v-if="data.staffMore"
-                      location="end"
-                      offset="8"
-                      :close-on-content-click="false"
+                      type="button"
+                      class="seat-more nodrag nopan nowheel"
+                      @click.stop="openStaff(id)"
+                      @mousedown.stop
+                      @pointerdown.stop
                     >
-                      <template #activator="{ props: menuProps }">
-                        <button
-                          type="button"
-                          class="seat-more nodrag nopan"
-                          v-bind="menuProps"
-                          @mousedown.stop
-                          @pointerdown.stop
-                        >
-                          ve {{ data.staffMore }} kişi
-                        </button>
-                      </template>
-                      <v-card elevation="8">
-                        <OrgStaffList :names="data.staffAll" />
-                      </v-card>
-                    </v-menu>
+                      ve {{ data.staffMore }} kişi
+                    </button>
                   </div>
                 </div>
               </div>
@@ -658,6 +688,12 @@ onMounted(async () => {
 .seat-title.is-empty {
   color: rgba(var(--v-theme-on-surface), 0.45);
   font-weight: 600;
+}
+.seat-title.is-static {
+  cursor: default;
+}
+.seat-title.is-static:hover {
+  color: inherit;
 }
 .seat-meta {
   margin-top: 2px;
@@ -753,19 +789,20 @@ onMounted(async () => {
   font-size: 11px;
 }
 .seat-more {
-  display: inline-flex;
-  margin-top: 4px;
-  margin-left: 30px;
-  padding: 0;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 40px;
+  margin-top: 8px;
+  padding: 8px 12px;
   border: 0;
-  background: transparent;
+  border-radius: 8px;
+  background: rgba(var(--v-theme-secondary), 0.14);
   color: rgb(var(--v-theme-secondary));
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
-  line-height: 16px;
+  line-height: 20px;
   cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 2px;
 }
 </style>
 

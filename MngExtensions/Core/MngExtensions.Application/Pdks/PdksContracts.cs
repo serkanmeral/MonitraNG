@@ -20,11 +20,19 @@ public interface IPdksService
 
     Task<LiveStatusResponse> GetLiveAsync(PdksActor actor, string? locationKey, long? knownStamp, CancellationToken cancellationToken);
 
+    Task<ConsumeCodeResponse> MarkReturnAsync(PdksActor actor, string? personId, int? minutes, bool useNow, CancellationToken cancellationToken);
+
+    Task<ConsumeCodeResponse> AdjustReturnAsync(PdksActor actor, string? personId, string? breakId, int? minutes, bool useNow, CancellationToken cancellationToken);
+
+    Task<ConsumeCodeResponse> WithdrawExitAsync(PdksActor actor, string? personId, CancellationToken cancellationToken);
+
     Task<TimesheetResponse> GetReportAsync(PdksActor actor, string? from, string? to, string? locationKey, CancellationToken cancellationToken);
 
     Task<RosterResponse> ListRosterAsync(PdksActor actor, CancellationToken cancellationToken);
 
     Task<PersonJournalResponse> GetJournalAsync(PdksActor actor, string? personId, string? from, string? to, string? locationKey, CancellationToken cancellationToken);
+
+    Task<MyDayResponse> GetMyDayAsync(PdksActor actor, CancellationToken cancellationToken);
 
     Task<PassagePhotoResponse> OpenPhotoAsync(PdksActor actor, string? passageId, CancellationToken cancellationToken);
 
@@ -119,6 +127,7 @@ public sealed class PassagePulseRow
 
 public sealed class LivePersonRow
 {
+    public string PersonId { get; init; } = string.Empty;
     public string Name { get; init; } = string.Empty;
     public string Entry { get; init; } = string.Empty;
     public string Exit { get; init; } = string.Empty;
@@ -137,6 +146,7 @@ public sealed class LiveStatusResponse
     public LivePersonRow[] Inside { get; init; } = [];
     public LivePersonRow[] Breaks { get; init; } = [];
     public LivePersonRow[] Left { get; init; } = [];
+    public RosterPerson[] Absent { get; init; } = [];
 }
 
 public sealed class CatalogEntry
@@ -234,6 +244,8 @@ public sealed class PassagePreviewResponse
     public string? Direction { get; init; }
     public string? BreakAction { get; init; }
     public bool PhotoRequired { get; init; }
+    public bool ConfirmEarlyExit { get; init; }
+    public string? ExpectedExit { get; init; }
 }
 
 public sealed class HoldCodeResponse
@@ -257,11 +269,17 @@ public interface IPdksDataGateway
 
     Task<IReadOnlyList<PassageRecord>> ListAcceptedForPersonAsync(string token, string personId, int limit, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<PassageRecord>> ListPersonPassagesAsync(string token, string personId, int limit, CancellationToken cancellationToken);
+
     Task<int> ExpirePhotosAsync(string token, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<PassageRecord>> ListRecentAcceptedAsync(string token, string doorKey, int limit, CancellationToken cancellationToken);
 
     Task WritePassageAsync(string token, PassageWrite write, CancellationToken cancellationToken);
+
+    Task SetPassageResultAsync(string token, string passageId, string result, string? rejectReason, CancellationToken cancellationToken);
+
+    Task MoveReturnAsync(string token, string passageId, DateTime occurredAt, string greeting, CancellationToken cancellationToken);
 
     Task<GreetingSchedule> FindScheduleAsync(string token, string doorKey, CancellationToken cancellationToken);
 
@@ -274,6 +292,8 @@ public interface IPdksDataGateway
     Task<IReadOnlyList<PassagePulseRow>> ListPassagesSinceAsync(string token, DateTime sinceUtc, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<JournalPassRow>> ListJournalPassesAsync(string token, DateTime sinceUtc, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<JournalPassRow>> ListOwnJournalPassesAsync(string token, string personId, int limit, CancellationToken cancellationToken);
 
     Task<IReadOnlyDictionary<string, string>> ListKeyedTitlesAsync(string token, string dataset, string keyField, CancellationToken cancellationToken);
 
@@ -304,12 +324,14 @@ public sealed class DoorRecord
 
 public sealed class PassageRecord
 {
+    public string? Id { get; init; }
     public string? Direction { get; init; }
     public DateTime? OccurredAt { get; init; }
     public string? DisplayName { get; init; }
     public string? FullName { get; init; }
     public string? Greeting { get; init; }
     public string? DoorKey { get; init; }
+    public string? LocationKey { get; init; }
 }
 
 public sealed class PassageWrite
@@ -426,6 +448,7 @@ public sealed class JournalPassRow
     public string? Sinif { get; init; }
     public string? Greeting { get; init; }
     public bool HasPhoto { get; init; }
+    public bool Withdrawn { get; init; }
     public DateTime? OccurredAt { get; init; }
 }
 
@@ -446,6 +469,12 @@ public sealed class JournalEventRow
     public string Mark { get; init; } = string.Empty;
     public string Note { get; init; } = string.Empty;
     public bool HasPhoto { get; init; }
+    public bool CanAdjustReturn { get; init; }
+    public int ReturnMinutes { get; init; }
+    public int MaxReturnMinutes { get; init; }
+    public string ReturnId { get; init; } = string.Empty;
+    public bool ReturnOpen { get; init; }
+    public string BreakAt { get; init; } = string.Empty;
 }
 
 public sealed class JournalDayRow
@@ -461,6 +490,29 @@ public sealed class JournalDayRow
     public int BreakMinutes { get; init; }
     public int? WorkMinutes { get; init; }
     public JournalEventRow[] Events { get; init; } = [];
+}
+
+public sealed class MyDayEventRow
+{
+    public string Time { get; init; } = string.Empty;
+    public string Direction { get; init; } = string.Empty;
+    public string Door { get; init; } = string.Empty;
+    public string Location { get; init; } = string.Empty;
+    public string Mark { get; init; } = string.Empty;
+    public string Note { get; init; } = string.Empty;
+}
+
+public sealed class MyDayResponse
+{
+    public int StatusCode { get; init; } = 200;
+    public string? Message { get; init; }
+    public bool Member { get; init; }
+    public string Status { get; init; } = "none";
+    public string Entry { get; init; } = string.Empty;
+    public string Exit { get; init; } = string.Empty;
+    public int BreakMinutes { get; init; }
+    public bool Open { get; init; }
+    public MyDayEventRow[] Events { get; init; } = [];
 }
 
 public sealed class PersonJournalResponse

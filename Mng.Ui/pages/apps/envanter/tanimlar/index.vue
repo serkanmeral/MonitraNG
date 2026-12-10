@@ -2,6 +2,7 @@
 import { computed, provide, ref, watch } from 'vue';
 import BaseBreadcrumb from '@/components/shared/BaseBreadcrumb.vue';
 import AutomatedFormView from '@/pages/apps/automated-forms/view/[formCode].vue';
+import EnvanterAyarlarPanel from '@/components/apps/envanter/EnvanterAyarlarPanel.vue';
 
 definePageMeta({ layout: 'default' });
 
@@ -9,6 +10,7 @@ const route = useRoute();
 const router = useRouter();
 
 const tabs = [
+  { key: 'ayarlar', title: 'Ayarlar', icon: 'mdi-cog-outline', formCode: '' },
   { key: 'depolar', title: 'Depolar', icon: 'mdi-warehouse', formCode: 'zimmet-depolar-form' },
   { key: 'raflar', title: 'Raflar', icon: 'mdi-bookshelf', formCode: 'zimmet-depo-lokasyonlari-form' },
   { key: 'turler', title: 'Ürün türleri', icon: 'mdi-shape-outline', formCode: 'zimmet-urun-gruplari-form' },
@@ -65,7 +67,8 @@ const breadcrumbs = [
             :key="item.key"
             :value="item.key"
           >
-            <AutomatedFormView v-if="tab === item.key" />
+            <EnvanterAyarlarPanel v-if="tab === item.key && item.key === 'ayarlar'" />
+            <AutomatedFormView v-else-if="tab === item.key" />
           </v-tabs-window-item>
         </v-tabs-window>
       </div>

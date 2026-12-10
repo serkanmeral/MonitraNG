@@ -49,12 +49,18 @@ def main() -> None:
         header_title=HEADER_TITLE,
         groups=groups,
     )
-    owner = person_id(access)
-    seed_accounts(request, access)
+    people = user_ids(request, access)
+    sources = seed_catalog(request, access, "crm_sources", load_seed().get("sources") or [])
+    programs = seed_catalog(request, access, "crm_programs", load_seed().get("programs") or [])
+    seed_accounts(request, access, sources, programs, people)
+    migrate_account_sectors(request, access)
     accounts = account_ids(request, access)
+    stages = seed_stages(request, access)
+    seed_folders(request, access)
+    migrate_opportunity_stages(request, access, stages)
     contacts = seed_contacts(request, access, accounts)
-    opportunities = seed_opportunities(request, access, accounts, owner)
-    seed_activities(request, access, accounts, contacts, opportunities)
+    opportunities = seed_opportunities(request, access, accounts, people, stages)
+    seed_activities(request, access, accounts, contacts, opportunities, people)
     print(f"AnkaraBT CRM {VERSION} hazir")
 
 
@@ -104,13 +110,56 @@ def account_ids(request, access: str) -> dict[str, str]:
     return {row.get("shortName"): row_id(row) for row in found if row.get("shortName") and row_id(row)}
 
 
-def seed_accounts(request, access: str) -> None:
+def user_ids(request, access: str) -> dict[str, str]:
+    raw = request("GET", "/keeper/api/user?page=1&pageSize=200&isActive=true", access) or {}
+    users = raw.get("users") or raw.get("Users") or []
+    found = {}
+    for user in users:
+        name = user.get("username") or user.get("Username")
+        person = user.get("userId") or user.get("UserId") or user.get("id") or user.get("Id")
+        if name and person:
+            found[name] = person
+    return found
+
+
+def person_of(people: dict[str, str], username: str) -> str:
+    person = people.get(username)
+    if not person:
+        raise SystemExit(f"kullanici yok: {username}")
+    return person
+
+
+def seed_catalog(request, access: str, dataset: str, items: list) -> dict[str, str]:
+    ids: dict[str, str] = {}
+    for item in items:
+        found = find_rows(request, access, dataset, [("name", item["name"])])
+        body = {"name": item["name"]}
+        if item.get("kind"):
+            body["kind"] = item["kind"]
+        if found:
+            ids[item["name"]] = row_id(found[0])
+            request("PUT", f"/data/api/v1/data/{dataset}/{ids[item['name']]}", access, body)
+            print(f"katalog var: {item['name']}")
+            continue
+        created = request("POST", f"/data/api/v1/data/{dataset}", access, body)
+        created_id = row_id(created if isinstance(created, dict) else {})
+        if not created_id:
+            again = find_rows(request, access, dataset, [("name", item["name"])])
+            created_id = row_id(again[0]) if again else ""
+        if not created_id:
+            raise SystemExit(f"katalog kimligi yok: {item['name']}")
+        ids[item["name"]] = created_id
+        print(f"katalog: {item['name']}")
+    return ids
+
+
+def seed_accounts(request, access: str, sources: dict[str, str], programs: dict[str, str], people: dict[str, str]) -> None:
     accounts = load_seed()["accounts"]
     workspaces = find_all(request, access, "op_workspaces")
     by_name = {row.get("name"): row.get("__dataId") or row.get("id") for row in workspaces}
     for account in accounts:
         ids = []
-        for name in account["workspaceNames"]:
+        for name in account.get("workspaceNames") or []:
             if name not in by_name:
                 raise SystemExit(f"calisma alani yok: {name}")
             ids.append(by_name[name])
@@ -125,16 +174,31 @@ def seed_accounts(request, access: str) -> None:
             "name": account["name"],
             "shortName": account["shortName"],
             "status": account.get("status", "active"),
-            "workspaceIds": ids,
             "note": account.get("note", ""),
         }
+        if ids:
+            body["workspaceIds"] = ids
+        if account.get("kind"):
+            body["kind"] = account["kind"]
+        if account.get("qualification"):
+            body["qualification"] = account["qualification"]
+        if account.get("source"):
+            source_id = sources.get(account["source"])
+            if not source_id:
+                raise SystemExit(f"kaynak yok: {account['source']}")
+            body["sourceId"] = source_id
+        if account.get("program"):
+            program_id = programs.get(account["program"])
+            if not program_id:
+                raise SystemExit(f"program yok: {account['program']}")
+            body["programId"] = program_id
+        if account.get("owner"):
+            body["owner"] = person_of(people, account["owner"])
         if account.get("sector"):
             body["sector"] = account["sector"]
         if found:
             account_id = found[0].get("__dataId") or found[0]["id"]
-            # Keep status and notes. Refresh the workspace link only.
-            if ids:
-                request("PUT", f"/data/api/v1/data/crm_accounts/{account_id}", access, {"workspaceIds": ids})
+            request("PUT", f"/data/api/v1/data/crm_accounts/{account_id}", access, body)
             print(f"musteri baglandi: {account['shortName']}")
             continue
         request("POST", "/data/api/v1/data/crm_accounts", access, body)
@@ -175,7 +239,105 @@ def seed_contacts(request, access: str, accounts: dict[str, str]) -> dict[tuple[
     return ids
 
 
-def seed_opportunities(request, access: str, accounts: dict[str, str], owner: str) -> dict[tuple[str, str], str]:
+STAGE_SPECS = [
+    ("first_meeting", "İlk görüşme", "info", 1, "open"),
+    ("need", "İhtiyaç", "primary", 2, "open"),
+    ("proposal", "Teklif", "warning", 3, "open"),
+    ("negotiation", "Pazarlık", "secondary", 4, "open"),
+    ("won", "Kazanıldı", "success", 5, "won"),
+    ("lost", "Kaybedildi", "error", 6, "lost"),
+]
+
+
+FOLDER_SPECS = [
+    ("Teklifler", 1),
+    ("Sözleşmeler", 2),
+    ("Görüşme notları", 3),
+]
+
+
+def seed_folders(request, access: str) -> None:
+    for name, order in FOLDER_SPECS:
+        found = find_rows(request, access, "crm_folders", [("name", name)])
+        body = {"name": name, "order": order}
+        if found:
+            request("PUT", f"/data/api/v1/data/crm_folders/{row_id(found[0])}", access, body)
+            print(f"klasor var: {name}")
+            continue
+        request("POST", "/data/api/v1/data/crm_folders", access, body)
+        print(f"klasor: {name}")
+
+
+def looks_like_id(value: str) -> bool:
+    return len(value) >= 32 and "-" in value
+
+
+def migrate_account_sectors(request, access: str) -> None:
+    rows = rows_of(request("GET", "/data/api/v1/data/crm_accounts?limit=100&expand=false", access))
+    for row in rows:
+        sector = row.get("sector")
+        if not isinstance(sector, str):
+            continue
+        value = sector.strip()
+        if not value or looks_like_id(value):
+            continue
+        found = find_rows(request, access, "crm_sectors", [("name", value)])
+        if found:
+            sector_id = row_id(found[0])
+        else:
+            created = request("POST", "/data/api/v1/data/crm_sectors", access, {"name": value, "color": "primary"})
+            sector_id = row_id(created if isinstance(created, dict) else {})
+            if not sector_id:
+                again = find_rows(request, access, "crm_sectors", [("name", value)])
+                sector_id = row_id(again[0]) if again else ""
+        if not sector_id:
+            raise SystemExit(f"sektor kimligi yok: {value}")
+        request("PUT", f"/data/api/v1/data/crm_accounts/{row_id(row)}", access, {"sector": sector_id})
+        print(f"sektor baglandi: {row.get('shortName') or value}")
+
+
+def seed_stages(request, access: str) -> dict[str, str]:
+    ids: dict[str, str] = {}
+    for key, name, color, order, outcome in STAGE_SPECS:
+        found = find_rows(request, access, "crm_stages", [("key", key)])
+        body = {"name": name, "key": key, "color": color, "order": order, "outcome": outcome}
+        if found:
+            stage_id = row_id(found[0])
+            request("PUT", f"/data/api/v1/data/crm_stages/{stage_id}", access, body)
+            ids[key] = stage_id
+            print(f"asama var: {name}")
+            continue
+        created = request("POST", "/data/api/v1/data/crm_stages", access, body)
+        stage_id = row_id(created if isinstance(created, dict) else {})
+        if not stage_id:
+            again = find_rows(request, access, "crm_stages", [("key", key)])
+            stage_id = row_id(again[0]) if again else ""
+        if not stage_id:
+            raise SystemExit(f"asama kimligi yok: {name}")
+        ids[key] = stage_id
+        print(f"asama: {name}")
+    return ids
+
+
+def stage_value(value) -> str:
+    if isinstance(value, dict):
+        return str(value.get("__dataId") or value.get("id") or "")
+    return str(value or "")
+
+
+def migrate_opportunity_stages(request, access: str, stages: dict[str, str]) -> None:
+    rows = rows_of(request("GET", "/data/api/v1/data/crm_opportunities?limit=200&expand=false", access))
+    known = set(stages.values())
+    for row in rows:
+        current = stage_value(row.get("stage"))
+        target = stages.get(current)
+        if not target or current in known:
+            continue
+        request("PUT", f"/data/api/v1/data/crm_opportunities/{row_id(row)}", access, {"stage": target})
+        print(f"asama baglandi: {row.get('subject')}")
+
+
+def seed_opportunities(request, access: str, accounts: dict[str, str], people: dict[str, str], stages: dict[str, str]) -> dict[tuple[str, str], str]:
     ids: dict[tuple[str, str], str] = {}
     for item in load_seed().get("opportunities") or []:
         account_id = accounts.get(item["account"])
@@ -189,8 +351,8 @@ def seed_opportunities(request, access: str, accounts: dict[str, str], owner: st
         body = {
             "accountId": account_id,
             "subject": item["subject"],
-            "stage": item["stage"],
-            "owner": owner,
+            "stage": stages[item["stage"]],
+            "owner": person_of(people, item["owner"]) if item.get("owner") else "",
         }
         created = request("POST", "/data/api/v1/data/crm_opportunities", access, body)
         created_id = row_id(created if isinstance(created, dict) else {})
@@ -204,7 +366,14 @@ def seed_opportunities(request, access: str, accounts: dict[str, str], owner: st
     return ids
 
 
-def seed_activities(request, access: str, accounts: dict[str, str], contacts: dict, opportunities: dict) -> None:
+def at_local(day_offset: int, hour: int, minute: int) -> str:
+    zone = timezone(timedelta(hours=3))
+    local = datetime.now(zone).replace(hour=hour, minute=minute, second=0, microsecond=0)
+    local += timedelta(days=day_offset)
+    return local.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def seed_activities(request, access: str, accounts: dict[str, str], contacts: dict, opportunities: dict, people: dict[str, str]) -> None:
     now = datetime.now(timezone.utc).replace(microsecond=0)
     for item in load_seed().get("activities") or []:
         account_id = accounts.get(item["account"])
@@ -230,21 +399,37 @@ def seed_activities(request, access: str, accounts: dict[str, str], contacts: di
             opportunity_id = opportunities.get((item["account"], item["opportunity"])) or ""
             if not opportunity_id:
                 raise SystemExit(f"firsat yok: {item['account']} / {item['opportunity']}")
-        occurred = now - timedelta(days=int(item.get("daysAgo") or 0))
+        if item.get("hour") is not None:
+            occurred = at_local(int(item.get("dayOffset") or 0), int(item["hour"]), int(item.get("minute") or 0))
+        else:
+            occurred = (now - timedelta(days=int(item.get("daysAgo") or 0))).isoformat().replace("+00:00", "Z")
+        staff = [person_of(people, name) for name in item.get("staff") or []]
         body = {
             "accountId": account_id,
             "kind": item["kind"],
-            "occurredAt": occurred.isoformat().replace("+00:00", "Z"),
+            "status": item.get("status") or "done",
+            "occurredAt": occurred,
             "body": item["body"],
             "place": item.get("place") or None,
             "attendeeIds": attendees,
+            "staffIds": staff,
             "contactId": contact_id or None,
             "opportunityId": opportunity_id or None,
+            "postponeCount": int(item.get("postponeCount") or 0),
         }
+        if item.get("outcome"):
+            body["outcome"] = item["outcome"]
+        if item.get("score") is not None:
+            body["score"] = item["score"]
         if item.get("nextDays") is not None:
             body["nextAt"] = (now + timedelta(days=int(item["nextDays"]))).isoformat().replace("+00:00", "Z")
         request("POST", "/data/api/v1/data/crm_activities", access, body)
         print(f"gorusme: {item['account']} / {item['kind']}")
+    for row in rows_of(request("GET", "/data/api/v1/data/crm_activities?limit=200&expand=false", access)):
+        if row.get("status"):
+            continue
+        request("PUT", f"/data/api/v1/data/crm_activities/{row_id(row)}", access, {"status": "done"})
+        print("gorusme hali: yapildi")
 
 
 if __name__ == "__main__":

@@ -9,6 +9,7 @@ public class MngExtensionsSettings
     public RedisSettings Redis { get; set; } = new();
     public KeeperSettings Keeper { get; set; } = new();
     public DataGatewaySettings DataGateway { get; set; } = new();
+    public DocumentSettings Document { get; set; } = new();
     public ServiceAccountSettings ServiceAccount { get; set; } = new();
     public PdksSettings Pdks { get; set; } = new();
 }
@@ -37,6 +38,11 @@ public class DataGatewaySettings
 {
     public string BaseUrl { get; set; } = "http://mngdatagateway:5010";
     public string ApiVersion { get; set; } = "v1";
+}
+
+public class DocumentSettings
+{
+    public string BaseUrl { get; set; } = "http://mngdocument:5095";
 }
 
 public class ServiceAccountSettings

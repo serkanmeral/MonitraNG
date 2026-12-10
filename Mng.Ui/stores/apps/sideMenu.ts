@@ -84,6 +84,16 @@ const meetingsRoute = '/apps/meetings';
 const ankaraBtHeader = 'AnkaraBT';
 const personnelDashboardRoute = '/dashboards/personel';
 
+function menuParentId(value: unknown): string | null {
+  if (typeof value === 'string' && value) return value;
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    const id = record.__dataId ?? record.dataId ?? record.DataId;
+    return typeof id === 'string' && id ? id : null;
+  }
+  return null;
+}
+
 function createdMenuId(raw: unknown): string {
   const row = Array.isArray(raw) ? raw[0] : raw;
   if (!row || typeof row !== 'object') return '';
@@ -94,7 +104,7 @@ function createdMenuId(raw: unknown): string {
 
 async function findSideMenuRow(filter: string): Promise<Record<string, unknown> | null> {
   const raw = await fetchFromDataGateway(
-    `/api/v1/data/@side_menu?filter=${encodeURIComponent(filter)}&limit=5`,
+    `/api/v1/data/@side_menu?filter=${encodeURIComponent(filter)}&limit=5&expand=false`,
     'GET',
   );
   const rows = Array.isArray(raw) ? raw : [];
@@ -176,6 +186,13 @@ async function ensureAnkaraBtSideMenu(items: SideMenuItem[]): Promise<SideMenuIt
 
 const envanterRoute = '/apps/envanter/tanimlar';
 const envanterGirisRoute = '/apps/automated-forms/view/zimmet-giris-fisleri-form';
+const envanterTeslimRoute = '/apps/automated-forms/view/zimmet-teslim-fisleri-form';
+const injectedEnvanterIds = new Set([
+  'ui-ankarabt-envanter',
+  'ui-ankarabt-envanter-tanimlar',
+  'ui-ankarabt-envanter-giris',
+  'ui-ankarabt-envanter-teslim',
+]);
 
 function envanterMenuAccess(allowed: boolean) {
   return {
@@ -187,8 +204,19 @@ function envanterMenuAccess(allowed: boolean) {
   };
 }
 
+function envanterViewOnly() {
+  return {
+    view: true,
+    create: false,
+    update: false,
+    delete: false,
+    export: false,
+  };
+}
+
 function ensureEnvanterSideMenu(items: SideMenuItem[]): SideMenuItem[] {
-  const ankara = items.find(
+  const cleaned = items.filter((item) => !injectedEnvanterIds.has(item.__dataId ?? ''));
+  const ankara = cleaned.find(
     (item) => item.itemType === 'header' && (item.header === ankaraBtHeader || item.pageCode === 'ankarabt'),
   );
   const headerId = 'ui-ankarabt-envanter';
@@ -203,9 +231,16 @@ function ensureEnvanterSideMenu(items: SideMenuItem[]): SideMenuItem[] {
       'Abt Calisan': envanterMenuAccess(false),
     },
   };
-  const next = [...items];
-  if (!next.some((item) => item.__dataId === headerId || item.pageCode === 'ankarabtEnvanter')) {
-    next.push({
+  const openToStaff = {
+    groups: {
+      ...permissions.groups,
+      users: envanterViewOnly(),
+      'Abt Calisan': envanterViewOnly(),
+    },
+  };
+  return [
+    ...cleaned,
+    {
       __dataId: headerId,
       order: (ankara?.order ?? 300) + 5,
       itemType: 'header',
@@ -216,11 +251,9 @@ function ensureEnvanterSideMenu(items: SideMenuItem[]): SideMenuItem[] {
       parentId: null,
       level: 0,
       disabled: false,
-      permissions,
-    });
-  }
-  if (!next.some((item) => item.pageCode === 'envanter-tanimlar' || item.to === envanterRoute)) {
-    next.push({
+      permissions: openToStaff,
+    },
+    {
       __dataId: 'ui-ankarabt-envanter-tanimlar',
       order: 1,
       itemType: 'item',
@@ -235,10 +268,8 @@ function ensureEnvanterSideMenu(items: SideMenuItem[]): SideMenuItem[] {
       level: 1,
       disabled: false,
       permissions,
-    });
-  }
-  if (!next.some((item) => item.pageCode === 'envanter-giris' || item.to === envanterGirisRoute)) {
-    next.push({
+    },
+    {
       __dataId: 'ui-ankarabt-envanter-giris',
       order: 2,
       itemType: 'item',
@@ -253,9 +284,24 @@ function ensureEnvanterSideMenu(items: SideMenuItem[]): SideMenuItem[] {
       level: 1,
       disabled: false,
       permissions,
-    });
-  }
-  return next;
+    },
+    {
+      __dataId: 'ui-ankarabt-envanter-teslim',
+      order: 3,
+      itemType: 'item',
+      pageType: 'user',
+      title: 'Teslim',
+      pageCode: 'envanter-teslim',
+      icon: 'UserPlusIcon',
+      iconType: 'tabler',
+      to: envanterTeslimRoute,
+      type: 'internal',
+      parentId: headerId,
+      level: 1,
+      disabled: false,
+      permissions: openToStaff,
+    },
+  ];
 }
 
 async function withLocalMenu(items: SideMenuItem[]): Promise<SideMenuItem[]> {
@@ -363,8 +409,8 @@ export const useSideMenuStore = defineStore('sideMenu', {
       // Cache kontrolü (localStorage)
       if (!forceRefresh) {
         try {
-          const cacheKey = `menuItems_v2_${authStore.userInfo.sub}_${authStore.domainName}`;
-          const ttlKey = `menuItems_v2_${authStore.userInfo.sub}_${authStore.domainName}_ttl`;
+          const cacheKey = `menuItems_v4_${authStore.userInfo.sub}_${authStore.domainName}`;
+          const ttlKey = `menuItems_v4_${authStore.userInfo.sub}_${authStore.domainName}_ttl`;
           
           const cachedData = localStorage.getItem(cacheKey);
           const ttlData = localStorage.getItem(ttlKey);
@@ -399,7 +445,7 @@ export const useSideMenuStore = defineStore('sideMenu', {
         // API endpoint: fetchFromDataGateway handles baseUrl automatically
         // Full endpoint path: /api/v1/data/@side_menu
         const response = await fetchFromDataGateway(
-          '/api/v1/data/@side_menu?skip=0&limit=10000&sort=order:asc,level:asc',
+          '/api/v1/data/@side_menu?skip=0&limit=10000&sort=order:asc,level:asc&expand=false',
           'GET'
         );
 
@@ -437,7 +483,7 @@ export const useSideMenuStore = defineStore('sideMenu', {
           type: item.type ?? item.Type ?? 'internal',
           order: item.order ?? item.Order ?? 0,
           level: item.level ?? item.Level ?? 0,
-          parentId: item.parentId ?? item.ParentId ?? null,
+          parentId: menuParentId(item.parentId ?? item.ParentId),
           disabled: item.disabled ?? item.Disabled ?? false,
           subCaption: item.subCaption ?? item.SubCaption,
           chip: item.chip ?? item.Chip,
@@ -452,8 +498,8 @@ export const useSideMenuStore = defineStore('sideMenu', {
 
         // Cache'e kaydet
         try {
-          const cacheKey = `menuItems_v2_${authStore.userInfo.sub}_${authStore.domainName}`;
-          const ttlKey = `menuItems_v2_${authStore.userInfo.sub}_${authStore.domainName}_ttl`;
+          const cacheKey = `menuItems_v4_${authStore.userInfo.sub}_${authStore.domainName}`;
+          const ttlKey = `menuItems_v4_${authStore.userInfo.sub}_${authStore.domainName}_ttl`;
           
           localStorage.setItem(cacheKey, JSON.stringify(this.menuItems));
           localStorage.setItem(ttlKey, JSON.stringify({
@@ -498,8 +544,8 @@ export const useSideMenuStore = defineStore('sideMenu', {
       
       if (authStore.userInfo && authStore.domainName) {
         try {
-          const cacheKey = `menuItems_v2_${authStore.userInfo.sub}_${authStore.domainName}`;
-          const ttlKey = `menuItems_v2_${authStore.userInfo.sub}_${authStore.domainName}_ttl`;
+          const cacheKey = `menuItems_v4_${authStore.userInfo.sub}_${authStore.domainName}`;
+          const ttlKey = `menuItems_v4_${authStore.userInfo.sub}_${authStore.domainName}_ttl`;
           
           localStorage.removeItem(cacheKey);
           localStorage.removeItem(ttlKey);
@@ -592,6 +638,14 @@ export const useSideMenuStore = defineStore('sideMenu', {
             // Manager sayfaları: Manager kullanıcılar kısıtlamasız erişebilir (permission kontrolü yok)
             if (pageType === 'manager' && authStore.isManager) {
               return true; // Permission kontrolü yapılmaz, direkt göster
+            }
+
+            if (authStore.isManager && (
+              item.__dataId === 'ui-ankarabt-envanter'
+              || item.__dataId === 'ui-ankarabt-envanter-tanimlar'
+              || item.__dataId === 'ui-ankarabt-envanter-teslim'
+            )) {
+              return true;
             }
 
             // Permission kontrolü (sadece user sayfaları ve admin sayfaları için)

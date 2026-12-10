@@ -1,0 +1,83 @@
+{
+  "name": "zimmet_teslim_satirlari",
+  "description": "Teslim fişi satırı. Bir satır depodaki bir demirbaştır.",
+  "forceSchema": true,
+  "logging": "self",
+  "publish_mode": "none",
+  "indexList": [
+    { "name": "idx_fis", "fields": { "fisId": 1 }, "unique": false }
+  ],
+  "fields": [
+    {
+      "fieldType": "relation",
+      "name": "fisId",
+      "title": "Fiş",
+      "mandatory": true,
+      "unique": false,
+      "isArray": false,
+      "relationDataset": "zimmet_teslim_fisleri"
+    },
+    {
+      "fieldType": "relation",
+      "name": "demirbasId",
+      "title": "Demirbaş",
+      "mandatory": true,
+      "unique": false,
+      "isArray": false,
+      "relationDataset": "zimmet_demirbaslar"
+    },
+    {
+      "fieldType": "select",
+      "name": "fizikiDurum",
+      "title": "Fiziki durum",
+      "mandatory": true,
+      "unique": false,
+      "isArray": false,
+      "defaultValue": "saglam",
+      "options": {
+        "lookup": {
+          "source": "static",
+          "staticItems": [
+            { "value": "saglam", "label": "Sağlam" },
+            { "value": "izli", "label": "Kullanım izi" },
+            { "value": "hasarli", "label": "Hasarlı" },
+            { "value": "eksik", "label": "Eksik parça" }
+          ]
+        }
+      }
+    },
+    {
+      "fieldType": "text",
+      "name": "durumNotu",
+      "title": "Durum notu",
+      "mandatory": false,
+      "unique": false,
+      "isArray": false,
+      "validation": { "maxLength": 20000 }
+    },
+    {
+      "fieldType": "file",
+      "name": "dosyalar",
+      "title": "Dosyalar",
+      "mandatory": false,
+      "unique": false,
+      "isArray": true,
+      "fileOptions": {
+        "maxSize": 10485760,
+        "maxFiles": 10,
+        "allowedExtensions": [".jpg", ".jpeg", ".png", ".webp", ".pdf"],
+        "defaultCompression": false,
+        "defaultEncryption": true
+      }
+    },
+    {
+      "fieldType": "text",
+      "name": "diFolderId",
+      "title": "Belge klasoru",
+      "mandatory": false,
+      "unique": false,
+      "isArray": false,
+      "validation": { "maxLength": 80 }
+    }
+  ]
+}

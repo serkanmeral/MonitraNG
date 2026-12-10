@@ -30,6 +30,7 @@
           "source": "static",
           "staticItems": [
             { "value": "depoya_girdi", "label": "Depoya girdi" },
+            { "value": "teslim_edildi", "label": "Teslim edildi" },
             { "value": "zimmetlendi", "label": "Zimmetlendi" },
             { "value": "depoya_alindi", "label": "Depoya alındı" },
             { "value": "hurdaya_ayrildi", "label": "Hurdaya ayrıldı" },

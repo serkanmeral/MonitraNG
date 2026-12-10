@@ -269,6 +269,20 @@ watch(
     advancedRows.value = advancedRows.value.filter((r) => !r.field || allowed.has(r.field));
   }
 );
+
+/** Sütun süzgeci aynı alanı devralınca gelişmiş satırı düşürür. Satır silindiyse true. */
+function dropField(field: string): boolean {
+  const before = advancedRows.value.length;
+  advancedRows.value = advancedRows.value.filter((row) => row.field !== field);
+  return advancedRows.value.length !== before;
+}
+
+function reset() {
+  advancedRows.value = [];
+  panelOpen.value = false;
+}
+
+defineExpose({ dropField, reset });
 </script>
 
 <template>

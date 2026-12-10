@@ -109,6 +109,7 @@ export default defineNuxtConfig({
         process.env.NUXT_PUBLIC_DRAWIO_EMBED_ORIGIN ||
         `http://${ODAK_HOST}:8088`
       ).trim().replace(/\/$/, ''),
+      capturePublicBase: (process.env.CAPTURE_PUBLIC_BASE || 'https://mng.ankarabt.com').trim().replace(/\/$/, ''),
     },
     // Server-side only (private)
     serverAdminUrl: adminUrl,

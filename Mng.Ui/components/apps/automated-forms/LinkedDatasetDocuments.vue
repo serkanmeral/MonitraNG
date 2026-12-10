@@ -36,6 +36,7 @@ const props = withDefaults(
     allowCreateFolder?: boolean;
     /** İlk belge isteğinde kişi klasörünü açar ve kök olarak döner. */
     prepareRoot?: (() => Promise<string | null>) | null;
+    captureLines?: { label: string; value: string }[];
   }>(),
   {
     canEdit: false,
@@ -47,6 +48,7 @@ const props = withDefaults(
     allowUpload: true,
     allowCreateFolder: true,
     prepareRoot: null,
+    captureLines: () => [],
   }
 );
 
@@ -325,6 +327,7 @@ watch(
       :root-folder-id="dialogRootId"
       :allow-upload="allowUpload"
       :allow-create-folder="allowCreateFolder"
+      :capture-lines="captureLines"
       @linked="load"
     />
     <DiFilePreviewDialog

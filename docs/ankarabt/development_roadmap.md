@@ -130,9 +130,19 @@ Abt alanına inenler: ürün grubu, marka, katalog, depo, lokasyon, demirbaş ve
 
 AbtApp’e 3 Kasım 2026’da indi: `mngui` 6.0.35, `mngkeeper` 1.3.17, `mngoperations`, `mngdocument`. Commit `4c7691ed`. Odak test sunucusu bu turda yenilenmedi.
 
+### Aralık 2026 — fiş ve imza
+
+Günlük zimmet, Operation Core geçişinden ayrı fişlere alındı. Menü **AnkaraBT-Envanter**. Tanımlamalar, giriş fişi ve teslim fişi dinamik formdur. Eski çalışma alanları durur; yeni ekran onları çağırmaz.
+
+Teslim fişi taslaktan teslim edilir. Teslim eden oturumdaki kişidir. Tutanak Word şablonu `ZIMMET-TUTANAK` ile üretilir. İmza kutuları şablonda yoktur. Teslim eden ve teslim alan telefondan ayrı imza atar. İkinci imza aynı PDF’i günceller. Teslim alan imzalayınca kabul bekleyen demirbaş zimmetli olur. **İmzayı doğrula**, imzada saklanan kodu güncel tutanakla karşılaştırır.
+
+Tanımlamalarda Ayarlar tek sayfadır. Kayıt `zimmet_ayarlar`. Seçilen envanter yönetim grupları ve Manager grubu bütün teslim fişlerini görür. Diğer kişiler yalnız kendi fişlerini görür. Ayrıntı `docs/ankarabt/dev/envanter/current_status.md`.
+
+İade, zimmetlerim ve etiket bu turda yok.
+
 ### Dönüşte
 
-- Teslim ve iade belirli gruplara bağlanır. Grupların adı o zaman yazılır.
+- İade fişi ve iade tutanağı. Grup bağının adı Ayarlar sayfasında yazılır.
 - Üretici seri numarası demirbaşa yazılır. Grup bayrağı, seri listesi boşsa üretilmiş numaraya izin verir.
 - Garanti bitişi, katalogdaki ay ile giriş tarihinden hesaplanır.
 - Hurda ve kayıp bir geçişle işlenir. Sözlük ve liste süzgeci durur. Bakımda geçiş oku yoktur. Formdan işaretlenmez.

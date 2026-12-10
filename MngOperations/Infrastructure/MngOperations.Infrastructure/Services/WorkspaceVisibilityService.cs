@@ -51,6 +51,7 @@ public sealed class WorkspaceVisibilityService : IWorkspaceVisibilityService
                 WorkItemKeyPrefix = record.WorkItemKeyPrefix,
                 FolderId = ReadString(row, "folderId"),
                 DiFolderId = ReadString(row, "diFolderId"),
+                CanCreate = _permissions.CanCreateWorkspace(record),
             });
         }
 

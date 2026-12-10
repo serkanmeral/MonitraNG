@@ -1,5 +1,5 @@
 {
   "code": "crm",
-  "version": "1.4.0",
-  "pieces": ["datasets", "forms", "menu", "wall", "record", "board", "owner", "reminder", "library", "logo", "minutes"]
+  "version": "1.19.0",
+  "pieces": ["datasets", "forms", "menu", "wall", "record", "board", "owner", "team", "tags", "stages", "settings", "folders", "accountFolders", "sectors", "reminder", "library", "logo", "minutes"]
 }

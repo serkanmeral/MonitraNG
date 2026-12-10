@@ -1070,11 +1070,13 @@ public partial class RuntimeContextService : IRuntimeContextService
         // süzülmüş küme ad sırasına burada dizilir.
         var sprintNameSort = sort != null
             && string.Equals(sort.Field, "sprintId", StringComparison.OrdinalIgnoreCase);
+        // Durum, tip, öncelik ve kişi ekranda adıyla durur. Kayıttaki kimlik o sırayı bozar.
+        var displayNameField = sort != null && IsDisplayNameSort(sort.Field) ? sort.Field : null;
 
         string sortExpr;
         var querySkip = skip;
         var queryTake = take;
-        if (sprintNameSort)
+        if (sprintNameSort || displayNameField != null)
         {
             sortExpr = "key";
             querySkip = 0;
@@ -1096,6 +1098,7 @@ public partial class RuntimeContextService : IRuntimeContextService
         {
             sortExpr = "key";
             sprintNameSort = false;
+            displayNameField = null;
             querySkip = 0;
             queryTake = Math.Clamp(request.Take, 1, 100);
         }
@@ -1103,13 +1106,14 @@ public partial class RuntimeContextService : IRuntimeContextService
         BoardListHierarchy? hierarchy = null;
         if (string.IsNullOrWhiteSpace(childrenOf))
         {
-            var sprintDescending = sprintNameSort
+            var nameDescending = (sprintNameSort || displayNameField != null)
                 && string.Equals(sort!.Direction, "desc", StringComparison.OrdinalIgnoreCase);
             hierarchy = await TryLoadBoardListHierarchyAsync(
                 match,
                 sortExpr,
                 sprintNameSort,
-                sprintDescending,
+                nameDescending,
+                displayNameField,
                 workspaceId,
                 request.Search,
                 token,
@@ -1145,6 +1149,23 @@ public partial class RuntimeContextService : IRuntimeContextService
             var nameComparer = StringComparer.Create(new CultureInfo("tr-TR"), ignoreCase: true);
             cards = cards
                 .OrderBy(card => SprintNameSortKey(card.SprintId, sprintNames), nameComparer)
+                .ThenBy(card => card.Key, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (descending)
+                cards.Reverse();
+            cards = cards.Skip(skip).Take(take).ToList();
+        }
+        else if (displayNameField != null)
+        {
+            var names = await LoadDisplayNamesAsync(
+                displayNameField,
+                cards.Select(card => CardLabelId(card, displayNameField)),
+                token,
+                cancellationToken);
+            var descending = string.Equals(sort!.Direction, "desc", StringComparison.OrdinalIgnoreCase);
+            var nameComparer = StringComparer.Create(new CultureInfo("tr-TR"), ignoreCase: true);
+            cards = cards
+                .OrderBy(card => DisplaySortKey(CardLabelId(card, displayNameField), names), nameComparer)
                 .ThenBy(card => card.Key, StringComparer.OrdinalIgnoreCase)
                 .ToList();
             if (descending)
@@ -1209,17 +1230,19 @@ public partial class RuntimeContextService : IRuntimeContextService
         Dictionary<string, object?> match,
         string sortExpr,
         bool sprintNameSort,
-        bool sprintDescending,
+        bool nameDescending,
+        string? displayNameField,
         string workspaceId,
         string? search,
         string token,
         CancellationToken cancellationToken)
     {
         const int cap = 1000;
+        var mongoSort = sprintNameSort || displayNameField != null ? "key" : sortExpr;
         var parts = new List<string>
         {
-            "fields=__dataId,parentItemId,sprintId,key",
-            $"sort={Uri.EscapeDataString(sprintNameSort ? "key" : sortExpr)}",
+            $"fields={HierarchyFields(mongoSort, displayNameField)}",
+            $"sort={Uri.EscapeDataString(mongoSort)}",
             "skip=0",
             $"limit={cap}",
             "expand=false"
@@ -1241,6 +1264,7 @@ public partial class RuntimeContextService : IRuntimeContextService
                 Id: WorkItemDataHelper.GetDataId(row),
                 Parent: WorkItemDataHelper.GetString(row, "parentItemId"),
                 Sprint: WorkItemDataHelper.GetString(row, "sprintId"),
+                Label: displayNameField == null ? null : ReadLabelId(row, displayNameField),
                 Key: WorkItemDataHelper.GetString(row, "key") ?? string.Empty))
             .Where(row => !string.IsNullOrWhiteSpace(row.Id))
             .ToList();
@@ -1253,7 +1277,18 @@ public partial class RuntimeContextService : IRuntimeContextService
                 .OrderBy(row => SprintNameSortKey(row.Sprint, sprintNames), nameComparer)
                 .ThenBy(row => row.Key, StringComparer.OrdinalIgnoreCase)
                 .ToList();
-            if (sprintDescending)
+            if (nameDescending)
+                rows.Reverse();
+        }
+        else if (displayNameField != null)
+        {
+            var names = await LoadDisplayNamesAsync(displayNameField, rows.Select(row => row.Label), token, cancellationToken);
+            var nameComparer = StringComparer.Create(new CultureInfo("tr-TR"), ignoreCase: true);
+            rows = rows
+                .OrderBy(row => DisplaySortKey(row.Label, names), nameComparer)
+                .ThenBy(row => row.Key, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (nameDescending)
                 rows.Reverse();
         }
 
@@ -1381,6 +1416,97 @@ public partial class RuntimeContextService : IRuntimeContextService
         }
 
         return names;
+    }
+
+    /// <summary>
+    /// Sıralama $project sonrasına denk gelir. Kesitte olmayan alan null sayılır.
+    /// Anahtar her zaman kesittedir; diğer sıralar kendi yolunu da ister.
+    /// </summary>
+    private static string HierarchyFields(string sortExpr, string? extraField)
+    {
+        var fields = new List<string> { "__dataId", "parentItemId", "sprintId", "key" };
+        AddHierarchyField(fields, sortExpr);
+        AddHierarchyField(fields, extraField);
+        return string.Join(',', fields);
+    }
+
+    private static void AddHierarchyField(List<string> fields, string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return;
+        var trimmed = path.Trim();
+        if (trimmed.StartsWith('-'))
+            trimmed = trimmed[1..];
+        if (trimmed.Length == 0)
+            return;
+        if (fields.Any(field =>
+                string.Equals(field, trimmed, StringComparison.Ordinal)
+                || trimmed.StartsWith(field + ".", StringComparison.Ordinal)))
+            return;
+        fields.Add(trimmed);
+    }
+
+    private static bool IsDisplayNameSort(string? field) =>
+        field is "stateId" or "priorityId" or "typeId" or "assignee" or "createdBy";
+
+    private static string? CardLabelId(WorkItemCardDto card, string field) => field switch
+    {
+        "stateId" => card.StateId,
+        "priorityId" => card.PriorityId,
+        "typeId" => card.TypeId,
+        "assignee" => card.Assignee,
+        "createdBy" => card.CreatedBy,
+        _ => null
+    };
+
+    private static string? ReadLabelId(IReadOnlyDictionary<string, object?> row, string field) =>
+        field is "assignee" or "createdBy"
+            ? WorkItemDataHelper.GetPersonRefId(row, field)
+            : WorkItemDataHelper.GetString(row, field);
+
+    private async Task<Dictionary<string, string>> LoadDisplayNamesAsync(
+        string field,
+        IEnumerable<string?> ids,
+        string token,
+        CancellationToken cancellationToken)
+    {
+        var wanted = ids
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Select(id => id!)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        if (wanted.Count == 0)
+            return new Dictionary<string, string>(StringComparer.Ordinal);
+
+        if (field is "assignee" or "createdBy")
+        {
+            var people = await _personDirectory.GetPeopleAsync(wanted, token, cancellationToken);
+            return people.ToDictionary(
+                pair => pair.Key,
+                pair => string.IsNullOrWhiteSpace(pair.Value.Name) ? pair.Key : pair.Value.Name!,
+                StringComparer.Ordinal);
+        }
+
+        var dataset = field switch
+        {
+            "stateId" => OcDatasets.States,
+            "priorityId" => OcDatasets.Priorities,
+            "typeId" => OcDatasets.WorkItemTypes,
+            _ => null
+        };
+        if (dataset == null)
+            return new Dictionary<string, string>(StringComparer.Ordinal);
+        return await ResolveCatalogNamesAsync(dataset, wanted, token, cancellationToken);
+    }
+
+    /// <summary>Boş değer ad sırasının başında durur. Adı çözülemeyen kimlik kendi metniyle durur.</summary>
+    private static string DisplaySortKey(string? id, IReadOnlyDictionary<string, string> names)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+            return "";
+        if (names.TryGetValue(id, out var name) && !string.IsNullOrWhiteSpace(name))
+            return "\u0001" + name;
+        return "\u0001" + id;
     }
 
     /// <summary>Boş sprint (backlog) ad sırasının başında durur.</summary>

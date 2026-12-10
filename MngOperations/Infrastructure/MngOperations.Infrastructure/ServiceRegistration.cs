@@ -93,6 +93,7 @@ public static class ServiceRegistration
         services.AddScoped<ISlaBreachScanService, SlaBreachScanService>();
         services.AddScoped<ICrmActivityReminderService, CrmActivityReminderService>();
         services.AddScoped<ISlaBreachScanSyncService, SlaBreachScanSyncService>();
+        services.AddScoped<IDeliveryReportService, DeliveryReportService>();
         services.AddScoped<IProjectPlanningService, ProjectPlanningService>();
         services.AddScoped(sp => new Lazy<IProjectPlanningService>(
             () => sp.GetRequiredService<IProjectPlanningService>()));

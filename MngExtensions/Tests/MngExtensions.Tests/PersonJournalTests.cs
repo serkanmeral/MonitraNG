@@ -93,6 +93,21 @@ public class PersonJournalTests
         Assert.Equal(new DateOnly(2026, 11, 19), days[1].Date);
     }
 
+    [Fact]
+    public void A_withdrawn_exit_stays_visible_and_leaves_the_day_open()
+    {
+        JournalPass[] passes =
+        [
+            Pass("in", 20, 9, 0),
+            new("out-1", "out", TimeZoneInfo.ConvertTimeToUtc(new DateTime(2026, 11, 20, 16, 0, 0), Zone), "merkez", "kapi", "erken", "Güle güle.", false, true)
+        ];
+
+        var day = Assert.Single(Build(passes, new DateOnly(2026, 11, 20), new DateOnly(2026, 11, 20)));
+        Assert.True(day.Open);
+        Assert.Equal(string.Empty, day.Exit);
+        Assert.Equal(PassageRules.WithdrawnNote, Assert.Single(day.Events, item => item.Direction == "out").Note);
+    }
+
     private static IReadOnlyList<JournalDay> Build(
         IEnumerable<JournalPass> passes,
         DateOnly from,

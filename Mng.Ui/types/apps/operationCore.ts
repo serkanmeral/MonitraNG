@@ -8,6 +8,8 @@ export interface OpWorkspace {
   folderId?: string | null;
   /** Belge Zekâsı klasörü. Proje bağında asıl kimlik projededir. */
   diFolderId?: string | null;
+  /** Görünen liste: çağıran bu alanda iş açabilir. */
+  canCreate?: boolean;
 }
 
 export interface OpWorkspaceFolder {
@@ -349,6 +351,7 @@ export interface OpBoard {
   listColumns: OpBoardListColumnConfig[];
   /** Liste varsayılan sıralaması. */
   defaultSort?: OpBoardSortConfig | null;
+  isDefault?: boolean;
 }
 
 /** op_profiles — board varsayılan profil seçimi */

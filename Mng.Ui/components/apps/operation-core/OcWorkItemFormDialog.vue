@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { VDialog } from 'vuetify/components/VDialog';
 import { useApiErrorNotify } from '@/composables/useApiErrorNotify';
 import { useAppI18n } from '@/composables/useAppI18n';
 import OcDynamicForm from '@/components/apps/operation-core/OcDynamicForm.vue';
@@ -28,18 +29,26 @@ type DialogMode = 'create' | 'edit';
 
 const dynamicFormRef = ref<{ flushLookupCopies?: () => Promise<void> } | null>(null);
 
-const props = defineProps<{
-  modelValue: boolean;
-  mode: DialogMode;
-  workspaceId?: string | null;
-  boardId?: string | null;
-  formId?: string | null;
-  workItemId?: string | null;
-}>();
+const props = withDefaults(
+  defineProps<{
+    modelValue: boolean;
+    mode: DialogMode;
+    workspaceId?: string | null;
+    boardId?: string | null;
+    formId?: string | null;
+    workItemId?: string | null;
+    /** Üst pencerenin içinde kart olarak durur. */
+    embedded?: boolean;
+    /** Gömülü kullanımda seçim adımına döner. */
+    showBack?: boolean;
+  }>(),
+  { embedded: false, showBack: false }
+);
 
 const emit = defineEmits<{
   'update:modelValue': [boolean];
   saved: [{ id: string; key: string; mode: DialogMode }];
+  back: [];
 }>();
 
 const { t } = useAppI18n();
@@ -74,6 +83,20 @@ const policyStateId = computed(() => (typeof formModel.value.stateId === 'string
 const dialogMaxWidthPx = computed(() =>
   normalizeOcDialogMaxWidthPx(formContext.value?.layout?.dialogMaxWidth)
 );
+
+const dialogAttrs = computed(() => {
+  if (props.embedded) return {};
+  return {
+    modelValue: open.value,
+    'onUpdate:modelValue': (value: boolean) => {
+      open.value = value;
+    },
+    maxWidth: dialogMaxWidthPx.value,
+    scrollable: true,
+    persistent: true,
+    contentClass: 'oc-work-item-dialog',
+  };
+});
 
 const dialogTitle = computed(() => {
   const name = formContext.value?.formName?.trim();
@@ -239,9 +262,22 @@ watch(
 </script>
 
 <template>
-  <v-dialog v-model="open" :max-width="dialogMaxWidthPx" scrollable persistent content-class="oc-work-item-dialog">
-    <v-card rounded="xl" elevation="8">
+  <component :is="embedded ? 'div' : VDialog" v-bind="dialogAttrs">
+    <v-card rounded="xl" :elevation="embedded ? 0 : 8">
       <div class="oc-work-item-dialog__header px-5 py-4 d-flex align-start gap-3">
+        <v-btn
+          v-if="showBack"
+          icon
+          variant="text"
+          size="small"
+          class="mt-1"
+          :disabled="submitting"
+          :title="t('operationCore.workItemDialog.back')"
+          :aria-label="t('operationCore.workItemDialog.back')"
+          @click="emit('back')"
+        >
+          <v-icon icon="mdi-arrow-left" />
+        </v-btn>
         <v-avatar color="primary" variant="tonal" size="44" rounded="lg">
           <v-icon :icon="isEdit ? 'mdi-pencil-outline' : 'mdi-plus'" size="24" />
         </v-avatar>
@@ -345,7 +381,7 @@ watch(
         </v-btn>
       </v-card-actions>
     </v-card>
-  </v-dialog>
+  </component>
 
   <OcFormHelpDialog
     v-model="helpDialogOpen"

@@ -1,0 +1,72 @@
+{
+  "name": "zimmet_teslim_fisleri",
+  "description": "Depodaki demirbaşın personele teslim fişi. Teslim edilince kabul bekler.",
+  "forceSchema": true,
+  "logging": "self",
+  "publish_mode": "none",
+  "indexList": [
+    { "name": "idx_no", "fields": { "no": 1 }, "unique": true }
+  ],
+  "fields": [
+    {
+      "fieldType": "incremental",
+      "name": "no",
+      "title": "Fiş no",
+      "mandatory": true,
+      "unique": true,
+      "isArray": false,
+      "incrementalOptions": { "format": "TSL-{0:D5}", "startValue": 1, "incrementStep": 1 }
+    },
+    {
+      "fieldType": "datetime",
+      "name": "tarih",
+      "title": "Teslim tarihi",
+      "mandatory": true,
+      "unique": false,
+      "isArray": false
+    },
+    {
+      "fieldType": "persons",
+      "name": "personelId",
+      "title": "Personel",
+      "mandatory": true,
+      "unique": false,
+      "isArray": false
+    },
+    {
+      "fieldType": "persons",
+      "name": "teslimEdenId",
+      "title": "Teslim eden",
+      "mandatory": false,
+      "unique": false,
+      "isArray": false
+    },
+    {
+      "fieldType": "select",
+      "name": "durum",
+      "title": "Durum",
+      "mandatory": true,
+      "unique": false,
+      "isArray": false,
+      "defaultValue": "taslak",
+      "options": {
+        "lookup": {
+          "source": "static",
+          "staticItems": [
+            { "value": "taslak", "label": "Taslak" },
+            { "value": "teslim_edildi", "label": "Teslim edildi" }
+          ]
+        }
+      }
+    },
+    {
+      "fieldType": "text",
+      "name": "notlar",
+      "title": "Teslim notu",
+      "mandatory": false,
+      "unique": false,
+      "isArray": false,
+      "validation": { "maxLength": 20000 }
+    }
+  ]
+}

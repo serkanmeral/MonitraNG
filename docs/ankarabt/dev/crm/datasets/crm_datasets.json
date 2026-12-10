@@ -7,12 +7,13 @@
     "publish_mode": "none",
     "indexList": [
       { "name": "idx_shortName", "fields": { "shortName": 1 }, "unique": true },
-      { "name": "idx_status", "fields": { "status": 1 } }
+      { "name": "idx_status", "fields": { "status": 1 } },
+      { "name": "idx_kind", "fields": { "kind": 1 } }
     ],
     "fields": [
       { "fieldType": "text", "name": "name", "title": "Unvan", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 200 } },
       { "fieldType": "text", "name": "shortName", "title": "Kısa ad", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 40 } },
-      { "fieldType": "text", "name": "sector", "title": "Sektör", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 80 } },
+      { "fieldType": "relation", "name": "sector", "title": "Sektör", "mandatory": false, "unique": false, "isArray": false, "relationDataset": "crm_sectors" },
       {
         "fieldType": "select",
         "name": "status",
@@ -28,7 +29,36 @@
           { "value": "quiet", "label": "Sessiz" }
         ] } }
       },
+      {
+        "fieldType": "select",
+        "name": "kind",
+        "title": "Konum",
+        "mandatory": true,
+        "unique": false,
+        "isArray": false,
+        "defaultValue": "customer",
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "target", "label": "Hedef" },
+          { "value": "customer", "label": "Müşteri" }
+        ] } }
+      },
+      { "fieldType": "relation", "name": "sourceId", "title": "Kaynak", "mandatory": false, "unique": false, "isArray": false, "relationDataset": "crm_sources" },
+      { "fieldType": "relation", "name": "programId", "title": "Program", "mandatory": false, "unique": false, "isArray": false, "relationDataset": "crm_programs" },
+      {
+        "fieldType": "select",
+        "name": "qualification",
+        "title": "Uygunluk",
+        "mandatory": false,
+        "unique": false,
+        "isArray": false,
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "candidate", "label": "Aday" },
+          { "value": "eligible", "label": "Şartları karşılıyor" },
+          { "value": "unfit", "label": "Uygun değil" }
+        ] } }
+      },
       { "fieldType": "persons", "name": "owner", "title": "Sahip", "mandatory": false, "unique": false, "isArray": false },
+      { "fieldType": "persons", "name": "team", "title": "Ekip", "mandatory": false, "unique": false, "isArray": true },
       { "fieldType": "relation", "name": "workspaceIds", "title": "Çalışma alanları", "mandatory": false, "unique": false, "isArray": true, "relationDataset": "op_workspaces" },
       { "fieldType": "text", "name": "note", "title": "Not", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 2000 } },
       {
@@ -63,11 +93,22 @@
               "let": { "id": "$__dataId" },
               "pipeline": [
                 {
+                  "$lookup": {
+                    "from": "crm_stages",
+                    "let": { "stageId": "$stage" },
+                    "pipeline": [
+                      { "$match": { "$expr": { "$eq": ["$__dataId", "$$stageId"] } } },
+                      { "$project": { "outcome": 1 } }
+                    ],
+                    "as": "stageDoc"
+                  }
+                },
+                {
                   "$match": {
                     "$expr": {
                       "$and": [
                         { "$eq": ["$accountId", "$$id"] },
-                        { "$not": { "$in": ["$stage", ["won", "lost"]] } }
+                        { "$not": { "$in": [ { "$ifNull": [ { "$first": "$stageDoc.outcome" }, "open" ] }, ["won", "lost"] ] } }
                       ]
                     }
                   }
@@ -112,7 +153,68 @@
               }
             }
           },
-          { "$project": { "openRows": 0, "touch": 0, "pToday": 0, "lastActivityDate": 0 } }
+          {
+            "$lookup": {
+              "from": "crm_opportunities",
+              "let": { "id": "$__dataId" },
+              "pipeline": [
+                { "$match": { "$expr": { "$eq": ["$accountId", "$$id"] } } },
+                {
+                  "$lookup": {
+                    "from": "crm_stages",
+                    "let": { "stageId": "$stage" },
+                    "pipeline": [
+                      { "$match": { "$expr": { "$eq": ["$__dataId", "$$stageId"] } } },
+                      { "$project": { "name": 1, "color": 1, "order": 1 } }
+                    ],
+                    "as": "stageDoc"
+                  }
+                },
+                {
+                  "$project": {
+                    "_id": 0,
+                    "id": "$__dataId",
+                    "subject": { "$ifNull": ["$subject", ""] },
+                    "amount": "$amount",
+                    "stage": { "$ifNull": [{ "$first": "$stageDoc.name" }, ""] },
+                    "color": { "$ifNull": [{ "$first": "$stageDoc.color" }, ""] },
+                    "order": { "$ifNull": [{ "$first": "$stageDoc.order" }, 0] }
+                  }
+                },
+                { "$sort": { "order": 1, "subject": 1 } }
+              ],
+              "as": "opportunities"
+            }
+          },
+          {
+            "$lookup": {
+              "from": "crm_activities",
+              "let": { "id": "$__dataId" },
+              "pipeline": [
+                {
+                  "$match": {
+                    "$expr": {
+                      "$and": [
+                        { "$eq": ["$accountId", "$$id"] },
+                        { "$eq": ["$kind", "email"] }
+                      ]
+                    }
+                  }
+                },
+                { "$sort": { "occurredAt": -1 } },
+                { "$limit": 1 },
+                { "$project": { "_id": 0, "id": "$__dataId", "status": 1 } }
+              ],
+              "as": "mailRows"
+            }
+          },
+          {
+            "$addFields": {
+              "mailActivityId": { "$ifNull": [{ "$first": "$mailRows.id" }, null] },
+              "mailStatus": { "$ifNull": [{ "$first": "$mailRows.status" }, null] }
+            }
+          },
+          { "$project": { "openRows": 0, "touch": 0, "pToday": 0, "lastActivityDate": 0, "mailRows": 0 } }
         ]
       }
     ]
@@ -131,14 +233,65 @@
       { "fieldType": "text", "name": "name", "title": "Ad", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 160 } },
       { "fieldType": "text", "name": "role", "title": "Rol", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 120 } },
       { "fieldType": "text", "name": "phone", "title": "Telefon", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 40 } },
-      { "fieldType": "text", "name": "email", "title": "E-posta", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 160 } }
+      { "fieldType": "text", "name": "email", "title": "E-posta", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 160 } },
+      { "fieldType": "text", "name": "address", "title": "Adres", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 400 } }
+    ],
+    "validations": [],
+    "queries": []
+  },
+  {
+    "name": "crm_stages",
+    "description": "Fırsat aşaması. Sıra pano kolonlarını belirler. Sonuç açık, kazanıldı veya kaybedildi olabilir.",
+    "forceSchema": true,
+    "logging": "none",
+    "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_name", "fields": { "name": 1 }, "unique": true },
+      { "name": "idx_key", "fields": { "key": 1 }, "unique": true, "sparse": true },
+      { "name": "idx_order", "fields": { "order": 1 } }
+    ],
+    "fields": [
+      { "fieldType": "text", "name": "name", "title": "Ad", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 40 } },
+      { "fieldType": "text", "name": "key", "title": "Kod", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 40 } },
+      {
+        "fieldType": "select",
+        "name": "color",
+        "title": "Renk",
+        "mandatory": true,
+        "unique": false,
+        "isArray": false,
+        "defaultValue": "primary",
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "primary", "label": "primary" },
+          { "value": "info", "label": "info" },
+          { "value": "success", "label": "success" },
+          { "value": "warning", "label": "warning" },
+          { "value": "error", "label": "error" },
+          { "value": "secondary", "label": "secondary" }
+        ] } }
+      },
+      { "fieldType": "number", "name": "order", "title": "Sıra", "mandatory": true, "unique": false, "isArray": false, "validation": { "min": 1 } },
+      {
+        "fieldType": "select",
+        "name": "outcome",
+        "title": "Sonuç",
+        "mandatory": true,
+        "unique": false,
+        "isArray": false,
+        "defaultValue": "open",
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "open", "label": "Açık" },
+          { "value": "won", "label": "Kazanıldı" },
+          { "value": "lost", "label": "Kaybedildi" }
+        ] } }
+      }
     ],
     "validations": [],
     "queries": []
   },
   {
     "name": "crm_opportunities",
-    "description": "CRM fırsatı. Tutar boş kalabilir. Aşama panosu bu alanın üstüne kurulur.",
+    "description": "CRM fırsatı. Tutar boş kalabilir. Aşama, aşama kataloğundan seçilir.",
     "forceSchema": true,
     "logging": "none",
     "publish_mode": "none",
@@ -151,24 +304,153 @@
       { "fieldType": "text", "name": "subject", "title": "Konu", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 200 } },
       { "fieldType": "number", "name": "amount", "title": "Tutar", "mandatory": false, "unique": false, "isArray": false, "validation": { "min": 0 } },
       { "fieldType": "datetime", "name": "closeDate", "title": "Kapanma tarihi", "mandatory": false, "unique": false, "isArray": false },
+      { "fieldType": "relation", "name": "stage", "title": "Aşama", "mandatory": true, "unique": false, "isArray": false, "relationDataset": "crm_stages" },
+      { "fieldType": "persons", "name": "owner", "title": "Sahip", "mandatory": false, "unique": false, "isArray": false },
+      { "fieldType": "persons", "name": "team", "title": "Ekip", "mandatory": false, "unique": false, "isArray": true },
+      { "fieldType": "relation", "name": "tagIds", "title": "Etiketler", "mandatory": false, "unique": false, "isArray": true, "relationDataset": "crm_tags" },
+      { "fieldType": "text", "name": "diFolderId", "title": "Kütüphane", "mandatory": false, "unique": false, "isArray": false }
+    ],
+    "validations": [],
+    "queries": []
+  },
+  {
+    "name": "crm_tags",
+    "description": "Fırsat etiketi. Ad ve renk burada tanımlanır, fırsatta seçilir.",
+    "forceSchema": true,
+    "logging": "none",
+    "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_name", "fields": { "name": 1 }, "unique": true }
+    ],
+    "fields": [
+      { "fieldType": "text", "name": "name", "title": "Ad", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 40 } },
       {
         "fieldType": "select",
-        "name": "stage",
-        "title": "Aşama",
+        "name": "color",
+        "title": "Renk",
         "mandatory": true,
         "unique": false,
         "isArray": false,
-        "defaultValue": "first_meeting",
+        "defaultValue": "primary",
         "options": { "lookup": { "source": "static", "staticItems": [
-          { "value": "first_meeting", "label": "İlk görüşme" },
-          { "value": "need", "label": "İhtiyaç" },
-          { "value": "proposal", "label": "Teklif" },
-          { "value": "negotiation", "label": "Pazarlık" },
-          { "value": "won", "label": "Kazanıldı" },
-          { "value": "lost", "label": "Kaybedildi" }
+          { "value": "primary", "label": "primary" },
+          { "value": "info", "label": "info" },
+          { "value": "success", "label": "success" },
+          { "value": "warning", "label": "warning" },
+          { "value": "error", "label": "error" },
+          { "value": "secondary", "label": "secondary" }
         ] } }
-      },
-      { "fieldType": "persons", "name": "owner", "title": "Sahip", "mandatory": false, "unique": false, "isArray": false }
+      }
+    ],
+    "validations": [],
+    "queries": []
+  },
+  {
+    "name": "crm_folders",
+    "description": "Fırsat kütüphanesinde konu klasörünün altına açılan varsayılan klasörler.",
+    "forceSchema": true,
+    "logging": "none",
+    "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_name", "fields": { "name": 1 }, "unique": true },
+      { "name": "idx_order", "fields": { "order": 1 } }
+    ],
+    "fields": [
+      { "fieldType": "text", "name": "name", "title": "Ad", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 80 } },
+      { "fieldType": "number", "name": "order", "title": "Sıra", "mandatory": true, "unique": false, "isArray": false, "validation": { "min": 1 } }
+    ],
+    "validations": [],
+    "queries": []
+  },
+  {
+    "name": "crm_account_folders",
+    "description": "Müşteri kütüphanesinde müşteri klasörünün altına açılan varsayılan klasörler. Fırsatlar klasörü ayrıca açılır.",
+    "forceSchema": true,
+    "logging": "none",
+    "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_name", "fields": { "name": 1 }, "unique": true },
+      { "name": "idx_order", "fields": { "order": 1 } }
+    ],
+    "fields": [
+      { "fieldType": "text", "name": "name", "title": "Ad", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 80 } },
+      { "fieldType": "number", "name": "order", "title": "Sıra", "mandatory": true, "unique": false, "isArray": false, "validation": { "min": 1 } }
+    ],
+    "validations": [],
+    "queries": []
+  },
+  {
+    "name": "crm_sectors",
+    "description": "Müşteri sektörü. Ad ve renk burada tanımlanır, müşteride seçilir.",
+    "forceSchema": true,
+    "logging": "none",
+    "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_name", "fields": { "name": 1 }, "unique": true }
+    ],
+    "fields": [
+      { "fieldType": "text", "name": "name", "title": "Ad", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 80 } },
+      {
+        "fieldType": "select",
+        "name": "color",
+        "title": "Renk",
+        "mandatory": true,
+        "unique": false,
+        "isArray": false,
+        "defaultValue": "primary",
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "primary", "label": "primary" },
+          { "value": "info", "label": "info" },
+          { "value": "success", "label": "success" },
+          { "value": "warning", "label": "warning" },
+          { "value": "error", "label": "error" },
+          { "value": "secondary", "label": "secondary" }
+        ] } }
+      }
+    ],
+    "validations": [],
+    "queries": []
+  },
+  {
+    "name": "crm_sources",
+    "description": "Müşterinin tespit edildiği kaynak. OSB, danışmanlık veya diğer.",
+    "forceSchema": true,
+    "logging": "none",
+    "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_name", "fields": { "name": 1 }, "unique": true }
+    ],
+    "fields": [
+      { "fieldType": "text", "name": "name", "title": "Ad", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 120 } },
+      {
+        "fieldType": "select",
+        "name": "kind",
+        "title": "Tür",
+        "mandatory": true,
+        "unique": false,
+        "isArray": false,
+        "defaultValue": "other",
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "osb", "label": "OSB" },
+          { "value": "consultancy", "label": "Danışmanlık" },
+          { "value": "other", "label": "Diğer" }
+        ] } }
+      }
+    ],
+    "validations": [],
+    "queries": []
+  },
+  {
+    "name": "crm_programs",
+    "description": "Müşterinin bağlı olduğu program. Örneğin bir teşvik dönemi.",
+    "forceSchema": true,
+    "logging": "none",
+    "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_name", "fields": { "name": 1 }, "unique": true }
+    ],
+    "fields": [
+      { "fieldType": "text", "name": "name", "title": "Ad", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 120 } }
     ],
     "validations": [],
     "queries": []
@@ -200,13 +482,45 @@
         "options": { "lookup": { "source": "static", "staticItems": [
           { "value": "call", "label": "Arama" },
           { "value": "meeting", "label": "Toplantı" },
+          { "value": "email", "label": "E-posta" },
           { "value": "note", "label": "Not" }
         ] } }
       },
-      { "fieldType": "datetime", "name": "occurredAt", "title": "Tarih", "mandatory": true, "unique": false, "isArray": false },
+      {
+        "fieldType": "select",
+        "name": "status",
+        "title": "Hal",
+        "mandatory": true,
+        "unique": false,
+        "isArray": false,
+        "defaultValue": "done",
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "planned", "label": "Planlandı" },
+          { "value": "done", "label": "Yapıldı" },
+          { "value": "cancelled", "label": "İptal" }
+        ] } }
+      },
+      { "fieldType": "datetime", "name": "occurredAt", "title": "Başlangıç", "mandatory": true, "unique": false, "isArray": false },
       { "fieldType": "text", "name": "place", "title": "Yer", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 200 } },
-      { "fieldType": "relation", "name": "attendeeIds", "title": "Katılanlar", "mandatory": false, "unique": false, "isArray": true, "relationDataset": "crm_contacts" },
-      { "fieldType": "text", "name": "body", "title": "Metin", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 4000 } },
+      { "fieldType": "relation", "name": "attendeeIds", "title": "Müşteri tarafı", "mandatory": false, "unique": false, "isArray": true, "relationDataset": "crm_contacts" },
+      { "fieldType": "persons", "name": "staffIds", "title": "Bizim taraf", "mandatory": false, "unique": false, "isArray": true },
+      { "fieldType": "text", "name": "agenda", "title": "Gündem", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 8000 } },
+      { "fieldType": "text", "name": "body", "title": "Metin", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 8000 } },
+      {
+        "fieldType": "select",
+        "name": "outcome",
+        "title": "Sonuç",
+        "mandatory": false,
+        "unique": false,
+        "isArray": false,
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "interested", "label": "İlgili" },
+          { "value": "follow_up", "label": "Takip" },
+          { "value": "unfit", "label": "Uygun değil" }
+        ] } }
+      },
+      { "fieldType": "number", "name": "score", "title": "Skor", "mandatory": false, "unique": false, "isArray": false, "validation": { "min": 1, "max": 5 } },
+      { "fieldType": "number", "name": "postponeCount", "title": "Erteleme", "mandatory": false, "unique": false, "isArray": false, "defaultValue": 0, "validation": { "min": 0 } },
       { "fieldType": "text", "name": "minutesId", "title": "Tutanak", "mandatory": false, "unique": false, "isArray": false },
       { "fieldType": "datetime", "name": "nextAt", "title": "Sonraki tarih", "mandatory": false, "unique": false, "isArray": false },
       { "fieldType": "datetime", "name": "reminderSentAt", "title": "Hatırlatma gönderildi", "mandatory": false, "unique": false, "isArray": false }

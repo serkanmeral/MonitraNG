@@ -196,6 +196,9 @@ public sealed class PdksService : IPdksService
             var last = recent.FirstOrDefault(row => PassageRules.IsWork(row.Direction));
             var breakOpen = PassageRules.OpenBreakStart(recent.Select(row => (row.Direction, row.OccurredAt)), now, _istanbul) is not null;
             var direction = PassageRules.ResolveDirection(door.DirectionMode, last?.Direction, last?.OccurredAt, now, _istanbul);
+            var schedule = await _data.FindScheduleAsync(token, door.DoorKey, cancellationToken);
+            var confirmEarly = string.Equals(direction, "out", StringComparison.OrdinalIgnoreCase)
+                && PassageRules.ConfirmEarlyExit(now, schedule.ExitClock, PassageRules.EarlyExitLeadMinutes, _istanbul);
             var person = string.IsNullOrWhiteSpace(approved.Name) ? actor.FullName : approved.Name;
             return new PassagePreviewResponse
             {
@@ -205,7 +208,9 @@ public sealed class PdksService : IPdksService
                 PersonName = string.IsNullOrWhiteSpace(person) ? actor.DisplayName : person,
                 Direction = direction,
                 BreakAction = PassageRules.BreakChoice(last?.Direction, last?.OccurredAt, now, _istanbul, breakOpen),
-                PhotoRequired = approved.PhotoRequired
+                PhotoRequired = approved.PhotoRequired,
+                ConfirmEarlyExit = confirmEarly,
+                ExpectedExit = confirmEarly ? schedule.ExitClock : null
             };
         }
         catch (Exception ex)
@@ -459,6 +464,14 @@ public sealed class PdksService : IPdksService
                 .ThenBy(person => person.Name, StringComparer.CurrentCulture)
                 .Select(person => PersonRow(person, includeExit: true, includeBreak: false))
                 .ToArray();
+            var roster = await _data.ListRosterAsync(token, _settings.Value.Pdks.AttendanceGroup, cancellationToken);
+            var arrivedIds = new HashSet<string>(
+                people.Where(person => person.EntryUtc is not null).Select(person => person.PersonId),
+                StringComparer.Ordinal);
+            var absent = roster
+                .Where(person => !string.IsNullOrWhiteSpace(person.PersonId) && !arrivedIds.Contains(person.PersonId))
+                .OrderBy(person => person.Name, StringComparer.CurrentCulture)
+                .ToArray();
 
             return new LiveStatusResponse
             {
@@ -469,17 +482,240 @@ public sealed class PdksService : IPdksService
                     new DoorBoardCard { Key = "arrived", Label = "Bugün gelen", Value = people.Count(person => PassageRules.ArrivedAt(person, place)) },
                     new DoorBoardCard { Key = "inside", Label = "İçeride", Value = inside.Length },
                     new DoorBoardCard { Key = "break", Label = "Molada", Value = breaks.Length },
-                    new DoorBoardCard { Key = "left", Label = "Çıkan", Value = left.Length }
+                    new DoorBoardCard { Key = "left", Label = "Çıkan", Value = left.Length },
+                    new DoorBoardCard { Key = "absent", Label = "Gelmeyen", Value = absent.Length }
                 ],
                 Inside = inside,
                 Breaks = breaks,
-                Left = left
+                Left = left,
+                Absent = absent
             };
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Live status failed for location {LocationKey}", place);
             return new LiveStatusResponse { StatusCode = 503, Message = "Bağlantı yok." };
+        }
+    }
+
+    public async Task<ConsumeCodeResponse> MarkReturnAsync(PdksActor actor, string? personId, int? minutes, bool useNow, CancellationToken cancellationToken)
+    {
+        var denied = DenyLive(actor);
+        if (denied is not null)
+            return new ConsumeCodeResponse { StatusCode = denied.Value.Status, Message = denied.Value.Message, Result = "rejected" };
+        if (string.IsNullOrWhiteSpace(personId))
+            return new ConsumeCodeResponse { StatusCode = 400, Message = "Personel seçin.", Result = "rejected" };
+
+        try
+        {
+            var token = await _tokens.GetAccessTokenAsync(cancellationToken);
+            var recent = await _data.ListAcceptedForPersonAsync(token, personId.Trim(), 50, cancellationToken);
+            var now = DateTime.UtcNow;
+            var open = PassageRules.OpenBreakStart(recent.Select(row => (row.Direction, row.OccurredAt)), now, _istanbul);
+            if (open is null)
+                return new ConsumeCodeResponse { StatusCode = 409, Message = "Bu kişi molada değil.", Result = "rejected" };
+
+            var breakRow = recent.FirstOrDefault(row =>
+                string.Equals(row.Direction, "break", StringComparison.OrdinalIgnoreCase)
+                && row.OccurredAt is not null
+                && row.OccurredAt.Value.ToUniversalTime() == open.Value.ToUniversalTime());
+            if (breakRow is null || string.IsNullOrWhiteSpace(breakRow.DoorKey))
+                return new ConsumeCodeResponse { StatusCode = 409, Message = "Mola satırı bulunamadı.", Result = "rejected" };
+
+            var placement = PassageRules.PlaceReturn(open.Value, null, minutes, useNow, now, null, _istanbul);
+            if (!placement.Ok)
+                return new ConsumeCodeResponse { StatusCode = 400, Message = placement.Error, Result = "rejected" };
+
+            var lastReturn = recent.FirstOrDefault(row => string.Equals(row.Direction, "return", StringComparison.OrdinalIgnoreCase));
+            if (PassageRules.IsDuplicate(lastReturn?.OccurredAt, placement.At, _settings.Value.Pdks.DuplicateSeconds))
+                return new ConsumeCodeResponse { StatusCode = 409, Message = "Dönüş az önce yazıldı.", Result = "rejected" };
+
+            return await WriteDeskReturn(token, actor, personId.Trim(), breakRow, placement.At, PassageRules.ReturnGreeting, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Desk return failed for {PersonId}", personId);
+            return new ConsumeCodeResponse { StatusCode = 503, Message = "Bağlantı yok.", Result = "rejected" };
+        }
+    }
+
+    public async Task<ConsumeCodeResponse> AdjustReturnAsync(PdksActor actor, string? personId, string? breakId, int? minutes, bool useNow, CancellationToken cancellationToken)
+    {
+        var denied = DenyReport(actor);
+        if (denied is not null)
+            return new ConsumeCodeResponse { StatusCode = denied.Value.Status, Message = denied.Value.Message, Result = "rejected" };
+        if (string.IsNullOrWhiteSpace(personId))
+            return new ConsumeCodeResponse { StatusCode = 400, Message = "Personel seçin.", Result = "rejected" };
+        if (string.IsNullOrWhiteSpace(breakId))
+            return new ConsumeCodeResponse { StatusCode = 400, Message = "Mola seçin.", Result = "rejected" };
+
+        try
+        {
+            var token = await _tokens.GetAccessTokenAsync(cancellationToken);
+            var rows = await _data.ListPersonPassagesAsync(token, personId.Trim(), 500, cancellationToken);
+            var ordered = rows
+                .Where(row => !string.IsNullOrWhiteSpace(row.Id) && row.OccurredAt is not null)
+                .OrderBy(row => row.OccurredAt)
+                .ToArray();
+            var index = Array.FindIndex(ordered, row =>
+                string.Equals(row.Id, breakId.Trim(), StringComparison.Ordinal)
+                && string.Equals(row.Direction, "break", StringComparison.OrdinalIgnoreCase));
+            if (index < 0 || string.IsNullOrWhiteSpace(ordered[index].DoorKey))
+                return new ConsumeCodeResponse { StatusCode = 404, Message = "Mola satırı bulunamadı.", Result = "rejected" };
+
+            var breakRow = ordered[index];
+            PassageRecord? closer = null;
+            DateTime? afterCloser = null;
+            for (var next = index + 1; next < ordered.Length; next++)
+            {
+                var direction = ordered[next].Direction;
+                var isReturn = string.Equals(direction, "return", StringComparison.OrdinalIgnoreCase);
+                var isExit = string.Equals(direction, "out", StringComparison.OrdinalIgnoreCase);
+                if (!isReturn && !isExit)
+                    continue;
+                closer = ordered[next];
+                if (next + 1 < ordered.Length)
+                    afterCloser = ordered[next + 1].OccurredAt;
+                break;
+            }
+
+            DateTime? existing = null;
+            string? returnId = null;
+            DateTime? nextLimit = null;
+            if (closer is not null && string.Equals(closer.Direction, "return", StringComparison.OrdinalIgnoreCase))
+            {
+                existing = closer.OccurredAt;
+                returnId = closer.Id;
+                nextLimit = afterCloser;
+            }
+            else if (closer is not null)
+            {
+                nextLimit = closer.OccurredAt;
+            }
+
+            var now = DateTime.UtcNow;
+            var placement = PassageRules.PlaceReturn(breakRow.OccurredAt!.Value, existing, minutes, useNow, now, nextLimit, _istanbul);
+            if (!placement.Ok)
+                return new ConsumeCodeResponse { StatusCode = 400, Message = placement.Error, Result = "rejected" };
+            if (placement.Unchanged)
+            {
+                return new ConsumeCodeResponse
+                {
+                    Result = "accepted",
+                    Direction = "return",
+                    OccurredAt = placement.At
+                };
+            }
+
+            if (!string.IsNullOrWhiteSpace(returnId) && existing is not null)
+            {
+                await _data.MoveReturnAsync(
+                    token,
+                    returnId,
+                    placement.At,
+                    PassageRules.PreviousReturnNote(existing.Value, _istanbul),
+                    cancellationToken);
+                try
+                {
+                    await _passcodes.AdvanceBoardStampAsync(cancellationToken);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Board stamp failed after return move {PassageId}", returnId);
+                }
+
+                return new ConsumeCodeResponse
+                {
+                    Result = "accepted",
+                    Direction = "return",
+                    OccurredAt = placement.At,
+                    Message = PassageRules.PreviousReturnNote(existing.Value, _istanbul)
+                };
+            }
+
+            var lastReturn = ordered.LastOrDefault(row => string.Equals(row.Direction, "return", StringComparison.OrdinalIgnoreCase));
+            if (PassageRules.IsDuplicate(lastReturn?.OccurredAt, placement.At, _settings.Value.Pdks.DuplicateSeconds))
+                return new ConsumeCodeResponse { StatusCode = 409, Message = "Dönüş az önce yazıldı.", Result = "rejected" };
+
+            return await WriteDeskReturn(token, actor, personId.Trim(), breakRow, placement.At, PassageRules.ReturnGreeting, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Return adjust failed for {PersonId} {BreakId}", personId, breakId);
+            return new ConsumeCodeResponse { StatusCode = 503, Message = "Bağlantı yok.", Result = "rejected" };
+        }
+    }
+
+    private async Task<ConsumeCodeResponse> WriteDeskReturn(
+        string token,
+        PdksActor actor,
+        string personId,
+        PassageRecord breakRow,
+        DateTime occurredAt,
+        string greeting,
+        CancellationToken cancellationToken)
+    {
+        var name = FirstName(breakRow.FullName, breakRow.DisplayName);
+        var person = new PdksActor(personId, name, actor.DomainName, [], false, name);
+        var door = await _data.FindDoorAsync(token, breakRow.DoorKey!, cancellationToken);
+        return await WriteAndReturn(
+            token,
+            person,
+            breakRow.DoorKey!,
+            door?.Title ?? breakRow.DoorKey!,
+            breakRow.LocationKey ?? door?.LocationKey,
+            "return",
+            occurredAt,
+            "accepted",
+            null,
+            cancellationToken,
+            null,
+            greeting,
+            null,
+            false);
+    }
+
+    public async Task<ConsumeCodeResponse> WithdrawExitAsync(PdksActor actor, string? personId, CancellationToken cancellationToken)
+    {
+        var denied = DenyLive(actor);
+        if (denied is not null)
+            return new ConsumeCodeResponse { StatusCode = denied.Value.Status, Message = denied.Value.Message, Result = "rejected" };
+        if (string.IsNullOrWhiteSpace(personId))
+            return new ConsumeCodeResponse { StatusCode = 400, Message = "Personel seçin.", Result = "rejected" };
+
+        try
+        {
+            var token = await _tokens.GetAccessTokenAsync(cancellationToken);
+            var recent = await _data.ListAcceptedForPersonAsync(token, personId.Trim(), 50, cancellationToken);
+            var now = DateTime.UtcNow;
+            var ids = PassageRules.WithdrawExitIds(
+                recent
+                    .Where(row => !string.IsNullOrWhiteSpace(row.Id) && row.OccurredAt is not null)
+                    .Select(row => new PassageRules.CorrectionPass(row.Id!, row.Direction, DateTime.SpecifyKind(row.OccurredAt!.Value, DateTimeKind.Utc), row.Greeting)),
+                now,
+                _istanbul);
+            if (ids.Count == 0)
+                return new ConsumeCodeResponse { StatusCode = 409, Message = "Geri alınacak çıkış yok.", Result = "rejected" };
+
+            var silentFirst = ids.Count > 1 ? ids.Skip(1).Concat(ids.Take(1)) : ids;
+            foreach (var id in silentFirst)
+                await _data.SetPassageResultAsync(token, id, "rejected", PassageRules.WithdrawnReason, cancellationToken);
+
+            try
+            {
+                await _passcodes.AdvanceBoardStampAsync(cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Board stamp failed after exit withdrawal");
+            }
+
+            return new ConsumeCodeResponse { Result = "accepted", Message = "Çıkış geri alındı." };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Exit withdrawal failed for {PersonId}", personId);
+            return new ConsumeCodeResponse { StatusCode = 503, Message = "Bağlantı yok.", Result = "rejected" };
         }
     }
 
@@ -597,8 +833,16 @@ public sealed class PdksService : IPdksService
             if (string.IsNullOrWhiteSpace(name))
                 name = own.Select(row => row.Name).LastOrDefault(item => !string.IsNullOrWhiteSpace(item)) ?? "Personel";
 
+            var adjustments = PassageRules.DescribeBreaks(
+                own.Select(row => new PassageRules.BreakPass(
+                    row.Id,
+                    row.Direction,
+                    DateTime.SpecifyKind(row.OccurredAt!.Value, DateTimeKind.Utc),
+                    row.Withdrawn)),
+                DateTime.UtcNow,
+                _istanbul).ToDictionary(item => item.BreakId, StringComparer.Ordinal);
             var days = PersonJournal.Build(
-                own.Select(row => new JournalPass(
+                own.Select(row =>                 new JournalPass(
                     row.Id,
                     row.Direction,
                     DateTime.SpecifyKind(row.OccurredAt!.Value, DateTimeKind.Utc),
@@ -606,7 +850,8 @@ public sealed class PdksService : IPdksService
                     row.DoorKey,
                     row.Sinif,
                     row.Greeting,
-                    row.HasPhoto)),
+                    row.HasPhoto,
+                    row.Withdrawn)),
                 from,
                 until,
                 place,
@@ -633,16 +878,26 @@ public sealed class PdksService : IPdksService
                     BreakCount = day.BreakCount,
                     BreakMinutes = day.BreakMinutes,
                     WorkMinutes = day.WorkMinutes,
-                    Events = day.Events.Select(item => new JournalEventRow
+                    Events = day.Events.Select(item =>
                     {
-                        Id = item.Id,
-                        Time = item.Time,
-                        Direction = item.Direction,
-                        Door = Title(doors, item.DoorKey),
-                        Location = Title(places, item.LocationKey),
-                        Mark = item.Mark,
-                        Note = item.Note,
-                        HasPhoto = item.HasPhoto
+                        var canAdjust = adjustments.TryGetValue(item.Id, out var adjust);
+                        return new JournalEventRow
+                        {
+                            Id = item.Id,
+                            Time = item.Time,
+                            Direction = item.Direction,
+                            Door = Title(doors, item.DoorKey),
+                            Location = Title(places, item.LocationKey),
+                            Mark = item.Mark,
+                            Note = item.Note,
+                            HasPhoto = item.HasPhoto,
+                            CanAdjustReturn = canAdjust,
+                            ReturnMinutes = canAdjust ? adjust.Minutes : 0,
+                            MaxReturnMinutes = canAdjust ? adjust.MaxMinutes : 0,
+                            ReturnId = canAdjust ? adjust.ReturnId : string.Empty,
+                            ReturnOpen = canAdjust && adjust.Open,
+                            BreakAt = canAdjust ? adjust.BreakUtc.ToString("o", CultureInfo.InvariantCulture) : string.Empty
+                        };
                     }).ToArray()
                 }).ToArray()
             };
@@ -652,6 +907,91 @@ public sealed class PdksService : IPdksService
             _logger.LogWarning(ex, "Person journal failed for {PersonId}", id);
             return new PersonJournalResponse { StatusCode = 503, Message = "Bağlantı yok." };
         }
+    }
+
+    public async Task<MyDayResponse> GetMyDayAsync(PdksActor actor, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(actor.UserId))
+            return new MyDayResponse { StatusCode = 401, Message = "Oturum yok." };
+
+        var group = _settings.Value.Pdks.AttendanceGroup;
+        var domain = _settings.Value.ServiceAccount.DomainName;
+        var sameDomain = string.IsNullOrWhiteSpace(domain)
+            || string.Equals(actor.DomainName, domain, StringComparison.OrdinalIgnoreCase);
+        var member = sameDomain
+            && !string.IsNullOrWhiteSpace(group)
+            && actor.Groups.Any(item => item.Equals(group, StringComparison.OrdinalIgnoreCase));
+        if (!member)
+            return new MyDayResponse();
+
+        try
+        {
+            var token = await _tokens.GetAccessTokenAsync(cancellationToken);
+            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, _istanbul));
+            var startLocal = DateTime.SpecifyKind(today.ToDateTime(TimeOnly.MinValue), DateTimeKind.Unspecified);
+            var since = TimeZoneInfo.ConvertTimeToUtc(startLocal, _istanbul);
+            var book = await _data.ListDoorClocksAsync(token, cancellationToken);
+            var passes = await _data.ListOwnJournalPassesAsync(token, actor.UserId, 40, cancellationToken);
+            var own = passes
+                .Where(row => row.OccurredAt is not null && row.OccurredAt.Value.ToUniversalTime() >= since)
+                .ToArray();
+            var doors = await _data.ListKeyedTitlesAsync(token, "pdks_kapilar", "doorKey", cancellationToken);
+            var places = await _data.ListKeyedTitlesAsync(token, "pdks_lokasyonlar", "locationKey", cancellationToken);
+            var days = PersonJournal.Build(
+                own.Select(row => new JournalPass(
+                    row.Id,
+                    row.Direction,
+                    DateTime.SpecifyKind(row.OccurredAt!.Value, DateTimeKind.Utc),
+                    row.LocationKey,
+                    row.DoorKey,
+                    row.Sinif,
+                    row.Greeting,
+                    false,
+                    row.Withdrawn)),
+                today,
+                today,
+                null,
+                book.ByDoor,
+                book.Fallback,
+                _istanbul);
+            var day = days.FirstOrDefault();
+            if (day is null || day.Absent)
+                return new MyDayResponse { Member = true, Status = "none" };
+
+            return new MyDayResponse
+            {
+                Member = true,
+                Status = DayStatus(day),
+                Entry = day.Entry,
+                Exit = day.Exit,
+                BreakMinutes = day.BreakMinutes,
+                Open = day.Open,
+                Events = day.Events.Select(item => new MyDayEventRow
+                {
+                    Time = item.Time,
+                    Direction = item.Direction,
+                    Door = Title(doors, item.DoorKey),
+                    Location = Title(places, item.LocationKey),
+                    Mark = item.Mark,
+                    Note = item.Note
+                }).ToArray()
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Own day failed for {UserId}", actor.UserId);
+            return new MyDayResponse { StatusCode = 503, Message = "Bağlantı yok." };
+        }
+    }
+
+    private static string DayStatus(JournalDay day)
+    {
+        if (!day.Open)
+            return "left";
+        var last = day.Events.LastOrDefault(item => item.Note != PassageRules.WithdrawnNote);
+        return last is not null && string.Equals(last.Direction, "break", StringComparison.OrdinalIgnoreCase)
+            ? "break"
+            : "inside";
     }
 
     public async Task<PassagePhotoResponse> OpenPhotoAsync(PdksActor actor, string? passageId, CancellationToken cancellationToken)
@@ -881,8 +1221,18 @@ public sealed class PdksService : IPdksService
         }
     }
 
+    private static string FirstName(string? fullName, string? displayName)
+    {
+        if (!string.IsNullOrWhiteSpace(fullName))
+            return fullName.Trim();
+        if (!string.IsNullOrWhiteSpace(displayName))
+            return displayName.Trim();
+        return "Personel";
+    }
+
     private LivePersonRow PersonRow(PassageRules.LivePerson person, bool includeExit, bool includeBreak) => new()
     {
+        PersonId = person.PersonId,
         Name = string.IsNullOrWhiteSpace(person.Name) ? "Personel" : person.Name,
         Entry = Clock(person.EntryUtc),
         Exit = includeExit ? Clock(person.ExitUtc) : string.Empty,
