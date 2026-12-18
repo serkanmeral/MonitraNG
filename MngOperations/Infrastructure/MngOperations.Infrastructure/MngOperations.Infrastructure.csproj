@@ -11,6 +11,11 @@
     <ProjectReference Include="..\..\Core\MngOperations.Application\MngOperations.Application.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Briefing\abt-logo-white.png" />
+    <EmbeddedResource Include="Briefing\monitra-logo-white.png" />
+    <EmbeddedResource Include="Briefing\theme1.xml" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Http.Abstractions" Version="2.3.0" />
     <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="9.0.12" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="9.0.12" />

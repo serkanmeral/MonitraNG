@@ -2,13 +2,13 @@
 
 ## Son Çalışılan Konu
 
-Envanter tanımları ve depo giriş fişi. Ayrıntı `docs/ankarabt/dev/envanter/current_status.md` içindedir.
+Haftalık brifing. Teknoloji sunumu ve onun üzerine kurulan yönetim sunumu. Ayrıntı `docs/content/MngOperations/support/guides/WEEKLY_BRIEFING.md` içindedir.
 
 ## Tamamlanan İşler
 
-- **AnkaraBT-Envanter** menüsü, sol sekmeli tanımlar, marka–tür bağı ve katalog süzgeci.
-- Tedarikçi formu ve dört örnek kayıt.
-- Giriş fişi veri kümeleri ofisteki `abt` alanına yazıldı. **Stoğa al** satırdan demirbaş açar.
+- Teknoloji Ofisi sunumu Belge Zekâsına yazılıyor. Posta bağlantı ve PPTX ekini birlikte taşıyor. Cuma 17:30 işi Teknoloji Ofisi grubuna bakıyor.
+- Yönetim sunumu ayrı dosya. Kapak, tek satırlık ofis özeti ve Teknoloji gövdesi. Yönetim grubuna zamanlanmış posta yok.
+- Envanter tanımları ve giriş fişi ayrıntısı `docs/ankarabt/dev/envanter/current_status.md` içindedir.
 
 ## Devam Eden İşler
 
@@ -17,8 +17,8 @@ Envanter tanımları ve depo giriş fişi. Ayrıntı `docs/ankarabt/dev/envanter
 
 ## Sonraki Adımlar
 
-1. Giriş fişini dene.
-2. Zimmet atama ve teslim.
+1. Yönetim sunumunun önizlemesi uygunsa Cuma gönderimini Yönetim grubuna bağla.
+2. Tasarım Ofisi ve Proje Yönetim Ofisi sunumları hazır olunca yönetim dosyasına bölüm olarak ekle.
 
 ## Önemli Notlar
 
@@ -27,8 +27,8 @@ Envanter tanımları ve depo giriş fişi. Ayrıntı `docs/ankarabt/dev/envanter
 
 ## Son Güncelleme
 
-8 Aralık 2026, akşam.
+18 Aralık 2026, öğleden sonra. Yönetim sunumunun önizlemesi gönderildi.
 
 ## Nerede Kalmıştık
 
-Envanter tanımları kapandı. Yarın giriş fişi denenecek, sonra zimmet atama.
+Yönetim dosyası uygun görüldü. Zamanlayıcıda yalnız Teknoloji gönderimi var. Yönetim postası ayrıca açılacak.

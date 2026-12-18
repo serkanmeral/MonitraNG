@@ -8,7 +8,7 @@ Versiyonlama [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanı
 ## [Unreleased]
 
 ### Added
-- (henüz release edilmemiş eklemeler)
+- Posta isteği `attachments` taşır. En çok 3 dosya, çözülmüş toplam 10 MB. Gövde `multipart/mixed` olur.
 
 ### Changed
 - (henüz release edilmemiş değişiklikler)

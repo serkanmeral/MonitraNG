@@ -104,8 +104,18 @@ Bildirim gönderimi.
 | `subject` | string | Evet | Konu. | `"Konu"` |
 | `body` | string | Evet | Metin veya HTML gövde. | — |
 | `isHtml` | boolean | Hayır | Gövde HTML ise true. | `true` |
+| `domainName` | string | Hayır | Doluysa SMTP ayarı bu alan adından okunur. | `abt` |
+| `attachments` | object[] | Hayır | Ek dosyalar. En çok 3 kayıt. Çözülmüş içeriklerin toplamı 10 MB’ı geçemez. | — |
 
 **from** alt alanları: `email` (string), `name` (string, opsiyonel).
+
+**attachments** öğesi:
+
+| Alan adı | Tip | Zorunlu | Açıklama | Örnek |
+|----------|-----|---------|----------|--------|
+| `fileName` | string | Evet | Ek adı. | `Haftalık üretim.pptx` |
+| `contentType` | string | Hayır | MIME türü. | `application/vnd.openxmlformats-officedocument.presentationml.presentation` |
+| `contentBase64` | string | Evet | Dosyanın Base64 içeriği. | — |
 
 #### Response (200 OK)
 

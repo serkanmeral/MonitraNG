@@ -16,6 +16,7 @@ public class MngOperationsSettings
     public ActorsSettings Actors { get; set; } = new();
     public DataGatewaySettings DataGateway { get; set; } = new();
     public MngNotifiersSettings MngNotifiers { get; set; } = new();
+    public WeeklyBriefingSettings WeeklyBriefing { get; set; } = new();
     public MngHubNotificationSettings MngHub { get; set; } = new();
     public RabbitMqSettings RabbitMq { get; set; } = new();
     public MetadataCacheSettings MetadataCache { get; set; } = new();
@@ -54,6 +55,17 @@ public class DataGatewaySettings
     /// İç ağ için ms seviyesi yeterli (200 → 200/400/800ms, toplam ~1.4sn). Eski sn-seviyesi backoff
     /// (2^attempt sn = 2+4+8 = 14sn) tek başarısız çağrıda profili 14sn bloke ediyordu.</summary>
     public int RetryBaseDelayMs { get; set; } = 200;
+}
+
+public class WeeklyBriefingSettings
+{
+    public bool Enabled { get; set; } = true;
+    public string UiBaseUrl { get; set; } = "https://app.ankarabt.com";
+    public string DocumentBaseUrl { get; set; } = "http://mngdocument:5095";
+    public string GroupName { get; set; } = "Teknoloji Ofisi";
+    public string ProductionFolderId { get; set; } = "9780988f-848b-4654-bfbf-9024819290b5";
+    public string ManagementGroupName { get; set; } = "Yonetim";
+    public string ManagementFolderId { get; set; } = "037594ce-2177-4b2c-82d6-b513dca95dac";
 }
 
 public class MngNotifiersSettings

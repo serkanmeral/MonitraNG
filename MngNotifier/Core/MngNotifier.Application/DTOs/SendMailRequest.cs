@@ -11,6 +11,15 @@ public class SendMailRequest
 
     /// <summary>Tenant name. When set, SMTP is taken from that domain if configured.</summary>
     public string? DomainName { get; set; }
+
+    public List<MailAttachmentDto>? Attachments { get; set; }
+}
+
+public class MailAttachmentDto
+{
+    public string FileName { get; set; } = string.Empty;
+    public string ContentType { get; set; } = "application/octet-stream";
+    public string ContentBase64 { get; set; } = string.Empty;
 }
 
 public class MailAddressDto

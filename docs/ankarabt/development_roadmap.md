@@ -649,3 +649,14 @@ Gantt sol sütunu iki hareket bilir. Altı olan satır açılıp kapanır; çubu
 Operasyon sekmesi projenin kendi alanını ve teslim alanlarını yan yana açar. Liste `pm_projects.deliveryWorkspaceIds` alanındadır. Eski tek `deliveryWorkspaceId` okunur ve kayıt sırasında listeye alınır. Genel sekmesindeki kutu çoktan seçmelidir. Görme yetkisi olmayan alan satıra gelmez. TAKP’ın teslim alanı Dev-TAKP’tır. Dev-TAKP’ın panosu taşınmadı.
 
 İş kaydında üst iş iki katta durur. Alt işin altına iş açılmaz. TAKP’taki beş katlık plan bu alana kopyalanmaz. Gantt o ağacı WBS’ten okur.
+
+## HBR — Haftalık brifing
+
+| | |
+|---|---|
+| Durum | Teknoloji sunumu canlı (2026-12-18). Yönetim sunumu üretildi, grup postası kapalı. |
+| Sıra | Yönetim önizlemesi uygun. Gönderim ayrıca açılacak. Diğer ofisler bölüm olarak eklenecek. |
+
+Teknoloji Ofisi sunumu Cuma 17:30 İstanbul’da yeniden hesaplanır. Alıcı, grubun aktif üyeleridir. Posta belge bağlantısını ve PPTX ekini birlikte taşır. Yönetim dosyası aynı hesabın üzerine kapak ve ofis özeti koyar. Bugün tabloda tek satır Teknoloji’dir. Tasarım ve Proje Yönetim hazır olunca satır ve bölüm eklenir. İzin, zimmet ve CRM bu dosyada yoktur.
+
+Ayrıntı: [Haftalık brifing](../content/MngOperations/support/guides/WEEKLY_BRIEFING.md).

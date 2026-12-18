@@ -28,6 +28,7 @@ public class SmtpMailProvider : IMailProvider
     {
         var mailSettings = await _mailSettingsResolver.ResolveAsync(request.DomainName, cancellationToken);
 
+        var attachmentStreams = new List<MemoryStream>();
         try
         {
             var fromEmail = request.From?.Email ?? mailSettings.DefaultFrom.Email;
@@ -38,7 +39,7 @@ public class SmtpMailProvider : IMailProvider
                 ? MailboxAddress.Parse(fromEmail)
                 : new MailboxAddress(fromName, fromEmail));
             message.Subject = request.Subject;
-            message.Body = new TextPart(request.IsHtml ? "html" : "plain") { Text = request.Body };
+            message.Body = BuildBody(request, attachmentStreams);
 
             foreach (var to in request.To)
                 message.To.Add(MailboxAddress.Parse(to));
@@ -64,8 +65,11 @@ public class SmtpMailProvider : IMailProvider
             await client.SendAsync(message, cancellationToken);
             await client.DisconnectAsync(true, cancellationToken);
 
-            _logger.LogInformation("Mail sent successfully. To: {To}, Subject: {Subject}",
-                string.Join(", ", request.To), request.Subject);
+            _logger.LogInformation(
+                "Mail sent successfully. To: {To}, Subject: {Subject}, Attachments: {AttachmentCount}",
+                string.Join(", ", request.To),
+                request.Subject,
+                attachmentStreams.Count);
             await RecordAsync(request, true, null, cancellationToken);
         }
         catch (Exception ex)
@@ -74,6 +78,11 @@ public class SmtpMailProvider : IMailProvider
                 string.Join(", ", request.To), request.Subject);
             await RecordAsync(request, false, ex.Message, cancellationToken);
             throw;
+        }
+        finally
+        {
+            foreach (var stream in attachmentStreams)
+                await stream.DisposeAsync();
         }
     }
 
@@ -89,6 +98,57 @@ public class SmtpMailProvider : IMailProvider
             Success = success,
             Error = error
         }, cancellationToken);
+    }
+
+    private const int MaxAttachments = 3;
+    private const int MaxAttachmentBytes = 10 * 1024 * 1024;
+
+    private static MimeEntity BuildBody(SendMailRequest request, List<MemoryStream> streams)
+    {
+        var text = new TextPart(request.IsHtml ? "html" : "plain") { Text = request.Body };
+        var attachments = request.Attachments?
+            .Where(item => !string.IsNullOrWhiteSpace(item.FileName) && !string.IsNullOrWhiteSpace(item.ContentBase64))
+            .ToList();
+        if (attachments == null || attachments.Count == 0)
+            return text;
+        if (attachments.Count > MaxAttachments)
+            throw new InvalidOperationException("Too many mail attachments.");
+
+        var mixed = new Multipart("mixed");
+        mixed.Add(text);
+        var total = 0;
+        foreach (var attachment in attachments)
+        {
+            byte[] bytes;
+            try
+            {
+                bytes = Convert.FromBase64String(attachment.ContentBase64);
+            }
+            catch (FormatException ex)
+            {
+                throw new InvalidOperationException("Mail attachment is not valid base64.", ex);
+            }
+
+            total += bytes.Length;
+            if (total > MaxAttachmentBytes)
+                throw new InvalidOperationException("Mail attachment is too large.");
+
+            var stream = new MemoryStream(bytes);
+            streams.Add(stream);
+            var mediaType = string.IsNullOrWhiteSpace(attachment.ContentType)
+                ? "application/octet-stream"
+                : attachment.ContentType.Trim();
+            var part = new MimePart(ContentType.Parse(mediaType))
+            {
+                Content = new MimeContent(stream),
+                ContentDisposition = new ContentDisposition(ContentDisposition.Attachment),
+                ContentTransferEncoding = ContentEncoding.Base64,
+                FileName = attachment.FileName.Trim()
+            };
+            mixed.Add(part);
+        }
+
+        return mixed;
     }
 
     private static SecureSocketOptions ResolveSecureSocketOptions(MailSettings mailSettings)

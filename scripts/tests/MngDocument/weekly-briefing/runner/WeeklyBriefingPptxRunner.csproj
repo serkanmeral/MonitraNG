@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="abt-logo-white.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="monitra-logo-white.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="theme1.xml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
