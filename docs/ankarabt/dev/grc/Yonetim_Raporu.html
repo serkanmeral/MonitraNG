@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GRC Modülü — Yönetim Raporu</title>
+  <style>
+    :root {
+      --ink: #1c2430;
+      --muted: #5b6775;
+      --line: #d8dee6;
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --navy: #1b3a4b;
+      --teal: #1f6f6a;
+      --ok: #1f7a4d;
+      --ok-bg: #e7f5ee;
+      --mid: #9a6b12;
+      --mid-bg: #fbf3e0;
+      --gap: #9b3a3a;
+      --gap-bg: #f8eaea;
+      --later: #3d5270;
+      --later-bg: #eaf0f6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Calibri, Arial, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.5;
+    }
+    .page {
+      max-width: 980px;
+      margin: 32px auto;
+      background: var(--card);
+      padding: 40px 48px 56px;
+      box-shadow: 0 8px 28px rgba(28, 36, 48, 0.08);
+    }
+    header {
+      border-bottom: 3px solid var(--navy);
+      padding-bottom: 18px;
+      margin-bottom: 28px;
+    }
+    .kicker {
+      color: var(--teal);
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+    h1 {
+      margin: 6px 0 8px;
+      font-size: 28px;
+      color: var(--navy);
+    }
+    .meta { color: var(--muted); font-size: 14px; }
+    h2 {
+      margin: 32px 0 12px;
+      font-size: 18px;
+      color: var(--navy);
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 6px;
+    }
+    p { margin: 0 0 12px; }
+    ul { margin: 0 0 12px 18px; padding: 0; }
+    li { margin: 4px 0; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      margin: 8px 0 16px;
+    }
+    th, td {
+      border: 1px solid var(--line);
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #eef3f6; color: var(--navy); }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .ok { background: var(--ok-bg); color: var(--ok); }
+    .mid { background: var(--mid-bg); color: var(--mid); }
+    .gap { background: var(--gap-bg); color: var(--gap); }
+    .later { background: var(--later-bg); color: var(--later); }
+    .note {
+      background: #f7fafb;
+      border-left: 4px solid var(--teal);
+      padding: 10px 14px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .box {
+      border: 1px solid var(--line);
+      padding: 12px 14px;
+      background: #fbfcfd;
+    }
+    .box strong { color: var(--navy); }
+    footer {
+      margin-top: 36px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+    }
+    @media print {
+      body { background: #fff; }
+      .page { margin: 0; box-shadow: none; padding: 0; }
+    }
+    @media (max-width: 720px) {
+      .page { margin: 0; padding: 24px 18px; }
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <article class="page">
+    <header>
+      <div class="kicker">AnkaraBT · MonitraNG</div>
+      <h1>GRC Modülü — Yönetim Raporu</h1>
+      <div class="meta">
+        Tarih: 21 Aralık 2026 · Kaynak: BKM teknik şartnamesi ve MonitraNG yol haritası ·
+        Durum: kapsam kilitlendi, geliştirme başlamadı
+      </div>
+    </header>
+
+    <h2>1. Özet</h2>
+    <p>
+      Şartname; iç kontrol, iç denetim, risk yönetimi, kişisel veri envanteri ve iş süreçlerinin
+      tek bir merkezi platformda izlenmesini ister. MonitraNG bu iş için yeni bir motor yazmadan
+      mevcut yapı taşlarını kullanabilir: kayıt, form, yetki, belge, bildirim, dashboard ve kurum içi yapay zekâ.
+    </p>
+    <p>
+      Bugün platform altyapısı büyük ölçüde hazırdır. GRC ürün ekranları henüz yoktur.
+      İlk görünür pilot iç kontrol bulgu takibidir. Süreç çizimi, KVKK başvuru/ihlal/imha ve
+      BKM veri göçü ilk teslimin dışındadır.
+    </p>
+    <div class="note">
+      Bu rapor yönetim özetidir. Teknik alan listesi ve dilim ayrıntısı
+      <em>docs/ankarabt/dev/grc/ROADMAP.md</em> içindedir.
+    </div>
+
+    <h2>2. Şartnamenin ana isterleri</h2>
+    <p>
+      Kaynak belge, Risk, Uyum ve İç Kontrol Direktörlüğü’nün 2026 teknik şartnamesidir.
+      Ürün genel GRC olarak planlanır; BKM kırılımı sonra uyarlanır.
+    </p>
+    <table>
+      <thead>
+        <tr><th>Alan</th><th>Ana ister</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Ortak platform</td>
+          <td>Web tabanlı, kurum içi, rol bazlı yetki, tarihçe, dashboard, bildirim, modüller arası ilişki</td>
+        </tr>
+        <tr>
+          <td>İç kontrol</td>
+          <td>Bulgu kaydı, aksiyon, kanıt, onay, gecikme, skor, rapor; yapay zekâ desteği</td>
+        </tr>
+        <tr>
+          <td>İç denetim</td>
+          <td>Ayrı yetki ve sözlük; bir bulguya birden fazla aksiyon; dönemsel yönetim raporu</td>
+        </tr>
+        <tr>
+          <td>Risk</td>
+          <td>Risk kütüğü, etki × olasılık, kontrol sonrası kalan risk, kabul onayı, aksiyon</td>
+        </tr>
+        <tr>
+          <td>KVKK</td>
+          <td>Envanter, işleme faaliyeti, aktarım, veri işleyen; başvuru, ihlal ve imha şartnamede ayrıca vardır</td>
+        </tr>
+        <tr>
+          <td>İş akışı</td>
+          <td>Süreç kaydı, kontrol ve risk bağı; çizim ve dışarıdan aktarma şartnamede geçer</td>
+        </tr>
+        <tr>
+          <td>Entegrasyon</td>
+          <td>LDAP / Active Directory, e-posta, mevcut kayıt ve kanıt aktarımı</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>Kullanıcı ölçeği 100–150 kişidir. Yapay zekâ en fazla 20 kişi içindir.</p>
+
+    <h2>3. MonitraNG’nin mevcut yetenekleri</h2>
+    <div class="grid">
+      <div class="box"><strong>Kimlik ve yetki</strong><br />Keeper, gruplar, LDAP senkronu, menü yetkisi</div>
+      <div class="box"><strong>Dinamik kayıt</strong><br />Dataset, ilişki, kişi, kod, doğrulama, tarihçe, CSV</div>
+      <div class="box"><strong>Ekran</strong><br />Otomatik form, dashboard, rapor, takvim, akış, org şeması</div>
+      <div class="box"><strong>Belge</strong><br />Klasör, sürüm, kanıt, antivirüs, indeks</div>
+      <div class="box"><strong>Bildirim</strong><br />E-posta şablonu ve zamanlayıcı</div>
+      <div class="box"><strong>Yapay zekâ</strong><br />Kurum içi Ollama + Qwen, MngLLM üzerinden</div>
+    </div>
+    <p style="margin-top:12px">
+      İzin, masraf ve CRM aynı kalıpla kurulmuştur. GRC de bu kalıbı kullanır:
+      kayıt + form veya özel sayfa + menü + grup.
+    </p>
+
+    <h2>4. Şu anda ne karşılanıyor</h2>
+    <table>
+      <thead>
+        <tr><th>İster</th><th>Durum</th><th>Açıklama</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Web, kurum içi, ek istemci yok</td>
+          <td><span class="badge ok">Karşılanıyor</span></td>
+          <td>Mevcut arayüz</td>
+        </tr>
+        <tr>
+          <td>Rol, grup, organizasyon, LDAP</td>
+          <td><span class="badge ok">Karşılanıyor</span></td>
+          <td>Kimlik AD’den, mevki şemadan gelir</td>
+        </tr>
+        <tr>
+          <td>Kayıt, ilişki, kod, arama, CSV</td>
+          <td><span class="badge ok">Altyapı hazır</span></td>
+          <td>GRC dataset’leri henüz kurulmadı</td>
+        </tr>
+        <tr>
+          <td>Tarihçe</td>
+          <td><span class="badge ok">Altyapı hazır</span></td>
+          <td>Kayıt içi tarihçe açılabilir</td>
+        </tr>
+        <tr>
+          <td>Kanıt ve doküman</td>
+          <td><span class="badge ok">Altyapı hazır</span></td>
+          <td>Belge yönetimi ve sürüm vardır</td>
+        </tr>
+        <tr>
+          <td>Dashboard ve rapor</td>
+          <td><span class="badge ok">Altyapı hazır</span></td>
+          <td>GRC panoları henüz yoktur</td>
+        </tr>
+        <tr>
+          <td>E-posta ve hatırlatma</td>
+          <td><span class="badge mid">Kısmen</span></td>
+          <td>Altyapı vardır; GRC şablonları yazılacaktır</td>
+        </tr>
+        <tr>
+          <td>Onay akışı</td>
+          <td><span class="badge mid">Kısmen</span></td>
+          <td>Masraf onay kutusu örnektir; GRC kutusu yazılacaktır</td>
+        </tr>
+        <tr>
+          <td>İç kontrol / iç denetim / risk / KVKK ekranları</td>
+          <td><span class="badge gap">Geliştirilecek</span></td>
+          <td>Ürün dilimleri henüz başlamadı</td>
+        </tr>
+        <tr>
+          <td>Risk matrisi ve performans skoru</td>
+          <td><span class="badge gap">Geliştirilecek</span></td>
+          <td>Hesap sorgusu yazılacaktır</td>
+        </tr>
+        <tr>
+          <td>İç kontrol yapay zekâsı</td>
+          <td><span class="badge mid">Kısmen</span></td>
+          <td>Model hazırdır; GRC öneri uçları yazılacaktır</td>
+        </tr>
+        <tr>
+          <td>Satır bazlı veri yetkisi</td>
+          <td><span class="badge mid">Kısmen</span></td>
+          <td>Ekranda “benim kayıtlarım” süzülür; API kilidi ayrı iştir</td>
+        </tr>
+        <tr>
+          <td>Süreç çizimi</td>
+          <td><span class="badge later">Sonraki faz</span></td>
+          <td>İlk sürümde süreç kaydı ve doküman yeter</td>
+        </tr>
+        <tr>
+          <td>KVKK başvuru, ihlal, imha</td>
+          <td><span class="badge later">Sonraki faz</span></td>
+          <td>İlk sürüm envanter, faaliyet, aktarım, veri işleyendir</td>
+        </tr>
+        <tr>
+          <td>BKM SQL ve kanıt göçü</td>
+          <td><span class="badge later">Ayrı proje</span></td>
+          <td>Genel ürün tohumu demo veridir</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>5. Yapılacak geliştirmeler</h2>
+    <p>Yeni bir GRC motoru yazılmaz. Mevcut platform üzerine ürün dilimleri kurulur.</p>
+    <ul>
+      <li>GRC kayıtları: süreç, kontrol, bulgu, aksiyon, risk, puan, KVKK envanteri</li>
+      <li>İç kontrol ve iç denetim için ayrı yetki, sözlük ve ekran</li>
+      <li>Kapanış talebi, kanıt yükleme ve yönetici onay kutusu</li>
+      <li>Gecikme takibi, skor, dashboard, takvim ve dönem raporu</li>
+      <li>Risk matrisi, kabul onayı ve risk aksiyonu</li>
+      <li>KVKK envanter kartı ve ilişkili kayıtlar</li>
+      <li>İç kontrol için yapay zekâ önerisi; kayıt kişi kabulüyle açılır</li>
+      <li>Bildirim şablonları ve zamanlanmış hatırlatmalar</li>
+    </ul>
+    <p>
+      Sayfalar profesyonel ve açıklamalı olacaktır. Sözlük ve ayar otomatik formdur.
+      Kart, onay, dashboard, takvim, risk değerlendirme ve KVKK envanteri özel sayfadır.
+    </p>
+
+    <h2>6. Yol haritasının genel özellikleri</h2>
+    <table>
+      <thead>
+        <tr><th>Dilim</th><th>İçerik</th><th>Görünürlük</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>GRC-0 Çekirdek</td>
+          <td>Menü, grup, sözlük, süreç, kontrol, belge bağları</td>
+          <td>Kurulur, menüde durmaz</td>
+        </tr>
+        <tr>
+          <td>GRC-1 İç kontrol</td>
+          <td>Bulgu, aksiyon, onay, gecikme, dashboard</td>
+          <td>İlk görünür pilot</td>
+        </tr>
+        <tr>
+          <td>GRC-2 İç denetim</td>
+          <td>Ayrı kayıt ve yetki, yönetim raporu</td>
+          <td>GRC-1 sonrası</td>
+        </tr>
+        <tr>
+          <td>GRC-3 Risk</td>
+          <td>Kütük, matris, kabul, aksiyon</td>
+          <td>GRC-2 sonrası</td>
+        </tr>
+        <tr>
+          <td>GRC-4 KVKK</td>
+          <td>Envanter, faaliyet, aktarım, veri işleyen</td>
+          <td>GRC-3 sonrası</td>
+        </tr>
+        <tr>
+          <td>GRC-5 Yapay zekâ</td>
+          <td>İç kontrol önerisi, en fazla 20 kişi</td>
+          <td>GRC-1 sonrası</td>
+        </tr>
+      </tbody>
+    </table>
+    <ul>
+      <li>Bir dilim bitmeden sonrakine geçilmez.</li>
+      <li>İlk kurulum AnkaraBT <code>abt</code> alanındadır.</li>
+      <li>Menü AnkaraBT altında GRC başlığıdır.</li>
+      <li>Pilot demo sözlük ve örnek kayıtlarla açılır.</li>
+      <li>Geliştirme, dilim onayı olmadan başlamaz.</li>
+    </ul>
+
+    <h2>7. İlk teslimin dışında kalanlar</h2>
+    <ul>
+      <li>Süreç akışının çizilmesi ve dışarıdan aktarılması</li>
+      <li>KVKK başvurusu, ihlal, imha ve hukuk inceleme akışı</li>
+      <li>Satır ve sütun bazlı veri yetkisi ile maskeleme</li>
+      <li>BKM mevcut sistem göçü ve BKM skor formülü</li>
+      <li>İhale SLA, ceza ve kiralama maddeleri</li>
+    </ul>
+
+    <h2>8. Sonuç</h2>
+    <p>
+      Şartnamenin istediği GRC platformu, MonitraNG’nin mevcut yetenekleriyle kurulabilir.
+      Eksik olan altyapı değil, GRC ürün dilimleridir. İlk somut hedef, iç kontrol bulgu takibinin
+      pilot olarak ayağa kalkmasıdır. Risk, iç denetim, KVKK envanteri ve yapay zekâ aynı çekirdeğin üzerine gelir.
+    </p>
+
+    <footer>
+      MonitraNG · GRC yönetim raporu · 21 Aralık 2026 · Kaynak belgeler: Teknik_Şartname.pdf, ROADMAP.md
+    </footer>
+  </article>
+</body>
+</html>
