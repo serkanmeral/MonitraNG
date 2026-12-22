@@ -1,0 +1,85 @@
+{
+  "grc_kontrol_turleri": [
+    { "kod": "onleyici", "ad": "Önleyici", "sira": 1, "durum": "acik" },
+    { "kod": "tespit", "ad": "Tespit edici", "sira": 2, "durum": "acik" },
+    { "kod": "duzeltici", "ad": "Düzeltici", "sira": 3, "durum": "acik" }
+  ],
+  "grc_kontrol_sikliklari": [
+    { "kod": "islem_aninda", "ad": "İşlem anında", "sira": 1, "durum": "acik" },
+    { "kod": "gunluk", "ad": "Günlük", "sira": 2, "durum": "acik" },
+    { "kod": "haftalik", "ad": "Haftalık", "sira": 3, "durum": "acik" },
+    { "kod": "aylik", "ad": "Aylık", "sira": 4, "durum": "acik" },
+    { "kod": "ceyreklik", "ad": "Çeyreklik", "sira": 5, "durum": "acik" },
+    { "kod": "yillik", "ad": "Yıllık", "sira": 6, "durum": "acik" }
+  ],
+  "grc_surecler": [
+    {
+      "ad": "Satın alma",
+      "ozet": "Talep, tedarikçi seçimi ve sipariş onayı.",
+      "birim": "Satın alma",
+      "durum": "yayinda",
+      "etkilenenAdlar": ["Erişim yönetimi"]
+    },
+    {
+      "ad": "Erişim yönetimi",
+      "ozet": "Hesap açılışı, yetki değişimi ve kapanış.",
+      "birim": "Bilgi İşlem",
+      "durum": "yayinda",
+      "etkilenenAdlar": ["Satın alma"]
+    },
+    {
+      "ad": "Yedekleme",
+      "ozet": "Yedek alma, kontrol ve geri yükleme denemesi.",
+      "birim": "Bilgi İşlem",
+      "durum": "yayinda",
+      "etkilenenAdlar": []
+    }
+  ],
+  "grc_kontroller": [
+    {
+      "ad": "Tedarikçi seçimi",
+      "aciklama": "Sipariş öncesi tedarikçi ve fiyat karşılaştırması yapılır.",
+      "surecAd": "Satın alma",
+      "turKod": "onleyici",
+      "siklikKod": "islem_aninda",
+      "seviye": "birinci",
+      "durum": "yayinda"
+    },
+    {
+      "ad": "Sipariş onayı",
+      "aciklama": "Onaysız siparişin sisteme düşmediği kontrol edilir.",
+      "surecAd": "Satın alma",
+      "turKod": "tespit",
+      "siklikKod": "aylik",
+      "seviye": "ikinci",
+      "durum": "yayinda"
+    },
+    {
+      "ad": "Hesap açılışı",
+      "aciklama": "Yeni hesap, yazılı talep ve yönetici onayı olmadan açılmaz.",
+      "surecAd": "Erişim yönetimi",
+      "turKod": "onleyici",
+      "siklikKod": "islem_aninda",
+      "seviye": "birinci",
+      "durum": "yayinda"
+    },
+    {
+      "ad": "Yedek kontrolü",
+      "aciklama": "Günlük yedeğin alındığı ve okunabildiği kontrol edilir.",
+      "surecAd": "Yedekleme",
+      "turKod": "tespit",
+      "siklikKod": "gunluk",
+      "seviye": "birinci",
+      "durum": "yayinda"
+    },
+    {
+      "ad": "Geri yükleme denemesi",
+      "aciklama": "Seçilen yedekten geri yükleme çeyrekte bir denenir.",
+      "surecAd": "Yedekleme",
+      "turKod": "duzeltici",
+      "siklikKod": "ceyreklik",
+      "seviye": "ikinci",
+      "durum": "yayinda"
+    }
+  ]
+}

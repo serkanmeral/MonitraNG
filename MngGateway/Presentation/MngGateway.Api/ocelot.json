@@ -244,6 +244,26 @@
       "Priority": 0
     },
     {
+      "DownstreamPathTemplate": "/api/v1/llm/generate",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "mngllm",
+          "Port": 5030
+        }
+      ],
+      "UpstreamPathTemplate": "/llm/api/v1/llm/generate",
+      "UpstreamHttpMethod": [ "POST" ],
+      "AuthenticationOptions": {
+        "AuthenticationProviderKey": "Bearer"
+      },
+      "RateLimitOptions": {
+        "EnableRateLimiting": false
+      },
+      "Timeout": 600,
+      "Priority": 2
+    },
+    {
       "DownstreamPathTemplate": "/api/v1/{everything}",
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
@@ -408,6 +428,23 @@
         "EnableRateLimiting": false
       },
       "Priority": 0
+    },
+    {
+      "DownstreamPathTemplate": "/api/v1/grc/ic-ai/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "mngoperations",
+          "Port": 5086
+        }
+      ],
+      "UpstreamPathTemplate": "/operations/api/v1/grc/ic-ai/{everything}",
+      "UpstreamHttpMethod": [ "GET", "POST", "PUT", "DELETE", "PATCH" ],
+      "RateLimitOptions": {
+        "EnableRateLimiting": false
+      },
+      "Timeout": 600,
+      "Priority": 2
     },
     {
       "DownstreamPathTemplate": "/api/v1/{everything}",

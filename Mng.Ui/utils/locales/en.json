@@ -122,9 +122,12 @@
     "two-steps": "Two Steps",
     "apps-events": "Event Messages",
     "personnel-activity": "Personnel activity",
+    "whatsapp": "WhatsApp",
+    "whatsapp-report": "WhatsApp report",
     "envanter-tanimlar": "Tanımlamalar",
     "envanter-teslim": "Delivery",
     "envanter-giris": "Giriş fişleri",
+    "envanter-sayim": "Zimmet sayımı",
     "apps-side-menu-manager": {
       "title": "Side Menu Manager",
       "subCaption": "Menu management page"
@@ -4695,6 +4698,96 @@
         "keep": "Keep"
       }
     },
+    "period": {
+      "hint": "What happened on this project in the selected range.",
+      "showAll": "All",
+      "openNow": "Still open",
+      "empty": "Nothing in this range.",
+      "dayEmpty": "Nothing on this day.",
+      "emptyFilter": "Nothing for this filter.",
+      "truncated": "Reading this range was capped. The list shows the newest records; some work or file records may be missing.",
+      "tooWide": "The range cannot be longer than 93 days.",
+      "rangeInvalid": "The end must be after the start.",
+      "from": "From",
+      "to": "To",
+      "story": {
+        "lead": "In this range, {sentence}.",
+        "quiet": "Nothing recorded in this range.",
+        "quietDay": "Nothing recorded",
+        "and": "and",
+        "more": "{n} more",
+        "phrase": {
+          "workDone": "{n} items closed",
+          "meeting": "{n} meetings held",
+          "decision": "{n} decisions recorded",
+          "gate": "{n} gates decided",
+          "file": "{n} files added",
+          "statusChange": "{n} status changes",
+          "comment": "{n} comments"
+        },
+        "short": {
+          "workDone": "{n} closed",
+          "meeting": "{n} meetings",
+          "decision": "{n} decisions",
+          "gate": "{n} gates",
+          "file": "{n} files",
+          "statusChange": "{n} status",
+          "comment": "{n} comments"
+        },
+        "line": {
+          "closedBy": "{actor} closed {title}",
+          "closed": "{title} was closed",
+          "doneBy": "{actor} finished {title}",
+          "done": "{title} was finished",
+          "meetingHeld": "{title} was held",
+          "meetingPlanned": "{title} is scheduled",
+          "decision": "Decision: {title}",
+          "gatePassed": "Gate passed: {title}",
+          "gateFailed": "Gate failed: {title}",
+          "gateWaived": "Gate waived: {title}",
+          "fileAdded": "{title} was added to the library",
+          "fileBound": "{title} was linked to work",
+          "created": "{title} was opened",
+          "waivedBy": "{actor} waived {title}",
+          "waived": "{title} was waived",
+          "moved": "{title} changed ({detail})",
+          "commentBy": "{actor}: {text}",
+          "comment": "{text}"
+        }
+      },
+      "preset": {
+        "last7": "Last 7 days",
+        "last14": "Last 14 days",
+        "last30": "Last 30 days",
+        "thisWeek": "This week",
+        "lastWeek": "Last week",
+        "thisMonth": "This month",
+        "custom": "Custom"
+      },
+      "kind": {
+        "workDone": "Work done",
+        "statusChange": "Status",
+        "comment": "Comment",
+        "file": "File",
+        "meeting": "Meeting",
+        "decision": "Decision",
+        "gate": "Gate"
+      },
+      "note": {
+        "closed": "Closed",
+        "created": "Created",
+        "transition": "Status changed",
+        "added": "Added to the library",
+        "bound": "Linked to work",
+        "held": "Held",
+        "scheduled": "Scheduled",
+        "decided": "Recorded",
+        "passed": "Passed",
+        "failed": "Failed",
+        "waived": "Waived",
+        "done": "Done"
+      }
+    },
     "statusPack": {
       "title": "Status",
       "hint": "Document → WBS → work item → evidence. Delay, drift, unsigned documents, and unbound leaves are the sponsor summary.",
@@ -4961,6 +5054,19 @@
         "subcontract": "Subcontract",
         "other": "Other"
       }
+    },
+    "standing": {
+      "title": "Progress",
+      "lead": "Project is {status}, {percent} percent. {health}. {when}. {gate}.",
+      "percent": "Percent",
+      "health": "Health",
+      "calendar": "Schedule",
+      "gate": "Next gate",
+      "noGate": "No open gate",
+      "weekTitle": "Last 7 days",
+      "openStatus": "Open in Status",
+      "openTitle": "Still open",
+      "openEmpty": "Nothing open."
     },
     "progress": {
       "title": "Progress claim",
@@ -7830,7 +7936,12 @@
         "cancel": "Cancel",
         "labelColumn": "Name",
         "selectedCount": "{count} selected",
-        "clearFilters": "Clear filters"
+        "clearFilters": "Clear filters",
+        "filterColumn": "Filter {column}",
+        "sortColumn": "Sort {column}",
+        "contains": "Contains…",
+        "apply": "Apply",
+        "clear": "Clear"
       }
     },
     "workspace": {
@@ -13094,6 +13205,55 @@
           "lost": "Lost"
         }
       }
+    }
+  },
+  "whatsapp": {
+    "title": "Incoming messages",
+    "empty": "No messages yet.",
+    "loadError": "Messages could not be loaded.",
+    "refresh": "Refresh",
+    "reply": "Reply",
+    "replyTitle": "Reply",
+    "replyText": "Message",
+    "send": "Send",
+    "cancel": "Cancel",
+    "windowClosed": "24 hours have passed",
+    "sent": "Sent",
+    "columns": {
+      "receivedAt": "Time",
+      "direction": "Direction",
+      "from": "Number",
+      "name": "Name",
+      "text": "Message",
+      "actions": ""
+    },
+    "directionIn": "In",
+    "directionOut": "Out",
+    "report": "Usage report",
+    "reportTitle": "Usage",
+    "reportBack": "Incoming messages",
+    "reportInboundHint": "Messages written to us this month. They are free.",
+    "reportOutboundHint": "Replies we wrote this month.",
+    "reportDelivered": "Delivered",
+    "reportDeliveredUnit": "messages",
+    "reportDeliveredHint": "Meta does not count messages sent to us. This number is replies that reached the other person.",
+    "reportNone": "No delivered messages this month",
+    "reportPeople": "People",
+    "reportClasses": "Classes",
+    "reportCategory": "Class",
+    "reportDays": "Days",
+    "reportColDelivered": "Delivered",
+    "reportColFree": "Free",
+    "reportColBillable": "Billable",
+    "reportColRate": "Rate",
+    "reportColAmount": "Amount",
+    "reportColDay": "Day",
+    "category": {
+      "SERVICE": "Service",
+      "FREE_CUSTOMER_SERVICE": "Free service",
+      "UTILITY": "Utility",
+      "MARKETING": "Marketing",
+      "AUTHENTICATION": "Authentication"
     }
   }
 }

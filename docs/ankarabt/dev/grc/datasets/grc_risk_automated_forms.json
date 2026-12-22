@@ -1,0 +1,267 @@
+[
+  {
+    "formName": "Risk tipleri",
+    "formCode": "grc-risk-tipleri-form",
+    "description": "Operasyonel, Uyum, Finansal, BT, İtibar.",
+    "datasetName": "grc_risk_tipleri",
+    "isActive": true,
+    "sideMenuConfig": { "enabled": false, "routeType": "form", "routePath": "/apps/automated-forms/view/grc-risk-tipleri-form" },
+    "listConfig": {
+      "enableSearch": true, "defaultSortBy": "sira", "defaultSortOrder": "asc", "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "durum", "visible": true, "order": 3, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["kod", "ad", "sira", "durum"],
+      "readonlyOnEditFields": ["kod"],
+      "fieldOrder": ["kod", "ad", "sira", "durum"],
+      "groupOrder": ["Tip"],
+      "fieldLayout": {
+        "kod": { "columnSpan": 6, "group": "Tip" },
+        "ad": { "columnSpan": 6, "group": "Tip" },
+        "sira": { "columnSpan": 6, "group": "Tip" },
+        "durum": { "columnSpan": 6, "group": "Tip" }
+      }
+    }
+  },
+  {
+    "formName": "Risk faaliyetleri",
+    "formCode": "grc-risk-faaliyetleri-form",
+    "description": "Ek değerlendirme açıksa risk kartında ek puan satırı durur.",
+    "datasetName": "grc_risk_faaliyetleri",
+    "isActive": true,
+    "sideMenuConfig": { "enabled": false, "routeType": "form", "routePath": "/apps/automated-forms/view/grc-risk-faaliyetleri-form" },
+    "listConfig": {
+      "enableSearch": true, "defaultSortBy": "sira", "defaultSortOrder": "asc", "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "ekDegerlendirme", "visible": true, "order": 3, "sortable": true, "filterable": true },
+        { "fieldName": "durum", "visible": true, "order": 4, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["kod", "ad", "ekDegerlendirme", "sira", "durum"],
+      "readonlyOnEditFields": ["kod"],
+      "fieldOrder": ["kod", "ad", "ekDegerlendirme", "sira", "durum"],
+      "groupOrder": ["Faaliyet"],
+      "fieldLayout": {
+        "kod": { "columnSpan": 6, "group": "Faaliyet" },
+        "ad": { "columnSpan": 6, "group": "Faaliyet" },
+        "ekDegerlendirme": { "columnSpan": 6, "group": "Faaliyet" },
+        "sira": { "columnSpan": 6, "group": "Faaliyet" },
+        "durum": { "columnSpan": 6, "group": "Faaliyet" }
+      }
+    }
+  },
+  {
+    "formName": "Risk etki sınıfları",
+    "formCode": "grc-risk-etki-siniflari-form",
+    "description": "Finansal, Operasyonel, İtibar, Uyum.",
+    "datasetName": "grc_risk_etki_siniflari",
+    "isActive": true,
+    "sideMenuConfig": { "enabled": false, "routeType": "form", "routePath": "/apps/automated-forms/view/grc-risk-etki-siniflari-form" },
+    "listConfig": {
+      "enableSearch": true, "defaultSortBy": "sira", "defaultSortOrder": "asc", "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "durum", "visible": true, "order": 3, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["kod", "ad", "sira", "durum"],
+      "readonlyOnEditFields": ["kod"],
+      "fieldOrder": ["kod", "ad", "sira", "durum"],
+      "groupOrder": ["Sınıf"],
+      "fieldLayout": {
+        "kod": { "columnSpan": 6, "group": "Sınıf" },
+        "ad": { "columnSpan": 6, "group": "Sınıf" },
+        "sira": { "columnSpan": 6, "group": "Sınıf" },
+        "durum": { "columnSpan": 6, "group": "Sınıf" }
+      }
+    }
+  },
+  {
+    "formName": "Risk olasılıkları",
+    "formCode": "grc-risk-olasiliklar-form",
+    "description": "Değer 1 Nadir ile 5 Çok sık arasındadır.",
+    "datasetName": "grc_risk_olasiliklar",
+    "isActive": true,
+    "sideMenuConfig": { "enabled": false, "routeType": "form", "routePath": "/apps/automated-forms/view/grc-risk-olasiliklar-form" },
+    "listConfig": {
+      "enableSearch": true, "defaultSortBy": "sira", "defaultSortOrder": "asc", "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "deger", "visible": true, "order": 3, "sortable": true, "filterable": false },
+        { "fieldName": "durum", "visible": true, "order": 4, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["kod", "ad", "deger", "sira", "durum"],
+      "readonlyOnEditFields": ["kod"],
+      "fieldOrder": ["kod", "ad", "deger", "sira", "durum"],
+      "groupOrder": ["Olasılık"],
+      "fieldLayout": {
+        "kod": { "columnSpan": 6, "group": "Olasılık" },
+        "ad": { "columnSpan": 6, "group": "Olasılık" },
+        "deger": { "columnSpan": 6, "group": "Olasılık" },
+        "sira": { "columnSpan": 6, "group": "Olasılık" },
+        "durum": { "columnSpan": 6, "group": "Olasılık" }
+      }
+    }
+  },
+  {
+    "formName": "Risk cevapları",
+    "formCode": "grc-risk-cevaplar-form",
+    "description": "Kabul, Azalt, Devret, Kaçın.",
+    "datasetName": "grc_risk_cevaplar",
+    "isActive": true,
+    "sideMenuConfig": { "enabled": false, "routeType": "form", "routePath": "/apps/automated-forms/view/grc-risk-cevaplar-form" },
+    "listConfig": {
+      "enableSearch": true, "defaultSortBy": "sira", "defaultSortOrder": "asc", "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "durum", "visible": true, "order": 3, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["kod", "ad", "sira", "durum"],
+      "readonlyOnEditFields": ["kod"],
+      "fieldOrder": ["kod", "ad", "sira", "durum"],
+      "groupOrder": ["Cevap"],
+      "fieldLayout": {
+        "kod": { "columnSpan": 6, "group": "Cevap" },
+        "ad": { "columnSpan": 6, "group": "Cevap" },
+        "sira": { "columnSpan": 6, "group": "Cevap" },
+        "durum": { "columnSpan": 6, "group": "Cevap" }
+      }
+    }
+  },
+  {
+    "formName": "Risk kabul seviyeleri",
+    "formCode": "grc-risk-kabul-seviyeleri-form",
+    "description": "Eşik sıra, matris seviye sırası ile karşılaştırılır.",
+    "datasetName": "grc_risk_kabul_seviyeleri",
+    "isActive": true,
+    "sideMenuConfig": { "enabled": false, "routeType": "form", "routePath": "/apps/automated-forms/view/grc-risk-kabul-seviyeleri-form" },
+    "listConfig": {
+      "enableSearch": true, "defaultSortBy": "sira", "defaultSortOrder": "asc", "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "esikSira", "visible": true, "order": 3, "sortable": true, "filterable": false },
+        { "fieldName": "durum", "visible": true, "order": 4, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["kod", "ad", "esikSira", "sira", "durum"],
+      "readonlyOnEditFields": ["kod"],
+      "fieldOrder": ["kod", "ad", "esikSira", "sira", "durum"],
+      "groupOrder": ["Kabul"],
+      "fieldLayout": {
+        "kod": { "columnSpan": 6, "group": "Kabul" },
+        "ad": { "columnSpan": 6, "group": "Kabul" },
+        "esikSira": { "columnSpan": 6, "group": "Kabul" },
+        "sira": { "columnSpan": 6, "group": "Kabul" },
+        "durum": { "columnSpan": 6, "group": "Kabul" }
+      }
+    }
+  },
+  {
+    "formName": "Risk matrisi",
+    "formCode": "grc-risk-matris-form",
+    "description": "Demo: 1–4 Düşük, 5–9 Orta, 10–16 Yüksek, 17–25 Kritik.",
+    "datasetName": "grc_risk_matris",
+    "isActive": true,
+    "sideMenuConfig": { "enabled": false, "routeType": "form", "routePath": "/apps/automated-forms/view/grc-risk-matris-form" },
+    "listConfig": {
+      "enableSearch": true, "defaultSortBy": "sira", "defaultSortOrder": "asc", "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "ad", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "minPuan", "visible": true, "order": 2, "sortable": true, "filterable": false },
+        { "fieldName": "maxPuan", "visible": true, "order": 3, "sortable": true, "filterable": false },
+        { "fieldName": "renk", "visible": true, "order": 4, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["kod", "ad", "minPuan", "maxPuan", "renk", "sira", "durum"],
+      "readonlyOnEditFields": ["kod"],
+      "fieldOrder": ["kod", "ad", "minPuan", "maxPuan", "renk", "sira", "durum"],
+      "groupOrder": ["Matris"],
+      "fieldLayout": {
+        "kod": { "columnSpan": 6, "group": "Matris" },
+        "ad": { "columnSpan": 6, "group": "Matris" },
+        "minPuan": { "columnSpan": 6, "group": "Matris" },
+        "maxPuan": { "columnSpan": 6, "group": "Matris" },
+        "renk": { "columnSpan": 6, "group": "Matris" },
+        "sira": { "columnSpan": 6, "group": "Matris" },
+        "durum": { "columnSpan": 6, "group": "Matris" }
+      }
+    }
+  },
+  {
+    "formName": "Risk aksiyon durumları",
+    "formCode": "grc-risk-aksiyon-durumlari-form",
+    "description": "Açık, kapanış talebi ve kapalı.",
+    "datasetName": "grc_risk_aksiyon_durumlari",
+    "isActive": true,
+    "sideMenuConfig": { "enabled": false, "routeType": "form", "routePath": "/apps/automated-forms/view/grc-risk-aksiyon-durumlari-form" },
+    "listConfig": {
+      "enableSearch": true, "defaultSortBy": "sira", "defaultSortOrder": "asc", "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "durum", "visible": true, "order": 3, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["kod", "ad", "sira", "durum"],
+      "readonlyOnEditFields": ["kod"],
+      "fieldOrder": ["kod", "ad", "sira", "durum"],
+      "groupOrder": ["Durum"],
+      "fieldLayout": {
+        "kod": { "columnSpan": 6, "group": "Durum" },
+        "ad": { "columnSpan": 6, "group": "Durum" },
+        "sira": { "columnSpan": 6, "group": "Durum" },
+        "durum": { "columnSpan": 6, "group": "Durum" }
+      }
+    }
+  },
+  {
+    "formName": "Risk bildirim ayarları",
+    "formCode": "grc-risk-bildirim-ayarlari-form",
+    "description": "Hatırlatma günleri. Tek satır durur.",
+    "datasetName": "grc_risk_bildirim_ayarlari",
+    "isActive": true,
+    "sideMenuConfig": { "enabled": false, "routeType": "form", "routePath": "/apps/automated-forms/view/grc-risk-bildirim-ayarlari-form" },
+    "listConfig": {
+      "enableSearch": false, "defaultSortBy": "tekil", "defaultSortOrder": "asc", "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "yaklasanGun1", "visible": true, "order": 1, "sortable": false, "filterable": false },
+        { "fieldName": "yaklasanGun2", "visible": true, "order": 2, "sortable": false, "filterable": false },
+        { "fieldName": "hedefGunu", "visible": true, "order": 3, "sortable": false, "filterable": false },
+        { "fieldName": "gecikmeHaftalik", "visible": true, "order": 4, "sortable": false, "filterable": false }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["tekil", "yaklasanGun1", "yaklasanGun2", "hedefGunu", "gecikmeErtesiGun", "gecikmeHaftalik"],
+      "readonlyOnEditFields": ["tekil"],
+      "fieldOrder": ["tekil", "yaklasanGun1", "yaklasanGun2", "hedefGunu", "gecikmeErtesiGun", "gecikmeHaftalik"],
+      "groupOrder": ["Hatırlatma"],
+      "fieldLayout": {
+        "tekil": { "columnSpan": 6, "group": "Hatırlatma" },
+        "yaklasanGun1": { "columnSpan": 6, "group": "Hatırlatma" },
+        "yaklasanGun2": { "columnSpan": 6, "group": "Hatırlatma" },
+        "hedefGunu": { "columnSpan": 6, "group": "Hatırlatma" },
+        "gecikmeErtesiGun": { "columnSpan": 6, "group": "Hatırlatma" },
+        "gecikmeHaftalik": { "columnSpan": 6, "group": "Hatırlatma" }
+      }
+    }
+  }
+]

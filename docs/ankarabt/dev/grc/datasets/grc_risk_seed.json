@@ -1,0 +1,117 @@
+{
+  "grc_risk_tipleri": [
+    { "kod": "operasyonel", "ad": "Operasyonel", "sira": 1, "durum": "acik" },
+    { "kod": "uyum", "ad": "Uyum", "sira": 2, "durum": "acik" },
+    { "kod": "finansal", "ad": "Finansal", "sira": 3, "durum": "acik" },
+    { "kod": "bt", "ad": "BT", "sira": 4, "durum": "acik" },
+    { "kod": "itibar", "ad": "İtibar", "sira": 5, "durum": "acik" }
+  ],
+  "grc_risk_faaliyetleri": [
+    { "kod": "satin_alma", "ad": "Satın alma", "ekDegerlendirme": false, "sira": 1, "durum": "acik" },
+    { "kod": "yedekleme", "ad": "Yedekleme", "ekDegerlendirme": true, "sira": 2, "durum": "acik" },
+    { "kod": "erisim", "ad": "Erişim yönetimi", "ekDegerlendirme": false, "sira": 3, "durum": "acik" }
+  ],
+  "grc_risk_etki_siniflari": [
+    { "kod": "finansal", "ad": "Finansal", "sira": 1, "durum": "acik" },
+    { "kod": "operasyonel", "ad": "Operasyonel", "sira": 2, "durum": "acik" },
+    { "kod": "itibar", "ad": "İtibar", "sira": 3, "durum": "acik" },
+    { "kod": "uyum", "ad": "Uyum", "sira": 4, "durum": "acik" }
+  ],
+  "grc_risk_olasiliklar": [
+    { "kod": "nadir", "ad": "Nadir", "deger": 1, "sira": 1, "durum": "acik" },
+    { "kod": "dusuk", "ad": "Düşük", "deger": 2, "sira": 2, "durum": "acik" },
+    { "kod": "orta", "ad": "Orta", "deger": 3, "sira": 3, "durum": "acik" },
+    { "kod": "sik", "ad": "Sık", "deger": 4, "sira": 4, "durum": "acik" },
+    { "kod": "cok_sik", "ad": "Çok sık", "deger": 5, "sira": 5, "durum": "acik" }
+  ],
+  "grc_risk_cevaplar": [
+    { "kod": "kabul", "ad": "Kabul", "sira": 1, "durum": "acik" },
+    { "kod": "azalt", "ad": "Azalt", "sira": 2, "durum": "acik" },
+    { "kod": "devret", "ad": "Devret", "sira": 3, "durum": "acik" },
+    { "kod": "kacin", "ad": "Kaçın", "sira": 4, "durum": "acik" }
+  ],
+  "grc_risk_kabul_seviyeleri": [
+    { "kod": "kabul_edilebilir", "ad": "Kabul edilebilir", "esikSira": 2, "sira": 1, "durum": "acik" },
+    { "kod": "izlenmeli", "ad": "İzlenmeli", "esikSira": 3, "sira": 2, "durum": "acik" },
+    { "kod": "kabul_edilemez", "ad": "Kabul edilemez", "esikSira": 1, "sira": 3, "durum": "acik" }
+  ],
+  "grc_risk_matris": [
+    { "kod": "dusuk", "ad": "Düşük", "minPuan": 1, "maxPuan": 4, "renk": "success", "sira": 1, "durum": "acik" },
+    { "kod": "orta", "ad": "Orta", "minPuan": 5, "maxPuan": 9, "renk": "info", "sira": 2, "durum": "acik" },
+    { "kod": "yuksek", "ad": "Yüksek", "minPuan": 10, "maxPuan": 16, "renk": "warning", "sira": 3, "durum": "acik" },
+    { "kod": "kritik", "ad": "Kritik", "minPuan": 17, "maxPuan": 25, "renk": "error", "sira": 4, "durum": "acik" }
+  ],
+  "grc_risk_aksiyon_durumlari": [
+    { "kod": "acik", "ad": "Açık", "sira": 1, "durum": "acik" },
+    { "kod": "talep", "ad": "Kapanış talebi", "sira": 2, "durum": "acik" },
+    { "kod": "kapali", "ad": "Kapalı", "sira": 3, "durum": "acik" }
+  ],
+  "grc_risk_bildirim_ayarlari": [
+    {
+      "tekil": "varsayilan",
+      "yaklasanGun1": 7,
+      "yaklasanGun2": 1,
+      "hedefGunu": true,
+      "gecikmeErtesiGun": true,
+      "gecikmeHaftalik": true
+    }
+  ],
+  "riskler": [
+    {
+      "tanim": "Tedarikçi seçimi tek kişide toplanırsa çıkar çatışması doğar",
+      "kokNeden": "Seçim ve onay aynı rolde duruyor.",
+      "birim": "Satın alma",
+      "surecAd": "Satın alma",
+      "kontrolAdlar": ["Tedarikçi seçimi", "Sipariş onayı"],
+      "tipKod": "operasyonel",
+      "faaliyetKod": "satin_alma",
+      "olasilikKod": "orta",
+      "kalanOlasilikKod": "dusuk",
+      "cevapKod": "azalt",
+      "kabulKod": "kabul_edilebilir",
+      "durum": "yayinda",
+      "puanlar": [
+        { "sinifKod": "finansal", "asama": "dogal", "puan": 3 },
+        { "sinifKod": "operasyonel", "asama": "dogal", "puan": 4 },
+        { "sinifKod": "itibar", "asama": "dogal", "puan": 2 },
+        { "sinifKod": "uyum", "asama": "dogal", "puan": 3 },
+        { "sinifKod": "finansal", "asama": "kalan", "puan": 2 },
+        { "sinifKod": "operasyonel", "asama": "kalan", "puan": 3 },
+        { "sinifKod": "itibar", "asama": "kalan", "puan": 2 },
+        { "sinifKod": "uyum", "asama": "kalan", "puan": 2 }
+      ],
+      "aksiyonlar": [
+        { "aciklama": "Seçim ve onay rollerini ayır.", "birim": "Satın alma", "hedefGun": 10, "durumKod": "acik" },
+        { "aciklama": "Tedarikçi karşılaştırma kaydını zorunlu kıl.", "birim": "Satın alma", "hedefGun": -3, "durumKod": "acik" }
+      ]
+    },
+    {
+      "tanim": "Geri yükleme denenmezse yedek işe yaramayabilir",
+      "kokNeden": "Geri yükleme denemesi takvimde yok.",
+      "birim": "Bilgi İşlem",
+      "surecAd": "Yedekleme",
+      "kontrolAdlar": ["Yedek kontrolü"],
+      "tipKod": "bt",
+      "faaliyetKod": "yedekleme",
+      "olasilikKod": "sik",
+      "kalanOlasilikKod": "orta",
+      "cevapKod": "kabul",
+      "kabulKod": "kabul_edilebilir",
+      "durum": "yayinda",
+      "puanlar": [
+        { "sinifKod": "finansal", "asama": "dogal", "puan": 3 },
+        { "sinifKod": "operasyonel", "asama": "dogal", "puan": 5 },
+        { "sinifKod": "itibar", "asama": "dogal", "puan": 3 },
+        { "sinifKod": "uyum", "asama": "dogal", "puan": 2 },
+        { "sinifKod": "operasyonel", "asama": "dogal", "puan": 4, "ekDegerlendirme": true },
+        { "sinifKod": "finansal", "asama": "kalan", "puan": 3 },
+        { "sinifKod": "operasyonel", "asama": "kalan", "puan": 4 },
+        { "sinifKod": "itibar", "asama": "kalan", "puan": 2 },
+        { "sinifKod": "uyum", "asama": "kalan", "puan": 2 }
+      ],
+      "aksiyonlar": [
+        { "aciklama": "Çeyreklik geri yükleme denemesini takvime bağla.", "birim": "Bilgi İşlem", "hedefGun": 6, "durumKod": "talep" }
+      ]
+    }
+  ]
+}

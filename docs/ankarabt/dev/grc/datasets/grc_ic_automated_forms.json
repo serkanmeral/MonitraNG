@@ -1,0 +1,147 @@
+[
+  {
+    "formName": "İç kontrol risk seviyeleri",
+    "formCode": "grc-ic-risk-seviyeleri-form",
+    "description": "Skor ağırlığı bu listededir. Kapalı seviye yeni bulguda seçilmez.",
+    "datasetName": "grc_ic_risk_seviyeleri",
+    "isActive": true,
+    "sideMenuConfig": { "enabled": false, "routeType": "form", "routePath": "/apps/automated-forms/view/grc-ic-risk-seviyeleri-form" },
+    "listConfig": {
+      "enableSearch": true, "defaultSortBy": "sira", "defaultSortOrder": "asc", "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "agirlik", "visible": true, "order": 3, "sortable": true, "filterable": false },
+        { "fieldName": "durum", "visible": true, "order": 4, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["kod", "ad", "agirlik", "sira", "durum"],
+      "readonlyOnEditFields": ["kod"],
+      "fieldOrder": ["kod", "ad", "agirlik", "sira", "durum"],
+      "groupOrder": ["Seviye"],
+      "fieldLayout": {
+        "kod": { "columnSpan": 6, "group": "Seviye", "hint": "Kayıt açıldıktan sonra değişmez." },
+        "ad": { "columnSpan": 6, "group": "Seviye" },
+        "agirlik": { "columnSpan": 6, "group": "Seviye", "hint": "Performans skoru bu sayı ile çarpılır." },
+        "sira": { "columnSpan": 6, "group": "Seviye" },
+        "durum": { "columnSpan": 6, "group": "Seviye" }
+      }
+    }
+  },
+  {
+    "formName": "İç kontrol konuları",
+    "formCode": "grc-ic-konular-form",
+    "description": "Bulgu konusu. Kapalı konu yeni bulguda seçilmez.",
+    "datasetName": "grc_ic_konular",
+    "isActive": true,
+    "sideMenuConfig": { "enabled": false, "routeType": "form", "routePath": "/apps/automated-forms/view/grc-ic-konular-form" },
+    "listConfig": {
+      "enableSearch": true, "defaultSortBy": "sira", "defaultSortOrder": "asc", "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "durum", "visible": true, "order": 3, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["kod", "ad", "sira", "durum"],
+      "readonlyOnEditFields": ["kod"],
+      "fieldOrder": ["kod", "ad", "sira", "durum"],
+      "groupOrder": ["Konu"],
+      "fieldLayout": {
+        "kod": { "columnSpan": 6, "group": "Konu" },
+        "ad": { "columnSpan": 6, "group": "Konu" },
+        "sira": { "columnSpan": 6, "group": "Konu" },
+        "durum": { "columnSpan": 6, "group": "Konu" }
+      }
+    }
+  },
+  {
+    "formName": "İç kontrol bulgu durumları",
+    "formCode": "grc-ic-bulgu-durumlari-form",
+    "description": "Durum adları. Değer aksiyonlardan türer; bu form adı düzeltmek içindir.",
+    "datasetName": "grc_ic_bulgu_durumlari",
+    "isActive": true,
+    "sideMenuConfig": { "enabled": false, "routeType": "form", "routePath": "/apps/automated-forms/view/grc-ic-bulgu-durumlari-form" },
+    "listConfig": {
+      "enableSearch": true, "defaultSortBy": "sira", "defaultSortOrder": "asc", "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "durum", "visible": true, "order": 3, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["kod", "ad", "sira", "durum"],
+      "readonlyOnEditFields": ["kod"],
+      "fieldOrder": ["kod", "ad", "sira", "durum"],
+      "groupOrder": ["Durum"],
+      "fieldLayout": {
+        "kod": { "columnSpan": 6, "group": "Durum", "hint": "Kod değişmez. Açık, kısmen ve kapalı kodları sistem okur." },
+        "ad": { "columnSpan": 6, "group": "Durum" },
+        "sira": { "columnSpan": 6, "group": "Durum" },
+        "durum": { "columnSpan": 6, "group": "Durum" }
+      }
+    }
+  },
+  {
+    "formName": "İç kontrol aksiyon durumları",
+    "formCode": "grc-ic-aksiyon-durumlari-form",
+    "description": "Açık, kapanış talebi ve kapalı. Kodlar sistem tarafından okunur.",
+    "datasetName": "grc_ic_aksiyon_durumlari",
+    "isActive": true,
+    "sideMenuConfig": { "enabled": false, "routeType": "form", "routePath": "/apps/automated-forms/view/grc-ic-aksiyon-durumlari-form" },
+    "listConfig": {
+      "enableSearch": true, "defaultSortBy": "sira", "defaultSortOrder": "asc", "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "durum", "visible": true, "order": 3, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["kod", "ad", "sira", "durum"],
+      "readonlyOnEditFields": ["kod"],
+      "fieldOrder": ["kod", "ad", "sira", "durum"],
+      "groupOrder": ["Durum"],
+      "fieldLayout": {
+        "kod": { "columnSpan": 6, "group": "Durum" },
+        "ad": { "columnSpan": 6, "group": "Durum" },
+        "sira": { "columnSpan": 6, "group": "Durum" },
+        "durum": { "columnSpan": 6, "group": "Durum" }
+      }
+    }
+  },
+  {
+    "formName": "İç kontrol bildirim ayarları",
+    "formCode": "grc-ic-bildirim-ayarlari-form",
+    "description": "Hatırlatma günleri. Tek satır durur.",
+    "datasetName": "grc_ic_bildirim_ayarlari",
+    "isActive": true,
+    "sideMenuConfig": { "enabled": false, "routeType": "form", "routePath": "/apps/automated-forms/view/grc-ic-bildirim-ayarlari-form" },
+    "listConfig": {
+      "enableSearch": false, "defaultSortBy": "tekil", "defaultSortOrder": "asc", "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "yaklasanGun1", "visible": true, "order": 1, "sortable": false, "filterable": false },
+        { "fieldName": "yaklasanGun2", "visible": true, "order": 2, "sortable": false, "filterable": false },
+        { "fieldName": "hedefGunu", "visible": true, "order": 3, "sortable": false, "filterable": false },
+        { "fieldName": "gecikmeHaftalik", "visible": true, "order": 4, "sortable": false, "filterable": false }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["tekil", "yaklasanGun1", "yaklasanGun2", "hedefGunu", "gecikmeErtesiGun", "gecikmeHaftalik"],
+      "readonlyOnEditFields": ["tekil"],
+      "fieldOrder": ["tekil", "yaklasanGun1", "yaklasanGun2", "hedefGunu", "gecikmeErtesiGun", "gecikmeHaftalik"],
+      "groupOrder": ["Hatırlatma"],
+      "fieldLayout": {
+        "tekil": { "columnSpan": 6, "group": "Hatırlatma", "hint": "Tek satır. varsayilan kalır." },
+        "yaklasanGun1": { "columnSpan": 6, "group": "Hatırlatma", "hint": "Hedefe kaç gün kala ilk uyarı. Tohum 7." },
+        "yaklasanGun2": { "columnSpan": 6, "group": "Hatırlatma", "hint": "İkinci uyarı. Tohum 1." },
+        "hedefGunu": { "columnSpan": 6, "group": "Hatırlatma" },
+        "gecikmeErtesiGun": { "columnSpan": 6, "group": "Hatırlatma" },
+        "gecikmeHaftalik": { "columnSpan": 6, "group": "Hatırlatma" }
+      }
+    }
+  }
+]

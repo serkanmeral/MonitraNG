@@ -86,15 +86,20 @@ import {
   resolvePmLibraryAutoTags,
 } from '@/utils/pmProjectLibrary';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   projectId?: string;
   projectCode?: string;
   hubFolderId?: string | null;
-  /** Workspace library. Skips project folder setup and stays inside this folder. */
+  /** Workspace or record library. Skips project folder setup and stays inside this folder. */
   lockedHubId?: string | null;
   focusResourceId?: string | null;
   wbs?: PmWbsItem[];
-}>();
+  hint?: string;
+  rootLabel?: string;
+  allowBind?: boolean;
+}>(), {
+  allowBind: true,
+});
 
 const emit = defineEmits<{
   'hub-ready': [id: string];
@@ -109,16 +114,20 @@ const authStore = useAuthStore();
 const panelError = usePanelErrorNotify('errors.dg.generic');
 const toast = useAppToast();
 
-const libraryHint = computed(() =>
-  props.lockedHubId
+const libraryHint = computed(() => {
+  const custom = (props.hint || '').trim();
+  if (custom) return custom;
+  return props.lockedHubId
     ? t('operationCore.workspace.library.hint')
-    : t('projectManagement.library.hint'),
-);
-const libraryRootLabel = computed(() =>
-  props.lockedHubId
+    : t('projectManagement.library.hint');
+});
+const libraryRootLabel = computed(() => {
+  const custom = (props.rootLabel || '').trim();
+  if (custom) return custom;
+  return props.lockedHubId
     ? t('operationCore.workspace.library.rootLabel')
-    : t('projectManagement.library.rootLabel'),
-);
+    : t('projectManagement.library.rootLabel');
+});
 
 const booting = ref(false);
 const missingRoot = ref(false);
@@ -2006,6 +2015,7 @@ async function downloadFile(resource: DiResource) {
 }
 
 function canBindResource(resource: DiResource | null | undefined) {
+  if (!props.allowBind) return false;
   return Boolean(resource && resource.type !== 'folder');
 }
 
@@ -2326,6 +2336,7 @@ watch(
                 {{ t('documentIntelligence.aiTitle') }}
               </v-btn>
               <v-btn
+                v-if="canBindResource(openDoc)"
                 size="small"
                 variant="tonal"
                 class="text-none"

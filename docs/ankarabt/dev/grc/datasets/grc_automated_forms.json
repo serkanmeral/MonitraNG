@@ -1,0 +1,173 @@
+[
+  {
+    "formName": "Kontrol türleri",
+    "formCode": "grc-kontrol-turleri-form",
+    "description": "Kontrolün önleyici, tespit edici veya düzeltici olduğunu söyler. Kapalı tür yeni kontrolde seçilmez.",
+    "datasetName": "grc_kontrol_turleri",
+    "isActive": true,
+    "sideMenuConfig": {
+      "enabled": false,
+      "routeType": "form",
+      "routePath": "/apps/automated-forms/view/grc-kontrol-turleri-form"
+    },
+    "listConfig": {
+      "enableSearch": true,
+      "defaultSortBy": "sira",
+      "defaultSortOrder": "asc",
+      "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "sira", "visible": true, "order": 3, "sortable": true, "filterable": false },
+        { "fieldName": "durum", "visible": true, "order": 4, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["kod", "ad", "sira", "durum"],
+      "readonlyFields": [],
+      "readonlyOnEditFields": ["kod"],
+      "fieldOrder": ["kod", "ad", "sira", "durum"],
+      "groupOrder": ["Tür"],
+      "fieldLayout": {
+        "kod": { "columnSpan": 6, "group": "Tür", "hint": "Kayıt açıldıktan sonra değişmez. Örnek: onleyici." },
+        "ad": { "columnSpan": 6, "group": "Tür", "hint": "Listede görünen ad." },
+        "sira": { "columnSpan": 6, "group": "Tür", "hint": "Küçük sayı listede önce gelir." },
+        "durum": { "columnSpan": 6, "group": "Tür", "hint": "Kapalı tür yeni kontrolde seçilmez." }
+      }
+    }
+  },
+  {
+    "formName": "Kontrol sıklıkları",
+    "formCode": "grc-kontrol-sikliklari-form",
+    "description": "Kontrolün ne sıklıkla uygulandığını söyler. Kapalı sıklık yeni kontrolde seçilmez.",
+    "datasetName": "grc_kontrol_sikliklari",
+    "isActive": true,
+    "sideMenuConfig": {
+      "enabled": false,
+      "routeType": "form",
+      "routePath": "/apps/automated-forms/view/grc-kontrol-sikliklari-form"
+    },
+    "listConfig": {
+      "enableSearch": true,
+      "defaultSortBy": "sira",
+      "defaultSortOrder": "asc",
+      "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "sira", "visible": true, "order": 3, "sortable": true, "filterable": false },
+        { "fieldName": "durum", "visible": true, "order": 4, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["kod", "ad", "sira", "durum"],
+      "readonlyFields": [],
+      "readonlyOnEditFields": ["kod"],
+      "fieldOrder": ["kod", "ad", "sira", "durum"],
+      "groupOrder": ["Sıklık"],
+      "fieldLayout": {
+        "kod": { "columnSpan": 6, "group": "Sıklık", "hint": "Kayıt açıldıktan sonra değişmez. Örnek: aylik." },
+        "ad": { "columnSpan": 6, "group": "Sıklık" },
+        "sira": { "columnSpan": 6, "group": "Sıklık", "hint": "Küçük sayı listede önce gelir." },
+        "durum": { "columnSpan": 6, "group": "Sıklık", "hint": "Kapalı sıklık yeni kontrolde seçilmez." }
+      }
+    }
+  },
+  {
+    "formName": "Süreçler",
+    "formCode": "grc-surecler-form",
+    "description": "GRC süreç kaydı. Kod sistem üretir. Doküman, süreç klasörüne yüklenir. Menü GRC-1'de açılır.",
+    "datasetName": "grc_surecler",
+    "isActive": true,
+    "sideMenuConfig": {
+      "enabled": false,
+      "routeType": "form",
+      "routePath": "/apps/automated-forms/view/grc-surecler-form"
+    },
+    "listConfig": {
+      "enableSearch": true,
+      "defaultSortBy": "kod",
+      "defaultSortOrder": "asc",
+      "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "birim", "visible": true, "order": 3, "sortable": true, "filterable": true },
+        { "fieldName": "sahipId", "visible": true, "order": 4, "sortable": false, "filterable": false },
+        { "fieldName": "durum", "visible": true, "order": 5, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["kod", "ad", "ozet", "sahipId", "birim", "ustSurecId", "etkilenenSurecIds", "dokumanIds", "durum"],
+      "readonlyFields": ["kod"],
+      "readonlyOnEditFields": ["kod"],
+      "fieldOrder": ["kod", "ad", "ozet", "sahipId", "birim", "ustSurecId", "etkilenenSurecIds", "dokumanIds", "durum"],
+      "groupOrder": ["Kimlik", "Bağlar"],
+      "relationFieldConfig": {
+        "ustSurecId": { "idField": "__dataId", "displayField": "ad" },
+        "etkilenenSurecIds": { "idField": "__dataId", "displayField": "ad" }
+      },
+      "fieldLayout": {
+        "kod": { "columnSpan": 6, "group": "Kimlik", "hint": "Sistem üretir. Örnek: SRC-0001." },
+        "ad": { "columnSpan": 6, "group": "Kimlik" },
+        "ozet": { "columnSpan": 12, "group": "Kimlik", "hint": "Sürecin kısa tarifi." },
+        "sahipId": { "columnSpan": 6, "group": "Kimlik", "hint": "Süreç sahibi." },
+        "birim": { "columnSpan": 6, "group": "Kimlik", "hint": "İlk sürümde metindir. Organizasyon bağı sonra gelir." },
+        "ustSurecId": { "columnSpan": 6, "group": "Bağlar", "hint": "Boş bırakılabilir. Tek kök zorunlu değildir." },
+        "etkilenenSurecIds": { "columnSpan": 6, "group": "Bağlar", "hint": "Bu sürecin etkilediği diğer süreçler." },
+        "dokumanIds": { "columnSpan": 12, "group": "Bağlar", "hint": "DI kaynak kimlikleri. Klasör: Dökümanlar / GRC / Süreçler / kod." },
+        "durum": { "columnSpan": 6, "group": "Kimlik", "hint": "Taslak, yayında veya arşiv." }
+      }
+    }
+  },
+  {
+    "formName": "Kontroller",
+    "formCode": "grc-kontroller-form",
+    "description": "Sürece bağlı kontrol. Risk bağı GRC-3'te eklenir. Menü GRC-1'de açılır.",
+    "datasetName": "grc_kontroller",
+    "isActive": true,
+    "sideMenuConfig": {
+      "enabled": false,
+      "routeType": "form",
+      "routePath": "/apps/automated-forms/view/grc-kontroller-form"
+    },
+    "listConfig": {
+      "enableSearch": true,
+      "defaultSortBy": "kod",
+      "defaultSortOrder": "asc",
+      "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "surecId", "visible": true, "order": 3, "sortable": false, "filterable": false, "displayField": "ad" },
+        { "fieldName": "turId", "visible": true, "order": 4, "sortable": false, "filterable": false, "displayField": "ad" },
+        { "fieldName": "siklikId", "visible": true, "order": 5, "sortable": false, "filterable": false, "displayField": "ad" },
+        { "fieldName": "seviye", "visible": true, "order": 6, "sortable": true, "filterable": true },
+        { "fieldName": "durum", "visible": true, "order": 7, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["kod", "ad", "aciklama", "surecId", "turId", "siklikId", "sahipId", "seviye", "durum"],
+      "readonlyFields": ["kod"],
+      "readonlyOnEditFields": ["kod"],
+      "fieldOrder": ["kod", "ad", "aciklama", "surecId", "turId", "siklikId", "sahipId", "seviye", "durum"],
+      "groupOrder": ["Kimlik", "Uygulama"],
+      "relationFieldConfig": {
+        "surecId": { "idField": "__dataId", "displayField": "ad" },
+        "turId": { "idField": "__dataId", "displayField": "ad" },
+        "siklikId": { "idField": "__dataId", "displayField": "ad" }
+      },
+      "fieldLayout": {
+        "kod": { "columnSpan": 6, "group": "Kimlik", "hint": "Sistem üretir. Örnek: KNT-0001." },
+        "ad": { "columnSpan": 6, "group": "Kimlik" },
+        "aciklama": { "columnSpan": 12, "group": "Kimlik" },
+        "surecId": { "columnSpan": 6, "group": "Uygulama", "hint": "Kontrol bir sürece bağlıdır." },
+        "turId": { "columnSpan": 6, "group": "Uygulama" },
+        "siklikId": { "columnSpan": 6, "group": "Uygulama" },
+        "sahipId": { "columnSpan": 6, "group": "Uygulama", "hint": "Kontrol sahibi." },
+        "seviye": { "columnSpan": 6, "group": "Uygulama", "hint": "Birinci seviye süreç içinde, ikinci seviye gözetimdir." },
+        "durum": { "columnSpan": 6, "group": "Kimlik" }
+      }
+    }
+  }
+]

@@ -1,0 +1,256 @@
+[
+  {
+    "name": "grc_kvkk_kisi_gruplari",
+    "description": "KVKK kişi grubu.",
+    "forceSchema": true, "logging": "self", "publish_mode": "none",
+    "indexList": [{ "name": "idx_kod", "fields": { "kod": 1 }, "unique": true }],
+    "permissions": {
+      "read": { "groups": ["admins", "Yonetim", "GRC KVKK", "GRC Uyum", "Abt Calisan"] },
+      "create": { "groups": ["admins", "Yonetim", "GRC KVKK"] },
+      "update": { "groups": ["admins", "Yonetim", "GRC KVKK"] },
+      "delete": { "groups": ["admins", "Yonetim"] }
+    },
+    "fields": [
+      { "fieldType": "text", "name": "kod", "title": "Kod", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 40 } },
+      { "fieldType": "text", "name": "ad", "title": "Ad", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 80 } },
+      { "fieldType": "number", "name": "sira", "title": "Sıra", "mandatory": true, "unique": false, "isArray": false, "defaultValue": 0 },
+      { "fieldType": "select", "name": "durum", "title": "Durum", "mandatory": true, "unique": false, "isArray": false, "defaultValue": "acik",
+        "options": { "lookup": { "source": "static", "staticItems": [{ "value": "acik", "label": "Açık" }, { "value": "kapali", "label": "Kapalı" }] } } }
+    ],
+    "validations": [], "queries": []
+  },
+  {
+    "name": "grc_kvkk_veri_kategorileri",
+    "description": "KVKK veri kategorisi.",
+    "forceSchema": true, "logging": "self", "publish_mode": "none",
+    "indexList": [{ "name": "idx_kod", "fields": { "kod": 1 }, "unique": true }],
+    "permissions": {
+      "read": { "groups": ["admins", "Yonetim", "GRC KVKK", "GRC Uyum", "Abt Calisan"] },
+      "create": { "groups": ["admins", "Yonetim", "GRC KVKK"] },
+      "update": { "groups": ["admins", "Yonetim", "GRC KVKK"] },
+      "delete": { "groups": ["admins", "Yonetim"] }
+    },
+    "fields": [
+      { "fieldType": "text", "name": "kod", "title": "Kod", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 40 } },
+      { "fieldType": "text", "name": "ad", "title": "Ad", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 80 } },
+      { "fieldType": "number", "name": "sira", "title": "Sıra", "mandatory": true, "unique": false, "isArray": false, "defaultValue": 0 },
+      { "fieldType": "select", "name": "durum", "title": "Durum", "mandatory": true, "unique": false, "isArray": false, "defaultValue": "acik",
+        "options": { "lookup": { "source": "static", "staticItems": [{ "value": "acik", "label": "Açık" }, { "value": "kapali", "label": "Kapalı" }] } } }
+    ],
+    "validations": [], "queries": []
+  },
+  {
+    "name": "grc_kvkk_isleme_amaclari",
+    "description": "KVKK işleme amacı.",
+    "forceSchema": true, "logging": "self", "publish_mode": "none",
+    "indexList": [{ "name": "idx_kod", "fields": { "kod": 1 }, "unique": true }],
+    "permissions": {
+      "read": { "groups": ["admins", "Yonetim", "GRC KVKK", "GRC Uyum", "Abt Calisan"] },
+      "create": { "groups": ["admins", "Yonetim", "GRC KVKK"] },
+      "update": { "groups": ["admins", "Yonetim", "GRC KVKK"] },
+      "delete": { "groups": ["admins", "Yonetim"] }
+    },
+    "fields": [
+      { "fieldType": "text", "name": "kod", "title": "Kod", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 40 } },
+      { "fieldType": "text", "name": "ad", "title": "Ad", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 80 } },
+      { "fieldType": "number", "name": "sira", "title": "Sıra", "mandatory": true, "unique": false, "isArray": false, "defaultValue": 0 },
+      { "fieldType": "select", "name": "durum", "title": "Durum", "mandatory": true, "unique": false, "isArray": false, "defaultValue": "acik",
+        "options": { "lookup": { "source": "static", "staticItems": [{ "value": "acik", "label": "Açık" }, { "value": "kapali", "label": "Kapalı" }] } } }
+    ],
+    "validations": [], "queries": []
+  },
+  {
+    "name": "grc_kvkk_hukuki_sebepler",
+    "description": "KVKK hukuki sebep.",
+    "forceSchema": true, "logging": "self", "publish_mode": "none",
+    "indexList": [{ "name": "idx_kod", "fields": { "kod": 1 }, "unique": true }],
+    "permissions": {
+      "read": { "groups": ["admins", "Yonetim", "GRC KVKK", "GRC Uyum", "Abt Calisan"] },
+      "create": { "groups": ["admins", "Yonetim", "GRC KVKK"] },
+      "update": { "groups": ["admins", "Yonetim", "GRC KVKK"] },
+      "delete": { "groups": ["admins", "Yonetim"] }
+    },
+    "fields": [
+      { "fieldType": "text", "name": "kod", "title": "Kod", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 40 } },
+      { "fieldType": "text", "name": "ad", "title": "Ad", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 80 } },
+      { "fieldType": "number", "name": "sira", "title": "Sıra", "mandatory": true, "unique": false, "isArray": false, "defaultValue": 0 },
+      { "fieldType": "select", "name": "durum", "title": "Durum", "mandatory": true, "unique": false, "isArray": false, "defaultValue": "acik",
+        "options": { "lookup": { "source": "static", "staticItems": [{ "value": "acik", "label": "Açık" }, { "value": "kapali", "label": "Kapalı" }] } } }
+    ],
+    "validations": [], "queries": []
+  },
+  {
+    "name": "grc_kvkk_alici_gruplari",
+    "description": "KVKK alıcı grubu.",
+    "forceSchema": true, "logging": "self", "publish_mode": "none",
+    "indexList": [{ "name": "idx_kod", "fields": { "kod": 1 }, "unique": true }],
+    "permissions": {
+      "read": { "groups": ["admins", "Yonetim", "GRC KVKK", "GRC Uyum", "Abt Calisan"] },
+      "create": { "groups": ["admins", "Yonetim", "GRC KVKK"] },
+      "update": { "groups": ["admins", "Yonetim", "GRC KVKK"] },
+      "delete": { "groups": ["admins", "Yonetim"] }
+    },
+    "fields": [
+      { "fieldType": "text", "name": "kod", "title": "Kod", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 40 } },
+      { "fieldType": "text", "name": "ad", "title": "Ad", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 80 } },
+      { "fieldType": "number", "name": "sira", "title": "Sıra", "mandatory": true, "unique": false, "isArray": false, "defaultValue": 0 },
+      { "fieldType": "select", "name": "durum", "title": "Durum", "mandatory": true, "unique": false, "isArray": false, "defaultValue": "acik",
+        "options": { "lookup": { "source": "static", "staticItems": [{ "value": "acik", "label": "Açık" }, { "value": "kapali", "label": "Kapalı" }] } } }
+    ],
+    "validations": [], "queries": []
+  },
+  {
+    "name": "grc_kvkk_tedbirler",
+    "description": "KVKK teknik veya idari tedbir.",
+    "forceSchema": true, "logging": "self", "publish_mode": "none",
+    "indexList": [{ "name": "idx_kod", "fields": { "kod": 1 }, "unique": true }],
+    "permissions": {
+      "read": { "groups": ["admins", "Yonetim", "GRC KVKK", "GRC Uyum", "Abt Calisan"] },
+      "create": { "groups": ["admins", "Yonetim", "GRC KVKK"] },
+      "update": { "groups": ["admins", "Yonetim", "GRC KVKK"] },
+      "delete": { "groups": ["admins", "Yonetim"] }
+    },
+    "fields": [
+      { "fieldType": "text", "name": "kod", "title": "Kod", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 40 } },
+      { "fieldType": "text", "name": "ad", "title": "Ad", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 80 } },
+      { "fieldType": "number", "name": "sira", "title": "Sıra", "mandatory": true, "unique": false, "isArray": false, "defaultValue": 0 },
+      { "fieldType": "select", "name": "durum", "title": "Durum", "mandatory": true, "unique": false, "isArray": false, "defaultValue": "acik",
+        "options": { "lookup": { "source": "static", "staticItems": [{ "value": "acik", "label": "Açık" }, { "value": "kapali", "label": "Kapalı" }] } } }
+    ],
+    "validations": [], "queries": []
+  },
+  {
+    "name": "grc_kvkk_aktarim_dayanaklari",
+    "description": "KVKK aktarım dayanağı.",
+    "forceSchema": true, "logging": "self", "publish_mode": "none",
+    "indexList": [{ "name": "idx_kod", "fields": { "kod": 1 }, "unique": true }],
+    "permissions": {
+      "read": { "groups": ["admins", "Yonetim", "GRC KVKK", "GRC Uyum", "Abt Calisan"] },
+      "create": { "groups": ["admins", "Yonetim", "GRC KVKK"] },
+      "update": { "groups": ["admins", "Yonetim", "GRC KVKK"] },
+      "delete": { "groups": ["admins", "Yonetim"] }
+    },
+    "fields": [
+      { "fieldType": "text", "name": "kod", "title": "Kod", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 40 } },
+      { "fieldType": "text", "name": "ad", "title": "Ad", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 80 } },
+      { "fieldType": "number", "name": "sira", "title": "Sıra", "mandatory": true, "unique": false, "isArray": false, "defaultValue": 0 },
+      { "fieldType": "select", "name": "durum", "title": "Durum", "mandatory": true, "unique": false, "isArray": false, "defaultValue": "acik",
+        "options": { "lookup": { "source": "static", "staticItems": [{ "value": "acik", "label": "Açık" }, { "value": "kapali", "label": "Kapalı" }] } } }
+    ],
+    "validations": [], "queries": []
+  },
+  {
+    "name": "grc_kvkk_taraflar",
+    "description": "Veri sorumlusu veya veri işleyen.",
+    "forceSchema": true, "logging": "self", "publish_mode": "none",
+    "indexList": [{ "name": "idx_kod", "fields": { "kod": 1 }, "unique": true }],
+    "permissions": {
+      "read": { "groups": ["admins", "Yonetim", "GRC KVKK", "GRC Uyum", "Abt Calisan"] },
+      "create": { "groups": ["admins", "Yonetim", "GRC KVKK"] },
+      "update": { "groups": ["admins", "Yonetim", "GRC KVKK"] },
+      "delete": { "groups": ["admins", "Yonetim"] }
+    },
+    "fields": [
+      { "fieldType": "incremental", "name": "kod", "title": "Kod", "mandatory": true, "unique": true, "isArray": false,
+        "incrementalOptions": { "format": "KVKT-{0:D4}", "startValue": 1, "incrementStep": 1 } },
+      { "fieldType": "text", "name": "ad", "title": "Ad", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 160 } },
+      { "fieldType": "select", "name": "tur", "title": "Tür", "mandatory": true, "unique": false, "isArray": false, "defaultValue": "sorumlu",
+        "options": { "lookup": { "source": "static", "staticItems": [{ "value": "sorumlu", "label": "Sorumlu" }, { "value": "isleyen", "label": "İşleyen" }] } } },
+      { "fieldType": "text", "name": "ulke", "title": "Ülke", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 80 } },
+      { "fieldType": "text", "name": "iletisim", "title": "İletişim", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 200 } },
+      { "fieldType": "select", "name": "durum", "title": "Durum", "mandatory": true, "unique": false, "isArray": false, "defaultValue": "aktif",
+        "options": { "lookup": { "source": "static", "staticItems": [{ "value": "aktif", "label": "Aktif" }, { "value": "pasif", "label": "Pasif" }] } } }
+    ],
+    "validations": [], "queries": []
+  },
+  {
+    "name": "grc_kvkk_faaliyetler",
+    "description": "Kişisel veri işleme faaliyeti. Süreç sahibi taslak girer. Yayını GRC KVKK yapar.",
+    "forceSchema": true, "logging": "self", "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_kod", "fields": { "kod": 1 }, "unique": true },
+      { "name": "idx_sahipId", "fields": { "sahipId": 1 } },
+      { "name": "idx_durum", "fields": { "durum": 1 } }
+    ],
+    "permissions": {
+      "read": { "groups": ["admins", "Yonetim", "GRC KVKK", "GRC Uyum", "Abt Calisan"] },
+      "create": { "groups": ["admins", "Yonetim", "GRC KVKK", "Abt Calisan"] },
+      "update": { "groups": ["admins", "Yonetim", "GRC KVKK", "GRC Uyum", "Abt Calisan"] },
+      "delete": { "groups": ["admins", "Yonetim"] }
+    },
+    "fields": [
+      { "fieldType": "incremental", "name": "kod", "title": "Kod", "mandatory": true, "unique": true, "isArray": false,
+        "incrementalOptions": { "format": "KVF-{0:D4}", "startValue": 1, "incrementStep": 1 } },
+      { "fieldType": "text", "name": "ad", "title": "Ad", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 160 } },
+      { "fieldType": "text", "name": "birim", "title": "Birim", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 120 } },
+      { "fieldType": "relation", "name": "surecId", "title": "Süreç", "mandatory": false, "unique": false, "isArray": false, "relationDataset": "grc_surecler" },
+      { "fieldType": "persons", "name": "sahipId", "title": "Süreç sahibi", "mandatory": false, "unique": false, "isArray": false },
+      { "fieldType": "text", "name": "urunHizmet", "title": "Ürün veya hizmet", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 200 } },
+      { "fieldType": "text", "name": "sistemOrtam", "title": "Sistem veya ortam", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 200 } },
+      { "fieldType": "relation", "name": "tarafIds", "title": "Taraflar", "mandatory": false, "unique": false, "isArray": true, "relationDataset": "grc_kvkk_taraflar" },
+      { "fieldType": "text", "name": "dokumanIds", "title": "Aydınlatma belgeleri", "mandatory": false, "unique": false, "isArray": true, "validation": { "maxLength": 80 } },
+      { "fieldType": "select", "name": "durum", "title": "Durum", "mandatory": true, "unique": false, "isArray": false, "defaultValue": "taslak",
+        "options": { "lookup": { "source": "static", "staticItems": [{ "value": "taslak", "label": "Taslak" }, { "value": "yayinda", "label": "Yayında" }] } } }
+    ],
+    "validations": [], "queries": []
+  },
+  {
+    "name": "grc_kvkk_envanter",
+    "description": "Faaliyete bağlı kişisel veri envanteri. Saklama süresi tanımdır.",
+    "forceSchema": true, "logging": "self", "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_kod", "fields": { "kod": 1 }, "unique": true },
+      { "name": "idx_faaliyetId", "fields": { "faaliyetId": 1 } }
+    ],
+    "permissions": {
+      "read": { "groups": ["admins", "Yonetim", "GRC KVKK", "GRC Uyum", "Abt Calisan"] },
+      "create": { "groups": ["admins", "Yonetim", "GRC KVKK", "Abt Calisan"] },
+      "update": { "groups": ["admins", "Yonetim", "GRC KVKK", "GRC Uyum", "Abt Calisan"] },
+      "delete": { "groups": ["admins", "Yonetim"] }
+    },
+    "fields": [
+      { "fieldType": "incremental", "name": "kod", "title": "Kod", "mandatory": true, "unique": true, "isArray": false,
+        "incrementalOptions": { "format": "KVE-{0:D4}", "startValue": 1, "incrementStep": 1 } },
+      { "fieldType": "relation", "name": "faaliyetId", "title": "Faaliyet", "mandatory": true, "unique": false, "isArray": false, "relationDataset": "grc_kvkk_faaliyetler" },
+      { "fieldType": "relation", "name": "kisiGrubuIds", "title": "Kişi grupları", "mandatory": false, "unique": false, "isArray": true, "relationDataset": "grc_kvkk_kisi_gruplari" },
+      { "fieldType": "relation", "name": "veriKategoriIds", "title": "Veri kategorileri", "mandatory": false, "unique": false, "isArray": true, "relationDataset": "grc_kvkk_veri_kategorileri" },
+      { "fieldType": "relation", "name": "amacIds", "title": "Amaçlar", "mandatory": false, "unique": false, "isArray": true, "relationDataset": "grc_kvkk_isleme_amaclari" },
+      { "fieldType": "relation", "name": "hukukiSebepIds", "title": "Hukuki sebepler", "mandatory": false, "unique": false, "isArray": true, "relationDataset": "grc_kvkk_hukuki_sebepler" },
+      { "fieldType": "relation", "name": "aliciGrubuIds", "title": "Alıcı grupları", "mandatory": false, "unique": false, "isArray": true, "relationDataset": "grc_kvkk_alici_gruplari" },
+      { "fieldType": "relation", "name": "tedbirIds", "title": "Tedbirler", "mandatory": false, "unique": false, "isArray": true, "relationDataset": "grc_kvkk_tedbirler" },
+      { "fieldType": "text", "name": "saklamaSuresi", "title": "Saklama süresi", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 200 } },
+      { "fieldType": "bool", "name": "yurtDisiAktarim", "title": "Yurt dışı aktarım", "mandatory": false, "unique": false, "isArray": false, "defaultValue": false },
+      { "fieldType": "select", "name": "durum", "title": "Durum", "mandatory": true, "unique": false, "isArray": false, "defaultValue": "taslak",
+        "options": { "lookup": { "source": "static", "staticItems": [{ "value": "taslak", "label": "Taslak" }, { "value": "yayinda", "label": "Yayında" }] } } }
+    ],
+    "validations": [], "queries": []
+  },
+  {
+    "name": "grc_kvkk_aktarimlar",
+    "description": "Envantere bağlı yurt içi veya yurt dışı aktarım.",
+    "forceSchema": true, "logging": "self", "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_kod", "fields": { "kod": 1 }, "unique": true },
+      { "name": "idx_envanterId", "fields": { "envanterId": 1 } }
+    ],
+    "permissions": {
+      "read": { "groups": ["admins", "Yonetim", "GRC KVKK", "GRC Uyum", "Abt Calisan"] },
+      "create": { "groups": ["admins", "Yonetim", "GRC KVKK", "Abt Calisan"] },
+      "update": { "groups": ["admins", "Yonetim", "GRC KVKK", "GRC Uyum", "Abt Calisan"] },
+      "delete": { "groups": ["admins", "Yonetim"] }
+    },
+    "fields": [
+      { "fieldType": "incremental", "name": "kod", "title": "Kod", "mandatory": true, "unique": true, "isArray": false,
+        "incrementalOptions": { "format": "KVA-{0:D4}", "startValue": 1, "incrementStep": 1 } },
+      { "fieldType": "relation", "name": "envanterId", "title": "Envanter", "mandatory": true, "unique": false, "isArray": false, "relationDataset": "grc_kvkk_envanter" },
+      { "fieldType": "select", "name": "yon", "title": "Yön", "mandatory": true, "unique": false, "isArray": false, "defaultValue": "yurtIci",
+        "options": { "lookup": { "source": "static", "staticItems": [{ "value": "yurtIci", "label": "Yurt içi" }, { "value": "yurtDisi", "label": "Yurt dışı" }] } } },
+      { "fieldType": "relation", "name": "tarafId", "title": "Taraf", "mandatory": false, "unique": false, "isArray": false, "relationDataset": "grc_kvkk_taraflar" },
+      { "fieldType": "relation", "name": "dayanakId", "title": "Dayanak", "mandatory": false, "unique": false, "isArray": false, "relationDataset": "grc_kvkk_aktarim_dayanaklari" },
+      { "fieldType": "text", "name": "aciklama", "title": "Açıklama", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 500 } },
+      { "fieldType": "select", "name": "durum", "title": "Durum", "mandatory": true, "unique": false, "isArray": false, "defaultValue": "taslak",
+        "options": { "lookup": { "source": "static", "staticItems": [{ "value": "taslak", "label": "Taslak" }, { "value": "yayinda", "label": "Yayında" }] } } }
+    ],
+    "validations": [], "queries": []
+  }
+]

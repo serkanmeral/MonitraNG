@@ -1,0 +1,42 @@
+[
+  {
+    "name": "grc_surec_cizimleri",
+    "description": "Süreç akış çizimi. Her kayıt bir sürümdür. Yayınlanan sürüm kartta görünür.",
+    "forceSchema": true,
+    "logging": "self",
+    "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_surec_surum", "fields": { "surecId": 1, "surum": 1 }, "unique": true },
+      { "name": "idx_surec_durum", "fields": { "surecId": 1, "durum": 1 } }
+    ],
+    "permissions": {
+      "read": { "groups": ["admins", "Yonetim", "GRC Uyum"] },
+      "create": { "groups": ["admins", "Yonetim", "GRC Uyum"] },
+      "update": { "groups": ["admins", "Yonetim", "GRC Uyum"] },
+      "delete": { "groups": ["admins", "Yonetim"] }
+    },
+    "fields": [
+      { "fieldType": "relation", "name": "surecId", "title": "Süreç", "mandatory": true, "unique": false, "isArray": false, "relationDataset": "grc_surecler" },
+      { "fieldType": "number", "name": "surum", "title": "Sürüm", "mandatory": true, "unique": false, "isArray": false },
+      {
+        "fieldType": "select",
+        "name": "durum",
+        "title": "Durum",
+        "mandatory": true,
+        "unique": false,
+        "isArray": false,
+        "defaultValue": "taslak",
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "taslak", "label": "Taslak" },
+          { "value": "yayinda", "label": "Yayında" },
+          { "value": "arsiv", "label": "Arşiv" }
+        ] } }
+      },
+      { "fieldType": "text", "name": "cizimJson", "title": "Çizim", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 32000 } },
+      { "fieldType": "text", "name": "not", "title": "Not", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 500 } },
+      { "fieldType": "persons", "name": "guncelleyenId", "title": "Güncelleyen", "mandatory": false, "unique": false, "isArray": false }
+    ],
+    "validations": [],
+    "queries": []
+  }
+]

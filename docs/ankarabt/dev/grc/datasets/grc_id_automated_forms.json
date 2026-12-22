@@ -1,0 +1,235 @@
+[
+  {
+    "formName": "İç denetimler",
+    "formCode": "grc-id-denetimler-form",
+    "description": "Denetim planı veya dönemi. Kapalı dönem yeni bulguda seçilmez.",
+    "datasetName": "grc_id_denetimler",
+    "isActive": true,
+    "sideMenuConfig": { "enabled": false, "routeType": "form", "routePath": "/apps/automated-forms/view/grc-id-denetimler-form" },
+    "listConfig": {
+      "enableSearch": true, "defaultSortBy": "yil", "defaultSortOrder": "desc", "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "yil", "visible": true, "order": 3, "sortable": true, "filterable": true },
+        { "fieldName": "durum", "visible": true, "order": 4, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["kod", "ad", "yil", "aciklama", "durum"],
+      "readonlyOnEditFields": ["kod"],
+      "fieldOrder": ["kod", "ad", "yil", "aciklama", "durum"],
+      "groupOrder": ["Denetim"],
+      "fieldLayout": {
+        "kod": { "columnSpan": 6, "group": "Denetim" },
+        "ad": { "columnSpan": 6, "group": "Denetim" },
+        "yil": { "columnSpan": 6, "group": "Denetim" },
+        "durum": { "columnSpan": 6, "group": "Denetim" },
+        "aciklama": { "columnSpan": 12, "group": "Denetim" }
+      }
+    }
+  },
+  {
+    "formName": "İç denetim risk seviyeleri",
+    "formCode": "grc-id-risk-seviyeleri-form",
+    "description": "Skor ağırlığı bu listededir.",
+    "datasetName": "grc_id_risk_seviyeleri",
+    "isActive": true,
+    "sideMenuConfig": { "enabled": false, "routeType": "form", "routePath": "/apps/automated-forms/view/grc-id-risk-seviyeleri-form" },
+    "listConfig": {
+      "enableSearch": true, "defaultSortBy": "sira", "defaultSortOrder": "asc", "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "agirlik", "visible": true, "order": 3, "sortable": true, "filterable": false },
+        { "fieldName": "durum", "visible": true, "order": 4, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["kod", "ad", "agirlik", "sira", "durum"],
+      "readonlyOnEditFields": ["kod"],
+      "fieldOrder": ["kod", "ad", "agirlik", "sira", "durum"],
+      "groupOrder": ["Seviye"],
+      "fieldLayout": {
+        "kod": { "columnSpan": 6, "group": "Seviye" },
+        "ad": { "columnSpan": 6, "group": "Seviye" },
+        "agirlik": { "columnSpan": 6, "group": "Seviye" },
+        "sira": { "columnSpan": 6, "group": "Seviye" },
+        "durum": { "columnSpan": 6, "group": "Seviye" }
+      }
+    }
+  },
+  {
+    "formName": "İç denetim risk açıklamaları",
+    "formCode": "grc-id-risk-aciklamalari-form",
+    "description": "Hazır risk açıklamaları.",
+    "datasetName": "grc_id_risk_aciklamalari",
+    "isActive": true,
+    "sideMenuConfig": { "enabled": false, "routeType": "form", "routePath": "/apps/automated-forms/view/grc-id-risk-aciklamalari-form" },
+    "listConfig": {
+      "enableSearch": true, "defaultSortBy": "sira", "defaultSortOrder": "asc", "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "durum", "visible": true, "order": 3, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["kod", "ad", "metin", "sira", "durum"],
+      "readonlyOnEditFields": ["kod"],
+      "fieldOrder": ["kod", "ad", "metin", "sira", "durum"],
+      "groupOrder": ["Açıklama"],
+      "fieldLayout": {
+        "kod": { "columnSpan": 6, "group": "Açıklama" },
+        "ad": { "columnSpan": 6, "group": "Açıklama" },
+        "metin": { "columnSpan": 12, "group": "Açıklama" },
+        "sira": { "columnSpan": 6, "group": "Açıklama" },
+        "durum": { "columnSpan": 6, "group": "Açıklama" }
+      }
+    }
+  },
+  {
+    "formName": "İç denetim önerileri",
+    "formCode": "grc-id-oneriler-form",
+    "description": "Hazır öneri metinleri.",
+    "datasetName": "grc_id_oneriler",
+    "isActive": true,
+    "sideMenuConfig": { "enabled": false, "routeType": "form", "routePath": "/apps/automated-forms/view/grc-id-oneriler-form" },
+    "listConfig": {
+      "enableSearch": true, "defaultSortBy": "sira", "defaultSortOrder": "asc", "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "durum", "visible": true, "order": 3, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["kod", "ad", "metin", "sira", "durum"],
+      "readonlyOnEditFields": ["kod"],
+      "fieldOrder": ["kod", "ad", "metin", "sira", "durum"],
+      "groupOrder": ["Öneri"],
+      "fieldLayout": {
+        "kod": { "columnSpan": 6, "group": "Öneri" },
+        "ad": { "columnSpan": 6, "group": "Öneri" },
+        "metin": { "columnSpan": 12, "group": "Öneri" },
+        "sira": { "columnSpan": 6, "group": "Öneri" },
+        "durum": { "columnSpan": 6, "group": "Öneri" }
+      }
+    }
+  },
+  {
+    "formName": "İç denetim bulgu grupları",
+    "formCode": "grc-id-bulgu-gruplari-form",
+    "description": "Operasyon, BT, Uyum, Finans.",
+    "datasetName": "grc_id_bulgu_gruplari",
+    "isActive": true,
+    "sideMenuConfig": { "enabled": false, "routeType": "form", "routePath": "/apps/automated-forms/view/grc-id-bulgu-gruplari-form" },
+    "listConfig": {
+      "enableSearch": true, "defaultSortBy": "sira", "defaultSortOrder": "asc", "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "durum", "visible": true, "order": 3, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["kod", "ad", "sira", "durum"],
+      "readonlyOnEditFields": ["kod"],
+      "fieldOrder": ["kod", "ad", "sira", "durum"],
+      "groupOrder": ["Grup"],
+      "fieldLayout": {
+        "kod": { "columnSpan": 6, "group": "Grup" },
+        "ad": { "columnSpan": 6, "group": "Grup" },
+        "sira": { "columnSpan": 6, "group": "Grup" },
+        "durum": { "columnSpan": 6, "group": "Grup" }
+      }
+    }
+  },
+  {
+    "formName": "İç denetim bulgu durumları",
+    "formCode": "grc-id-bulgu-durumlari-form",
+    "description": "Durum adları. Değer aksiyonlardan türer.",
+    "datasetName": "grc_id_bulgu_durumlari",
+    "isActive": true,
+    "sideMenuConfig": { "enabled": false, "routeType": "form", "routePath": "/apps/automated-forms/view/grc-id-bulgu-durumlari-form" },
+    "listConfig": {
+      "enableSearch": true, "defaultSortBy": "sira", "defaultSortOrder": "asc", "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "durum", "visible": true, "order": 3, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["kod", "ad", "sira", "durum"],
+      "readonlyOnEditFields": ["kod"],
+      "fieldOrder": ["kod", "ad", "sira", "durum"],
+      "groupOrder": ["Durum"],
+      "fieldLayout": {
+        "kod": { "columnSpan": 6, "group": "Durum" },
+        "ad": { "columnSpan": 6, "group": "Durum" },
+        "sira": { "columnSpan": 6, "group": "Durum" },
+        "durum": { "columnSpan": 6, "group": "Durum" }
+      }
+    }
+  },
+  {
+    "formName": "İç denetim aksiyon durumları",
+    "formCode": "grc-id-aksiyon-durumlari-form",
+    "description": "Açık, kapanış talebi ve kapalı.",
+    "datasetName": "grc_id_aksiyon_durumlari",
+    "isActive": true,
+    "sideMenuConfig": { "enabled": false, "routeType": "form", "routePath": "/apps/automated-forms/view/grc-id-aksiyon-durumlari-form" },
+    "listConfig": {
+      "enableSearch": true, "defaultSortBy": "sira", "defaultSortOrder": "asc", "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "kod", "visible": true, "order": 1, "sortable": true, "filterable": true },
+        { "fieldName": "ad", "visible": true, "order": 2, "sortable": true, "filterable": true },
+        { "fieldName": "durum", "visible": true, "order": 3, "sortable": true, "filterable": true }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["kod", "ad", "sira", "durum"],
+      "readonlyOnEditFields": ["kod"],
+      "fieldOrder": ["kod", "ad", "sira", "durum"],
+      "groupOrder": ["Durum"],
+      "fieldLayout": {
+        "kod": { "columnSpan": 6, "group": "Durum" },
+        "ad": { "columnSpan": 6, "group": "Durum" },
+        "sira": { "columnSpan": 6, "group": "Durum" },
+        "durum": { "columnSpan": 6, "group": "Durum" }
+      }
+    }
+  },
+  {
+    "formName": "İç denetim bildirim ayarları",
+    "formCode": "grc-id-bildirim-ayarlari-form",
+    "description": "Hatırlatma günleri. Tek satır durur.",
+    "datasetName": "grc_id_bildirim_ayarlari",
+    "isActive": true,
+    "sideMenuConfig": { "enabled": false, "routeType": "form", "routePath": "/apps/automated-forms/view/grc-id-bildirim-ayarlari-form" },
+    "listConfig": {
+      "enableSearch": false, "defaultSortBy": "tekil", "defaultSortOrder": "asc", "listView": { "mode": "default" },
+      "columns": [
+        { "fieldName": "yaklasanGun1", "visible": true, "order": 1, "sortable": false, "filterable": false },
+        { "fieldName": "yaklasanGun2", "visible": true, "order": 2, "sortable": false, "filterable": false },
+        { "fieldName": "hedefGunu", "visible": true, "order": 3, "sortable": false, "filterable": false },
+        { "fieldName": "gecikmeHaftalik", "visible": true, "order": 4, "sortable": false, "filterable": false }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": ["tekil", "yaklasanGun1", "yaklasanGun2", "hedefGunu", "gecikmeErtesiGun", "gecikmeHaftalik"],
+      "readonlyOnEditFields": ["tekil"],
+      "fieldOrder": ["tekil", "yaklasanGun1", "yaklasanGun2", "hedefGunu", "gecikmeErtesiGun", "gecikmeHaftalik"],
+      "groupOrder": ["Hatırlatma"],
+      "fieldLayout": {
+        "tekil": { "columnSpan": 6, "group": "Hatırlatma" },
+        "yaklasanGun1": { "columnSpan": 6, "group": "Hatırlatma" },
+        "yaklasanGun2": { "columnSpan": 6, "group": "Hatırlatma" },
+        "hedefGunu": { "columnSpan": 6, "group": "Hatırlatma" },
+        "gecikmeErtesiGun": { "columnSpan": 6, "group": "Hatırlatma" },
+        "gecikmeHaftalik": { "columnSpan": 6, "group": "Hatırlatma" }
+      }
+    }
+  }
+]

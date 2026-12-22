@@ -1,4 +1,4 @@
-import { defineEventHandler, readBody, getQuery, getMethod, getRouterParam } from 'h3';
+import { defineEventHandler, readBody, getQuery, getMethod, getRouterParam, sendStream, setResponseHeader, setResponseStatus } from 'h3';
 import { getCookie } from 'h3';
 
 export default defineEventHandler(async (event) => {
@@ -50,6 +50,30 @@ export default defineEventHandler(async (event) => {
   }
 
   try {
+    if (String(path).includes('grc/ic-ai/suggest/stream')) {
+      const upstream = await fetch(urlWithQuery, {
+        method,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+          Accept: 'text/event-stream',
+        },
+        body: requestOptions.body as string | undefined,
+        signal: AbortSignal.timeout(600_000),
+      });
+      setResponseStatus(event, upstream.status);
+      setResponseHeader(event, 'Content-Type', upstream.headers.get('content-type') || 'text/event-stream');
+      setResponseHeader(event, 'Cache-Control', 'no-cache');
+      setResponseHeader(event, 'X-Accel-Buffering', 'no');
+      if (!upstream.body) {
+        throw createError({
+          statusCode: 502,
+          statusMessage: 'Öneri akışı alınamadı',
+        });
+      }
+      return sendStream(event, upstream.body);
+    }
+
     if (method === 'DELETE') {
       try {
         const rawResponse = await $fetch.raw(urlWithQuery, {

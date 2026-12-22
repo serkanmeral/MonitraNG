@@ -71,15 +71,19 @@ export function useOcDatasetPicker(getConfig: () => OcDatasetPickerConfig) {
     return parts.length ? parts.join(',') : undefined;
   }
 
+  function toDgSort(key: string, order: 'asc' | 'desc'): string {
+    return order === 'desc' ? `-${key}` : key;
+  }
+
   function buildSortParam(): string | undefined {
     if (sortBy.value.length) {
       return sortBy.value
-        .map((s) => `${s.key}:${s.order === 'desc' ? 'desc' : 'asc'}`)
+        .map((s) => toDgSort(s.key, s.order === 'desc' ? 'desc' : 'asc'))
         .join(',');
     }
     const def = getConfig().defaultSort;
     if (def?.field) {
-      return `${def.field}:${def.dir === 'desc' ? 'desc' : 'asc'}`;
+      return toDgSort(def.field, def.dir === 'desc' ? 'desc' : 'asc');
     }
     return undefined;
   }
@@ -219,6 +223,22 @@ export function useOcDatasetPicker(getConfig: () => OcDatasetPickerConfig) {
     });
   }
 
+  function toggleSort(key: string) {
+    const current = sortBy.value[0];
+    if (!current || current.key !== key) {
+      sortBy.value = [{ key, order: 'asc' }];
+    } else if (current.order === 'asc') {
+      sortBy.value = [{ key, order: 'desc' }];
+    } else {
+      const def = getConfig().defaultSort;
+      sortBy.value = def?.field
+        ? [{ key: def.field, order: def.dir === 'desc' ? 'desc' : 'asc' }]
+        : [];
+    }
+    page.value = 1;
+    void fetchPage({ page: 1, sortBy: sortBy.value });
+  }
+
   async function ensureSelectedLabels(ids: string[]) {
     if (import.meta.server || !ids.length) return;
 
@@ -268,6 +288,7 @@ export function useOcDatasetPicker(getConfig: () => OcDatasetPickerConfig) {
     setColumnFilter,
     clearColumnFilters,
     onTableOptionsUpdate,
+    toggleSort,
     ensureSelectedLabels,
   };
 }

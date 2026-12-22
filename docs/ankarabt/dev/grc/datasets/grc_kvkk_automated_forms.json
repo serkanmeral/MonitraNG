@@ -1,0 +1,799 @@
+[
+  {
+    "formName": "KVKK kişi grupları",
+    "formCode": "grc-kvkk-kisi-gruplari-form",
+    "description": "Çalışan, Müşteri, Tedarikçi, Ziyaretçi.",
+    "datasetName": "grc_kvkk_kisi_gruplari",
+    "isActive": true,
+    "sideMenuConfig": {
+      "enabled": false,
+      "routeType": "form",
+      "routePath": "/apps/automated-forms/view/grc-kvkk-kisi-gruplari-form"
+    },
+    "listConfig": {
+      "enableSearch": true,
+      "defaultSortBy": "sira",
+      "defaultSortOrder": "asc",
+      "listView": {
+        "mode": "default"
+      },
+      "columns": [
+        {
+          "fieldName": "kod",
+          "visible": true,
+          "order": 1,
+          "sortable": true,
+          "filterable": true
+        },
+        {
+          "fieldName": "ad",
+          "visible": true,
+          "order": 2,
+          "sortable": true,
+          "filterable": true
+        },
+        {
+          "fieldName": "durum",
+          "visible": true,
+          "order": 3,
+          "sortable": true,
+          "filterable": true
+        }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": [
+        "kod",
+        "ad",
+        "sira",
+        "durum"
+      ],
+      "readonlyOnEditFields": [
+        "kod"
+      ],
+      "fieldOrder": [
+        "kod",
+        "ad",
+        "sira",
+        "durum"
+      ],
+      "groupOrder": [
+        "Sözlük"
+      ],
+      "fieldLayout": {
+        "kod": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        },
+        "ad": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        },
+        "sira": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        },
+        "durum": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        }
+      }
+    }
+  },
+  {
+    "formName": "KVKK veri kategorileri",
+    "formCode": "grc-kvkk-veri-kategorileri-form",
+    "description": "Kimlik, İletişim, Finans, Özlük, Lokasyon.",
+    "datasetName": "grc_kvkk_veri_kategorileri",
+    "isActive": true,
+    "sideMenuConfig": {
+      "enabled": false,
+      "routeType": "form",
+      "routePath": "/apps/automated-forms/view/grc-kvkk-veri-kategorileri-form"
+    },
+    "listConfig": {
+      "enableSearch": true,
+      "defaultSortBy": "sira",
+      "defaultSortOrder": "asc",
+      "listView": {
+        "mode": "default"
+      },
+      "columns": [
+        {
+          "fieldName": "kod",
+          "visible": true,
+          "order": 1,
+          "sortable": true,
+          "filterable": true
+        },
+        {
+          "fieldName": "ad",
+          "visible": true,
+          "order": 2,
+          "sortable": true,
+          "filterable": true
+        },
+        {
+          "fieldName": "durum",
+          "visible": true,
+          "order": 3,
+          "sortable": true,
+          "filterable": true
+        }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": [
+        "kod",
+        "ad",
+        "sira",
+        "durum"
+      ],
+      "readonlyOnEditFields": [
+        "kod"
+      ],
+      "fieldOrder": [
+        "kod",
+        "ad",
+        "sira",
+        "durum"
+      ],
+      "groupOrder": [
+        "Sözlük"
+      ],
+      "fieldLayout": {
+        "kod": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        },
+        "ad": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        },
+        "sira": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        },
+        "durum": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        }
+      }
+    }
+  },
+  {
+    "formName": "KVKK işleme amaçları",
+    "formCode": "grc-kvkk-isleme-amaclari-form",
+    "description": "Sözleşme, Hukuki yükümlülük, Meşru menfaat.",
+    "datasetName": "grc_kvkk_isleme_amaclari",
+    "isActive": true,
+    "sideMenuConfig": {
+      "enabled": false,
+      "routeType": "form",
+      "routePath": "/apps/automated-forms/view/grc-kvkk-isleme-amaclari-form"
+    },
+    "listConfig": {
+      "enableSearch": true,
+      "defaultSortBy": "sira",
+      "defaultSortOrder": "asc",
+      "listView": {
+        "mode": "default"
+      },
+      "columns": [
+        {
+          "fieldName": "kod",
+          "visible": true,
+          "order": 1,
+          "sortable": true,
+          "filterable": true
+        },
+        {
+          "fieldName": "ad",
+          "visible": true,
+          "order": 2,
+          "sortable": true,
+          "filterable": true
+        },
+        {
+          "fieldName": "durum",
+          "visible": true,
+          "order": 3,
+          "sortable": true,
+          "filterable": true
+        }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": [
+        "kod",
+        "ad",
+        "sira",
+        "durum"
+      ],
+      "readonlyOnEditFields": [
+        "kod"
+      ],
+      "fieldOrder": [
+        "kod",
+        "ad",
+        "sira",
+        "durum"
+      ],
+      "groupOrder": [
+        "Sözlük"
+      ],
+      "fieldLayout": {
+        "kod": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        },
+        "ad": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        },
+        "sira": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        },
+        "durum": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        }
+      }
+    }
+  },
+  {
+    "formName": "KVKK hukuki sebepler",
+    "formCode": "grc-kvkk-hukuki-sebepler-form",
+    "description": "Açık rıza, Sözleşme, Kanun, Meşru menfaat.",
+    "datasetName": "grc_kvkk_hukuki_sebepler",
+    "isActive": true,
+    "sideMenuConfig": {
+      "enabled": false,
+      "routeType": "form",
+      "routePath": "/apps/automated-forms/view/grc-kvkk-hukuki-sebepler-form"
+    },
+    "listConfig": {
+      "enableSearch": true,
+      "defaultSortBy": "sira",
+      "defaultSortOrder": "asc",
+      "listView": {
+        "mode": "default"
+      },
+      "columns": [
+        {
+          "fieldName": "kod",
+          "visible": true,
+          "order": 1,
+          "sortable": true,
+          "filterable": true
+        },
+        {
+          "fieldName": "ad",
+          "visible": true,
+          "order": 2,
+          "sortable": true,
+          "filterable": true
+        },
+        {
+          "fieldName": "durum",
+          "visible": true,
+          "order": 3,
+          "sortable": true,
+          "filterable": true
+        }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": [
+        "kod",
+        "ad",
+        "sira",
+        "durum"
+      ],
+      "readonlyOnEditFields": [
+        "kod"
+      ],
+      "fieldOrder": [
+        "kod",
+        "ad",
+        "sira",
+        "durum"
+      ],
+      "groupOrder": [
+        "Sözlük"
+      ],
+      "fieldLayout": {
+        "kod": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        },
+        "ad": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        },
+        "sira": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        },
+        "durum": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        }
+      }
+    }
+  },
+  {
+    "formName": "KVKK alıcı grupları",
+    "formCode": "grc-kvkk-alici-gruplari-form",
+    "description": "İş birimi, İştirak, Tedarikçi, Kamu.",
+    "datasetName": "grc_kvkk_alici_gruplari",
+    "isActive": true,
+    "sideMenuConfig": {
+      "enabled": false,
+      "routeType": "form",
+      "routePath": "/apps/automated-forms/view/grc-kvkk-alici-gruplari-form"
+    },
+    "listConfig": {
+      "enableSearch": true,
+      "defaultSortBy": "sira",
+      "defaultSortOrder": "asc",
+      "listView": {
+        "mode": "default"
+      },
+      "columns": [
+        {
+          "fieldName": "kod",
+          "visible": true,
+          "order": 1,
+          "sortable": true,
+          "filterable": true
+        },
+        {
+          "fieldName": "ad",
+          "visible": true,
+          "order": 2,
+          "sortable": true,
+          "filterable": true
+        },
+        {
+          "fieldName": "durum",
+          "visible": true,
+          "order": 3,
+          "sortable": true,
+          "filterable": true
+        }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": [
+        "kod",
+        "ad",
+        "sira",
+        "durum"
+      ],
+      "readonlyOnEditFields": [
+        "kod"
+      ],
+      "fieldOrder": [
+        "kod",
+        "ad",
+        "sira",
+        "durum"
+      ],
+      "groupOrder": [
+        "Sözlük"
+      ],
+      "fieldLayout": {
+        "kod": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        },
+        "ad": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        },
+        "sira": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        },
+        "durum": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        }
+      }
+    }
+  },
+  {
+    "formName": "KVKK tedbirler",
+    "formCode": "grc-kvkk-tedbirler-form",
+    "description": "Erişim kontrolü, Şifreleme, Log, Eğitim.",
+    "datasetName": "grc_kvkk_tedbirler",
+    "isActive": true,
+    "sideMenuConfig": {
+      "enabled": false,
+      "routeType": "form",
+      "routePath": "/apps/automated-forms/view/grc-kvkk-tedbirler-form"
+    },
+    "listConfig": {
+      "enableSearch": true,
+      "defaultSortBy": "sira",
+      "defaultSortOrder": "asc",
+      "listView": {
+        "mode": "default"
+      },
+      "columns": [
+        {
+          "fieldName": "kod",
+          "visible": true,
+          "order": 1,
+          "sortable": true,
+          "filterable": true
+        },
+        {
+          "fieldName": "ad",
+          "visible": true,
+          "order": 2,
+          "sortable": true,
+          "filterable": true
+        },
+        {
+          "fieldName": "durum",
+          "visible": true,
+          "order": 3,
+          "sortable": true,
+          "filterable": true
+        }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": [
+        "kod",
+        "ad",
+        "sira",
+        "durum"
+      ],
+      "readonlyOnEditFields": [
+        "kod"
+      ],
+      "fieldOrder": [
+        "kod",
+        "ad",
+        "sira",
+        "durum"
+      ],
+      "groupOrder": [
+        "Sözlük"
+      ],
+      "fieldLayout": {
+        "kod": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        },
+        "ad": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        },
+        "sira": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        },
+        "durum": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        }
+      }
+    }
+  },
+  {
+    "formName": "KVKK aktarım dayanakları",
+    "formCode": "grc-kvkk-aktarim-dayanaklari-form",
+    "description": "Açık rıza, Yeterlilik, Taahhütname.",
+    "datasetName": "grc_kvkk_aktarim_dayanaklari",
+    "isActive": true,
+    "sideMenuConfig": {
+      "enabled": false,
+      "routeType": "form",
+      "routePath": "/apps/automated-forms/view/grc-kvkk-aktarim-dayanaklari-form"
+    },
+    "listConfig": {
+      "enableSearch": true,
+      "defaultSortBy": "sira",
+      "defaultSortOrder": "asc",
+      "listView": {
+        "mode": "default"
+      },
+      "columns": [
+        {
+          "fieldName": "kod",
+          "visible": true,
+          "order": 1,
+          "sortable": true,
+          "filterable": true
+        },
+        {
+          "fieldName": "ad",
+          "visible": true,
+          "order": 2,
+          "sortable": true,
+          "filterable": true
+        },
+        {
+          "fieldName": "durum",
+          "visible": true,
+          "order": 3,
+          "sortable": true,
+          "filterable": true
+        }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": [
+        "kod",
+        "ad",
+        "sira",
+        "durum"
+      ],
+      "readonlyOnEditFields": [
+        "kod"
+      ],
+      "fieldOrder": [
+        "kod",
+        "ad",
+        "sira",
+        "durum"
+      ],
+      "groupOrder": [
+        "Sözlük"
+      ],
+      "fieldLayout": {
+        "kod": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        },
+        "ad": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        },
+        "sira": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        },
+        "durum": {
+          "columnSpan": 6,
+          "group": "Sözlük"
+        }
+      }
+    }
+  },
+  {
+    "formName": "KVKK tarafları",
+    "formCode": "grc-kvkk-taraflar-form",
+    "description": "Veri sorumlusu ve veri işleyen.",
+    "datasetName": "grc_kvkk_taraflar",
+    "isActive": true,
+    "sideMenuConfig": {
+      "enabled": false,
+      "routeType": "form",
+      "routePath": "/apps/automated-forms/view/grc-kvkk-taraflar-form"
+    },
+    "listConfig": {
+      "enableSearch": true,
+      "defaultSortBy": "kod",
+      "defaultSortOrder": "asc",
+      "listView": {
+        "mode": "default"
+      },
+      "columns": [
+        {
+          "fieldName": "kod",
+          "visible": true,
+          "order": 1,
+          "sortable": true,
+          "filterable": true
+        },
+        {
+          "fieldName": "ad",
+          "visible": true,
+          "order": 2,
+          "sortable": true,
+          "filterable": true
+        },
+        {
+          "fieldName": "tur",
+          "visible": true,
+          "order": 3,
+          "sortable": true,
+          "filterable": true
+        },
+        {
+          "fieldName": "ulke",
+          "visible": true,
+          "order": 4,
+          "sortable": true,
+          "filterable": true
+        },
+        {
+          "fieldName": "durum",
+          "visible": true,
+          "order": 5,
+          "sortable": true,
+          "filterable": true
+        }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": [
+        "kod",
+        "ad",
+        "tur",
+        "ulke",
+        "iletisim",
+        "durum"
+      ],
+      "readonlyOnEditFields": [
+        "kod"
+      ],
+      "fieldOrder": [
+        "kod",
+        "ad",
+        "tur",
+        "ulke",
+        "iletisim",
+        "durum"
+      ],
+      "groupOrder": [
+        "Taraf"
+      ],
+      "fieldLayout": {
+        "kod": {
+          "columnSpan": 6,
+          "group": "Taraf"
+        },
+        "ad": {
+          "columnSpan": 6,
+          "group": "Taraf"
+        },
+        "tur": {
+          "columnSpan": 6,
+          "group": "Taraf"
+        },
+        "ulke": {
+          "columnSpan": 6,
+          "group": "Taraf"
+        },
+        "iletisim": {
+          "columnSpan": 12,
+          "group": "Taraf"
+        },
+        "durum": {
+          "columnSpan": 6,
+          "group": "Taraf"
+        }
+      }
+    }
+  },
+  {
+    "formName": "KVKK aktarımları",
+    "formCode": "grc-kvkk-aktarimlar-form",
+    "description": "Yurt içi ve yurt dışı aktarım listesi.",
+    "datasetName": "grc_kvkk_aktarimlar",
+    "isActive": true,
+    "sideMenuConfig": {
+      "enabled": false,
+      "routeType": "form",
+      "routePath": "/apps/automated-forms/view/grc-kvkk-aktarimlar-form"
+    },
+    "listConfig": {
+      "enableSearch": true,
+      "defaultSortBy": "kod",
+      "defaultSortOrder": "desc",
+      "listView": {
+        "mode": "default"
+      },
+      "columns": [
+        {
+          "fieldName": "kod",
+          "visible": true,
+          "order": 1,
+          "sortable": true,
+          "filterable": true
+        },
+        {
+          "fieldName": "envanterId",
+          "visible": true,
+          "order": 2,
+          "sortable": true,
+          "filterable": true,
+          "displayField": "kod"
+        },
+        {
+          "fieldName": "yon",
+          "visible": true,
+          "order": 3,
+          "sortable": true,
+          "filterable": true
+        },
+        {
+          "fieldName": "tarafId",
+          "visible": true,
+          "order": 4,
+          "sortable": true,
+          "filterable": true,
+          "displayField": "ad"
+        },
+        {
+          "fieldName": "dayanakId",
+          "visible": true,
+          "order": 5,
+          "sortable": true,
+          "filterable": true,
+          "displayField": "ad"
+        },
+        {
+          "fieldName": "durum",
+          "visible": true,
+          "order": 6,
+          "sortable": true,
+          "filterable": true
+        }
+      ]
+    },
+    "formConfig": {
+      "visibleFields": [
+        "kod",
+        "envanterId",
+        "yon",
+        "tarafId",
+        "dayanakId",
+        "aciklama",
+        "durum"
+      ],
+      "readonlyOnEditFields": [
+        "kod"
+      ],
+      "fieldOrder": [
+        "kod",
+        "envanterId",
+        "yon",
+        "tarafId",
+        "dayanakId",
+        "aciklama",
+        "durum"
+      ],
+      "groupOrder": [
+        "Aktarım"
+      ],
+      "fieldLayout": {
+        "kod": {
+          "columnSpan": 6,
+          "group": "Aktarım"
+        },
+        "envanterId": {
+          "columnSpan": 6,
+          "group": "Aktarım"
+        },
+        "yon": {
+          "columnSpan": 6,
+          "group": "Aktarım"
+        },
+        "tarafId": {
+          "columnSpan": 6,
+          "group": "Aktarım"
+        },
+        "dayanakId": {
+          "columnSpan": 6,
+          "group": "Aktarım"
+        },
+        "durum": {
+          "columnSpan": 6,
+          "group": "Aktarım"
+        },
+        "aciklama": {
+          "columnSpan": 12,
+          "group": "Aktarım"
+        }
+      }
+    }
+  }
+]

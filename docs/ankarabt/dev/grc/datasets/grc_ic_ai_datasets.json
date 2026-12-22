@@ -1,0 +1,56 @@
+[
+  {
+    "name": "grc_ic_ai_oneriler",
+    "description": "İç kontrol yapay zekâ önerisi. Model kayıt açmaz. Kabul kişiye aittir.",
+    "forceSchema": true,
+    "logging": "self",
+    "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_kaynak", "fields": { "kaynakTuru": 1, "kaynakId": 1 } },
+      { "name": "idx_durum", "fields": { "durum": 1 } }
+    ],
+    "permissions": {
+      "read": { "groups": ["admins", "Yonetim", "GRC İç Kontrol AI"] },
+      "create": { "groups": ["admins", "Yonetim", "GRC İç Kontrol AI"] },
+      "update": { "groups": ["admins", "Yonetim", "GRC İç Kontrol AI"] },
+      "delete": { "groups": ["admins", "Yonetim"] }
+    },
+    "fields": [
+      {
+        "fieldType": "select", "name": "kaynakTuru", "title": "Kaynak türü", "mandatory": true, "unique": false, "isArray": false,
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "surec", "label": "Süreç" },
+          { "value": "kontrol", "label": "Kontrol" },
+          { "value": "risk", "label": "Risk" },
+          { "value": "bulgu", "label": "Bulgu" }
+        ] } }
+      },
+      { "fieldType": "text", "name": "kaynakId", "title": "Kaynak kimliği", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 80 } },
+      {
+        "fieldType": "select", "name": "isTuru", "title": "İş türü", "mandatory": true, "unique": false, "isArray": false,
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "kontrolNoktasi", "label": "Kontrol noktası" },
+          { "value": "kontrolUygulamasi", "label": "Kontrol uygulaması" },
+          { "value": "sonucDegerlendirme", "label": "Sonuç değerlendirme" },
+          { "value": "riskKontrolAnalizi", "label": "Risk / kontrol analizi" },
+          { "value": "duzelticiAksiyon", "label": "Düzeltici aksiyon" },
+          { "value": "eksiklikRaporu", "label": "Eksiklik raporu" }
+        ] } }
+      },
+      { "fieldType": "text", "name": "oneriJson", "title": "Öneri", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 8000 } },
+      { "fieldType": "text", "name": "kabulJson", "title": "Kabul edilen metin", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 8000 } },
+      {
+        "fieldType": "select", "name": "durum", "title": "Durum", "mandatory": true, "unique": false, "isArray": false, "defaultValue": "bekliyor",
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "bekliyor", "label": "Bekliyor" },
+          { "value": "kabul", "label": "Kabul" },
+          { "value": "red", "label": "Red" }
+        ] } }
+      },
+      { "fieldType": "persons", "name": "kabulEdenId", "title": "Kabul eden", "mandatory": false, "unique": false, "isArray": false },
+      { "fieldType": "datetime", "name": "kabulZamani", "title": "Kabul zamanı", "mandatory": false, "unique": false, "isArray": false }
+    ],
+    "validations": [],
+    "queries": []
+  }
+]

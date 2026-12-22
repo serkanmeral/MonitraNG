@@ -1,0 +1,96 @@
+{
+  "grc_kvkk_kisi_gruplari": [
+    { "kod": "calisan", "ad": "Çalışan", "sira": 1, "durum": "acik" },
+    { "kod": "musteri", "ad": "Müşteri", "sira": 2, "durum": "acik" },
+    { "kod": "tedarikci", "ad": "Tedarikçi", "sira": 3, "durum": "acik" },
+    { "kod": "ziyaretci", "ad": "Ziyaretçi", "sira": 4, "durum": "acik" }
+  ],
+  "grc_kvkk_veri_kategorileri": [
+    { "kod": "kimlik", "ad": "Kimlik", "sira": 1, "durum": "acik" },
+    { "kod": "iletisim", "ad": "İletişim", "sira": 2, "durum": "acik" },
+    { "kod": "finans", "ad": "Finans", "sira": 3, "durum": "acik" },
+    { "kod": "ozluk", "ad": "Özlük", "sira": 4, "durum": "acik" },
+    { "kod": "lokasyon", "ad": "Lokasyon", "sira": 5, "durum": "acik" }
+  ],
+  "grc_kvkk_isleme_amaclari": [
+    { "kod": "sozlesme", "ad": "Sözleşme", "sira": 1, "durum": "acik" },
+    { "kod": "hukuki", "ad": "Hukuki yükümlülük", "sira": 2, "durum": "acik" },
+    { "kod": "mesru", "ad": "Meşru menfaat", "sira": 3, "durum": "acik" }
+  ],
+  "grc_kvkk_hukuki_sebepler": [
+    { "kod": "acik_riza", "ad": "Açık rıza", "sira": 1, "durum": "acik" },
+    { "kod": "sozlesme", "ad": "Sözleşme", "sira": 2, "durum": "acik" },
+    { "kod": "kanun", "ad": "Kanun", "sira": 3, "durum": "acik" },
+    { "kod": "mesru", "ad": "Meşru menfaat", "sira": 4, "durum": "acik" }
+  ],
+  "grc_kvkk_alici_gruplari": [
+    { "kod": "is_birimi", "ad": "İş birimi", "sira": 1, "durum": "acik" },
+    { "kod": "istirak", "ad": "İştirak", "sira": 2, "durum": "acik" },
+    { "kod": "tedarikci", "ad": "Tedarikçi", "sira": 3, "durum": "acik" },
+    { "kod": "kamu", "ad": "Kamu", "sira": 4, "durum": "acik" }
+  ],
+  "grc_kvkk_tedbirler": [
+    { "kod": "erisim", "ad": "Erişim kontrolü", "sira": 1, "durum": "acik" },
+    { "kod": "sifreleme", "ad": "Şifreleme", "sira": 2, "durum": "acik" },
+    { "kod": "log", "ad": "Log", "sira": 3, "durum": "acik" },
+    { "kod": "egitim", "ad": "Eğitim", "sira": 4, "durum": "acik" }
+  ],
+  "grc_kvkk_aktarim_dayanaklari": [
+    { "kod": "acik_riza", "ad": "Açık rıza", "sira": 1, "durum": "acik" },
+    { "kod": "yeterlilik", "ad": "Yeterlilik", "sira": 2, "durum": "acik" },
+    { "kod": "taahhutname", "ad": "Taahhütname", "sira": 3, "durum": "acik" }
+  ],
+  "taraflar": [
+    { "ad": "Ankara Bilgi Teknolojileri", "tur": "sorumlu", "ulke": "Türkiye", "iletisim": "kvkk@abt.local", "durum": "aktif" },
+    { "ad": "Demo bordro işleyen", "tur": "isleyen", "ulke": "Türkiye", "iletisim": "bordro@ornek.local", "durum": "aktif" },
+    { "ad": "Demo bulut işleyen", "tur": "isleyen", "ulke": "Almanya", "iletisim": "cloud@ornek.local", "durum": "aktif" }
+  ],
+  "faaliyetler": [
+    {
+      "ad": "Personel özlük işlemleri",
+      "birim": "İnsan Kaynakları",
+      "surecAd": "Erişim yönetimi",
+      "urunHizmet": "Özlük ve bordro",
+      "sistemOrtam": "İK uygulaması",
+      "tarafAdlar": ["Ankara Bilgi Teknolojileri", "Demo bordro işleyen"],
+      "durum": "yayinda",
+      "envanter": {
+        "kisiKodlar": ["calisan"],
+        "kategoriKodlar": ["kimlik", "iletisim", "ozluk", "finans"],
+        "amacKodlar": ["sozlesme", "hukuki"],
+        "sebepKodlar": ["sozlesme", "kanun"],
+        "aliciKodlar": ["is_birimi", "tedarikci"],
+        "tedbirKodlar": ["erisim", "sifreleme", "log"],
+        "saklamaSuresi": "İş ilişkisi artı 10 yıl",
+        "yurtDisiAktarim": false,
+        "durum": "yayinda",
+        "aktarimlar": [
+          { "yon": "yurtIci", "tarafAd": "Demo bordro işleyen", "dayanakKod": "taahhutname", "aciklama": "Bordro hesabı işleyene gider.", "durum": "yayinda" }
+        ]
+      }
+    },
+    {
+      "ad": "Tedarikçi iletişim kaydı",
+      "birim": "Satın alma",
+      "surecAd": "Satın alma",
+      "urunHizmet": "Tedarikçi yönetimi",
+      "sistemOrtam": "Satın alma uygulaması",
+      "tarafAdlar": ["Ankara Bilgi Teknolojileri", "Demo bulut işleyen"],
+      "durum": "taslak",
+      "envanter": {
+        "kisiKodlar": ["tedarikci"],
+        "kategoriKodlar": ["kimlik", "iletisim"],
+        "amacKodlar": ["mesru"],
+        "sebepKodlar": ["mesru"],
+        "aliciKodlar": ["tedarikci"],
+        "tedbirKodlar": ["erisim", "log"],
+        "saklamaSuresi": "Sözleşme süresi artı 5 yıl",
+        "yurtDisiAktarim": true,
+        "durum": "taslak",
+        "aktarimlar": [
+          { "yon": "yurtDisi", "tarafAd": "Demo bulut işleyen", "dayanakKod": "taahhutname", "aciklama": "İletişim kaydı bulut işleyende durur.", "durum": "taslak" }
+        ]
+      }
+    }
+  ]
+}

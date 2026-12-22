@@ -54,6 +54,12 @@ public static class ServiceRegistration
             client.Timeout = TimeSpan.FromSeconds(180);
         });
 
+        services.AddHttpClient("MngLLM", client =>
+        {
+            client.BaseAddress = new Uri("http://mngllm:5030/");
+            client.Timeout = TimeSpan.FromSeconds(600);
+        });
+
         // GEÇİCİ (perf/oc-optimization): istek başına downstream çağrı ölçümü.
         services.AddScoped<OcCallStats>();
 
@@ -97,6 +103,12 @@ public static class ServiceRegistration
             () => sp.GetRequiredService<IWorkItemCommandService>()));
         services.AddScoped<ISlaBreachScanService, SlaBreachScanService>();
         services.AddScoped<ICrmActivityReminderService, CrmActivityReminderService>();
+        services.AddScoped<IGrcIcReminderService, GrcIcReminderService>();
+        services.AddScoped<IGrcIdReminderService, GrcIdReminderService>();
+        services.AddScoped<IGrcIdMonthlyReportService, GrcIdMonthlyReportService>();
+        services.AddScoped<IGrcRiskReminderService, GrcRiskReminderService>();
+        services.AddScoped<IGrcRiskAcceptanceService, GrcRiskAcceptanceService>();
+        services.AddScoped<IGrcIcAiService, GrcIcAiService>();
         services.AddScoped<ISlaBreachScanSyncService, SlaBreachScanSyncService>();
         services.AddScoped<IDeliveryReportService, DeliveryReportService>();
         services.AddScoped<IWeeklyBriefingDispatchService, WeeklyBriefingDispatchService>();

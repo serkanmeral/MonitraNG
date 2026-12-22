@@ -155,9 +155,12 @@
     "two-steps": "İki Adım",
     "apps-events": "Event Mesajları",
     "personnel-activity": "Personel hareketi",
+    "whatsapp": "WhatsApp",
+    "whatsapp-report": "WhatsApp raporu",
     "envanter-tanimlar": "Tanımlamalar",
     "envanter-teslim": "Teslim",
     "envanter-giris": "Giriş fişleri",
+    "envanter-sayim": "Zimmet sayımı",
     "apps-side-menu-manager": {
       "title": "Side Menu Manager",
       "subCaption": "Menü yönetim sayfası"
@@ -4555,6 +4558,96 @@
         "keep": "Korunacak"
       }
     },
+    "period": {
+      "hint": "Seçilen aralıkta bu projede olanlar.",
+      "showAll": "Tümü",
+      "openNow": "Şu an açık kalanlar",
+      "empty": "Bu aralıkta kayıt yok.",
+      "dayEmpty": "Bu gün kayıt yok.",
+      "emptyFilter": "Bu süzgeçte kayıt yok.",
+      "truncated": "Bu aralıkta okunan kayıt sınırlandı. Liste en yeni kayıtları gösterir; bazı iş veya dosya kayıtları dışarıda kalmış olabilir.",
+      "tooWide": "Aralık 93 günden uzun olamaz.",
+      "rangeInvalid": "Bitiş, başlangıçtan sonra olmalı.",
+      "from": "Başlangıç",
+      "to": "Bitiş",
+      "story": {
+        "lead": "Bu aralıkta {sentence}.",
+        "quiet": "Bu aralıkta kayıtlı hareket yok.",
+        "quietDay": "Hareket yok",
+        "and": "ve",
+        "more": "{n} kayıt daha",
+        "phrase": {
+          "workDone": "{n} iş kapandı",
+          "meeting": "{n} toplantı yapıldı",
+          "decision": "{n} karar kaydedildi",
+          "gate": "{n} kapı sonuçlandı",
+          "file": "{n} dosya eklendi",
+          "statusChange": "{n} durum değişti",
+          "comment": "{n} yorum yazıldı"
+        },
+        "short": {
+          "workDone": "{n} iş",
+          "meeting": "{n} toplantı",
+          "decision": "{n} karar",
+          "gate": "{n} kapı",
+          "file": "{n} dosya",
+          "statusChange": "{n} durum",
+          "comment": "{n} yorum"
+        },
+        "line": {
+          "closedBy": "{actor}, {title} işini kapattı",
+          "closed": "{title} kapandı",
+          "doneBy": "{actor}, {title} görevini tamamladı",
+          "done": "{title} tamamlandı",
+          "meetingHeld": "{title} yapıldı",
+          "meetingPlanned": "{title} planlandı",
+          "decision": "Karar: {title}",
+          "gatePassed": "{title} kapısı geçildi",
+          "gateFailed": "{title} kapısı kaldı",
+          "gateWaived": "{title} kapısından feragat edildi",
+          "fileAdded": "{title} kütüphaneye eklendi",
+          "fileBound": "{title} işe bağlandı",
+          "created": "{title} açıldı",
+          "waivedBy": "{actor}, {title} görevinden feragat etti",
+          "waived": "{title} için feragat edildi",
+          "moved": "{title} durumu değişti ({detail})",
+          "commentBy": "{actor}: {text}",
+          "comment": "{text}"
+        }
+      },
+      "preset": {
+        "last7": "Son 7 gün",
+        "last14": "Son 14 gün",
+        "last30": "Son 30 gün",
+        "thisWeek": "Bu hafta",
+        "lastWeek": "Geçen hafta",
+        "thisMonth": "Bu ay",
+        "custom": "Özel"
+      },
+      "kind": {
+        "workDone": "Yapılan iş",
+        "statusChange": "Durum",
+        "comment": "Yorum",
+        "file": "Dosya",
+        "meeting": "Toplantı",
+        "decision": "Karar",
+        "gate": "Kapı"
+      },
+      "note": {
+        "closed": "Kapandı",
+        "created": "Oluşturuldu",
+        "transition": "Durum değişti",
+        "added": "Kütüphaneye eklendi",
+        "bound": "İşe bağlandı",
+        "held": "Yapıldı",
+        "scheduled": "Planlandı",
+        "decided": "Kaydedildi",
+        "passed": "Geçti",
+        "failed": "Kaldı",
+        "waived": "Feragat",
+        "done": "Tamamlandı"
+      }
+    },
     "statusPack": {
       "title": "Durum",
       "hint": "Belge → WBS → iş → kanıt. Gecikme, sapma, eksik onay ve bağsız yapraklar sponsor özetidir.",
@@ -4821,6 +4914,19 @@
         "subcontract": "Taşeron",
         "other": "Diğer"
       }
+    },
+    "standing": {
+      "title": "İlerleme",
+      "lead": "Proje {status}, yüzde {percent}. {health}. {when}. {gate}.",
+      "percent": "Yüzde",
+      "health": "Sağlık",
+      "calendar": "Takvim",
+      "gate": "Sıradaki kapı",
+      "noGate": "Açık kapı yok",
+      "weekTitle": "Son 7 gün",
+      "openStatus": "Durumda aç",
+      "openTitle": "Açık kalanlar",
+      "openEmpty": "Açık kalem yok."
     },
     "progress": {
       "title": "Hakediş",
@@ -7870,7 +7976,12 @@
         "cancel": "İptal",
         "labelColumn": "Ad",
         "selectedCount": "{count} kayıt seçili",
-        "clearFilters": "Filtreleri temizle"
+        "clearFilters": "Filtreleri temizle",
+        "filterColumn": "{column} süz",
+        "sortColumn": "{column} sırala",
+        "contains": "İçerir…",
+        "apply": "Uygula",
+        "clear": "Temizle"
       }
     },
     "workspace": {
@@ -13306,6 +13417,55 @@
           "lost": "Kaybedildi"
         }
       }
+    }
+  },
+  "whatsapp": {
+    "title": "Gelen mesajlar",
+    "empty": "Henüz mesaj yok.",
+    "loadError": "Mesajlar alınamadı.",
+    "refresh": "Yenile",
+    "reply": "Cevapla",
+    "replyTitle": "Cevap",
+    "replyText": "Mesaj",
+    "send": "Gönder",
+    "cancel": "Vazgeç",
+    "windowClosed": "24 saat doldu",
+    "sent": "Gönderildi",
+    "columns": {
+      "receivedAt": "Zaman",
+      "direction": "Yön",
+      "from": "Numara",
+      "name": "Ad",
+      "text": "Mesaj",
+      "actions": ""
+    },
+    "directionIn": "Gelen",
+    "directionOut": "Giden",
+    "report": "Kullanım raporu",
+    "reportTitle": "Kullanım",
+    "reportBack": "Gelen mesajlar",
+    "reportInboundHint": "Bu ay bize yazılan mesaj. Ücretsizdir.",
+    "reportOutboundHint": "Bu ay bizim yazdığımız cevap.",
+    "reportDelivered": "Karşıya ulaşan",
+    "reportDeliveredUnit": "mesaj",
+    "reportDeliveredHint": "Meta, bize gelen mesajı saymaz. Bu sayı, karşıya ulaşan cevaptır.",
+    "reportNone": "Bu ay ulaşan mesaj yok",
+    "reportPeople": "Kişiler",
+    "reportCategory": "Sınıf",
+    "reportClasses": "Sınıflar",
+    "reportDays": "Günler",
+    "reportColDelivered": "İletilen",
+    "reportColFree": "Ücretsiz",
+    "reportColBillable": "Ücretli",
+    "reportColRate": "Birim",
+    "reportColAmount": "Tutar",
+    "reportColDay": "Gün",
+    "category": {
+      "SERVICE": "Hizmet",
+      "FREE_CUSTOMER_SERVICE": "Ücretsiz hizmet",
+      "UTILITY": "Yardımcı",
+      "MARKETING": "Pazarlama",
+      "AUTHENTICATION": "Kimlik doğrulama"
     }
   }
 }

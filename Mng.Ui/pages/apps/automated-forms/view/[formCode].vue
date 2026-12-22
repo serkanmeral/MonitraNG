@@ -60,6 +60,8 @@ import AfSlipTutanakChip from '@/components/apps/automated-forms/AfSlipTutanakCh
 import AfPaymentDialog from '@/components/apps/automated-forms/AfPaymentDialog.vue';
 import { REPORTING_EMBED_SHARE_PATH } from '@/utils/reportingShareLink';
 import { formatTrDisplayDate } from '@/utils/trDisplayDate';
+import { afChromeLabel, afChromeTone, type AfEmbeddedChrome } from '@/composables/useAfEmbeddedChrome';
+import { grcDurumLabel } from '@/composables/useGrcIc';
 
 const { getFieldLabel, getOptionLabel, getConfigText } = useFieldLabel();
 const { canCreate, canUpdate, canDelete, canExport } = usePagePermissions();
@@ -67,7 +69,37 @@ const { canCreate, canUpdate, canDelete, canExport } = usePagePermissions();
 // Get i18n instance for legacy mode
 const nuxtApp = useNuxtApp();
 const i18n = nuxtApp.vueApp.config.globalProperties.$i18n;
+const embeddedChrome = inject<Ref<AfEmbeddedChrome> | null>('afEmbeddedChrome', null);
+
+function chromeMessage(locale: string, key: string): string | null {
+  const bag = i18n as {
+    messages?: Record<string, unknown> | { value?: Record<string, unknown> };
+    getLocaleMessage?: (code: string) => unknown;
+    global?: { messages?: Record<string, unknown> | { value?: Record<string, unknown> }; getLocaleMessage?: (code: string) => unknown };
+  };
+  const messages = (bag?.messages && 'value' in bag.messages ? bag.messages.value : bag?.messages)
+    || (bag?.global?.messages && 'value' in bag.global.messages ? bag.global.messages.value : bag?.global?.messages);
+  const root = (messages && typeof messages === 'object' ? (messages as Record<string, unknown>)[locale] : null)
+    || bag?.getLocaleMessage?.(locale)
+    || bag?.global?.getLocaleMessage?.(locale);
+  if (!root || typeof root !== 'object') return null;
+  let current: unknown = root;
+  for (const part of key.split('.')) {
+    if (!current || typeof current !== 'object') return null;
+    current = (current as Record<string, unknown>)[part];
+  }
+  return typeof current === 'string' ? current : null;
+}
+
 const t = (key: string, params?: any) => {
+  const locale = embeddedChrome?.value?.locale;
+  if (locale) {
+    const localized = chromeMessage(locale, key);
+    if (localized) {
+      if (!params || typeof params !== 'object') return localized;
+      return localized.replace(/\{(\w+)\}/g, (_match, name: string) => String(params[name] ?? `{${name}}`));
+    }
+  }
   if (i18n && i18n.t) {
     return i18n.t(key, params);
   }
@@ -91,6 +123,11 @@ const formCode = computed(() => embeddedFormCode?.value || (route.params.formCod
 // Form metadata
 const form = ref<any>(null);
 const dataset = ref<any>(null);
+const cardsHidden = computed(() => Boolean(form.value?.listConfig?.hideCards || embeddedChrome?.value?.hideCards));
+const chromeCloseInsteadOfDelete = computed(() => Boolean(embeddedChrome?.value?.closeInsteadOfDelete));
+const chromeHideDelete = computed(() => Boolean(embeddedChrome?.value?.hideDelete || chromeCloseInsteadOfDelete.value));
+const chromeHideCreate = computed(() => Boolean(embeddedChrome?.value?.hideCreate));
+const chromeHideFormInfo = computed(() => Boolean(embeddedChrome?.value?.hideFormInfo));
 
 const catalogDocumentScope = computed(() => {
   const scope = form.value?.formConfig?.documentScope;
@@ -338,7 +375,7 @@ const loadForm = async () => {
     if (!embed) await applyHubRouteQuery();
 
     const presentation = embed?.presentation || afListPresentation(loadedForm.listConfig);
-    listPresentation.value = loadedForm.listConfig?.hideCards && presentation === 'cards' ? 'table' : presentation;
+    listPresentation.value = (loadedForm.listConfig?.hideCards || embeddedChrome?.value?.hideCards) && presentation === 'cards' ? 'table' : presentation;
     mineOnly.value = typeof embed?.mine === 'boolean' ? embed.mine : mineOnlyFromRoute(loadedForm);
     await applyTeslimScope();
     const defaultSortBy = loadedForm.listConfig?.defaultSortBy;
@@ -952,6 +989,16 @@ function isOpenColumn(fieldName: string): boolean {
 }
 
 function statusChip(fieldName: string, value: any) {
+  const chromeFields = embeddedChrome?.value?.chipFields;
+  if (chromeFields?.includes(fieldName) && value != null && value !== '') {
+    const fallback = String(formatCellValue(value, fieldName) ?? '');
+    const label = afChromeLabel(fieldName, value, fallback === '-' ? grcDurumLabel(value) : fallback);
+    return {
+      color: afChromeTone(fieldName, value, label),
+      variant: 'tonal',
+      label,
+    };
+  }
   const token = form.value?.listConfig?.statusChips?.[fieldName]?.[String(value ?? '')];
   if (!token || value == null || value === '') return null;
   const outlined = String(token).endsWith('-outline');
@@ -1407,7 +1454,7 @@ function relationObjectLabel(value: unknown, displayField: string): string {
   const record = value as Record<string, unknown>;
   const direct = record[displayField];
   if (direct != null && String(direct).trim()) return String(direct).trim();
-  for (const key of ['unvan', 'ad', 'name', 'title', 'label']) {
+  for (const key of ['unvan', 'ad', 'name', 'title', 'label', 'kod', 'ozet', 'tanim']) {
     const text = record[key];
     if (text != null && String(text).trim()) return String(text).trim();
   }
@@ -1576,8 +1623,8 @@ const tableHeaders = computed(() => {
       sortable: false,
       filterable: false,
       align: 'end',
-      minWidth: '110px',
-      width: '110px',
+      minWidth: chromeCloseInsteadOfDelete.value ? '148px' : '110px',
+      width: chromeCloseInsteadOfDelete.value ? '148px' : '110px',
     });
   }
 
@@ -3046,6 +3093,61 @@ const closeDeleteDialog = () => {
   deleteDialogError.value = '';
 };
 
+const showCloseDialog = ref(false);
+const itemToClose = ref<any>(null);
+const closeDialogLoading = ref(false);
+const closeDialogError = ref('');
+
+function rowIsClosed(item: any): boolean {
+  const durum = String(rowRecord(item)?.durum || '').trim();
+  return durum === 'kapali' || durum === 'pasif';
+}
+
+function canCloseRow(item: any): boolean {
+  return chromeCloseInsteadOfDelete.value && canUpdate.value && !rowIsClosed(item);
+}
+
+function canShowDelete(item: any): boolean {
+  if (chromeHideDelete.value) return false;
+  return Boolean(canDelete.value);
+}
+
+const closeItem = (item: any) => {
+  itemToClose.value = item;
+  closeDialogError.value = '';
+  showCloseDialog.value = true;
+};
+
+const confirmClose = async () => {
+  if (!form.value || !dataset.value || !itemToClose.value) return;
+  closeDialogLoading.value = true;
+  closeDialogError.value = '';
+  try {
+    const record = rowRecord(itemToClose.value);
+    const dataId = record.__dataId;
+    const dataToSend: Record<string, unknown> = {};
+    for (const field of dataset.value.fields || []) {
+      if (record[field.name] !== undefined) dataToSend[field.name] = record[field.name];
+    }
+    dataToSend.durum = 'kapali';
+    const url = `/api/v1/data/${encodeURIComponent(form.value.datasetName)}/${encodeURIComponent(dataId)}`;
+    await fetchFromDataGateway(url, 'PUT', dataToSend);
+    showCloseDialog.value = false;
+    itemToClose.value = null;
+    await fetchDataItems();
+  } catch (error: any) {
+    closeDialogError.value = error.message || t('automated-forms.view.messages.updateError');
+  } finally {
+    closeDialogLoading.value = false;
+  }
+};
+
+const dismissCloseDialog = () => {
+  showCloseDialog.value = false;
+  itemToClose.value = null;
+  closeDialogError.value = '';
+};
+
 type AfRelationFieldConfig = {
   idField?: string;
   displayField?: string;
@@ -4263,13 +4365,13 @@ const getFormDescription = (): string => {
 <template>
   <BaseBreadcrumb v-if="!embeddedFormCode" :title="page.title" :breadcrumbs="breadcrumbs" />
   
-  <v-card elevation="10">
+  <v-card :elevation="embeddedFormCode ? 0 : 10">
     <v-card-item class="af-automated-form-list-card-item">
       <!-- Toolbar -->
       <div class="d-flex justify-space-between align-center mb-4 flex-wrap ga-3">
         <div class="d-flex ga-3 align-center">
           <v-btn
-            v-if="canCreate && !form?.listConfig?.approvalInbox && !form?.listConfig?.paymentInbox"
+            v-if="canCreate && !chromeHideCreate && !form?.listConfig?.approvalInbox && !form?.listConfig?.paymentInbox"
             color="primary"
             variant="flat"
             @click="createNewItem(embeddedPresets())"
@@ -4381,7 +4483,7 @@ const getFormDescription = (): string => {
             {{ t('automated-forms.view.presentation.mine') }}
           </v-btn>
           <v-btn-toggle
-            v-if="form && dataset && !useReportListView && (!form.listConfig?.hideCards || boardConfig)"
+            v-if="form && dataset && !useReportListView && (!cardsHidden || boardConfig)"
             v-model="listPresentation"
             mandatory
             density="compact"
@@ -4390,7 +4492,7 @@ const getFormDescription = (): string => {
             divided
           >
             <v-btn value="table" size="small">{{ t('automated-forms.view.presentation.table') }}</v-btn>
-            <v-btn v-if="!form.listConfig?.hideCards" value="cards" size="small">{{ t('automated-forms.view.presentation.cards') }}</v-btn>
+            <v-btn v-if="!cardsHidden" value="cards" size="small">{{ t('automated-forms.view.presentation.cards') }}</v-btn>
             <v-btn v-if="boardConfig" value="board" size="small">{{ t('automated-forms.view.presentation.board') }}</v-btn>
           </v-btn-toggle>
           <v-select
@@ -4457,7 +4559,7 @@ const getFormDescription = (): string => {
       </div>
       
       <!-- Form Info -->
-      <div v-if="form && dataset" class="mb-4">
+      <div v-if="form && dataset && !chromeHideFormInfo" class="mb-4">
         <v-alert type="info" variant="tonal" density="compact" class="mb-4">
           <div class="d-flex align-center ga-2">
             <FileCodeIcon size="18" />
@@ -5017,7 +5119,13 @@ const getFormDescription = (): string => {
                     @click="editItem(item)"
                   />
                   <v-list-item
-                    v-if="canDelete"
+                    v-if="canCloseRow(item)"
+                    title="Kapat"
+                    prepend-icon="mdi-archive-outline"
+                    @click="closeItem(item)"
+                  />
+                  <v-list-item
+                    v-if="canShowDelete(item)"
                     title="Sil"
                     prepend-icon="mdi-trash-can-outline"
                     base-color="error"
@@ -5049,7 +5157,17 @@ const getFormDescription = (): string => {
               <EditIcon size="18" />
             </v-btn>
             <v-btn
-              v-if="!form?.formConfig?.tutanak && canDelete"
+              v-if="canCloseRow(item)"
+              size="small"
+              variant="tonal"
+              color="secondary"
+              class="text-none"
+              @click="closeItem(item)"
+            >
+              Kapat
+            </v-btn>
+            <v-btn
+              v-if="!form?.formConfig?.tutanak && canShowDelete(item)"
               icon
               size="small"
               variant="text"
@@ -5491,6 +5609,50 @@ const getFormDescription = (): string => {
           @click="actionDialog && runDataAction(actionDialog)"
         >
           {{ t('automated-forms.view.buttons.dataActionRun') }}
+        </v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
+
+  <v-dialog v-model="showCloseDialog" max-width="500px">
+    <v-card>
+      <v-card-title class="pa-4 bg-secondary text-white">
+        Kapat
+      </v-card-title>
+      <v-card-text class="pa-6">
+        <v-alert
+          v-if="closeDialogError"
+          type="error"
+          variant="tonal"
+          density="compact"
+          class="mb-4"
+          closable
+          @click:close="closeDialogError = ''"
+        >
+          {{ closeDialogError }}
+        </v-alert>
+        <p v-if="!closeDialogError" class="text-subtitle-1">
+          Bu satır kapatılır. Kod değişmez; eski kayıtlar aynı kodu okumaya devam eder.
+        </p>
+      </v-card-text>
+      <v-card-actions class="pa-4">
+        <v-spacer />
+        <v-btn
+          color="default"
+          variant="outlined"
+          @click="dismissCloseDialog"
+          :disabled="closeDialogLoading"
+        >
+          İptal
+        </v-btn>
+        <v-btn
+          v-if="!closeDialogError"
+          color="secondary"
+          variant="flat"
+          @click="confirmClose"
+          :loading="closeDialogLoading"
+        >
+          Kapat
         </v-btn>
       </v-card-actions>
     </v-card>

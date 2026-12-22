@@ -1,0 +1,188 @@
+[
+  {
+    "name": "grc_kontrol_turleri",
+    "description": "Kontrol türü. Önleyici, tespit edici veya düzeltici.",
+    "forceSchema": true,
+    "logging": "self",
+    "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_kod", "fields": { "kod": 1 }, "unique": true }
+    ],
+    "permissions": {
+      "read": { "groups": ["admins", "Yonetim", "GRC Uyum"] },
+      "create": { "groups": ["admins", "Yonetim", "GRC Uyum"] },
+      "update": { "groups": ["admins", "Yonetim", "GRC Uyum"] },
+      "delete": { "groups": ["admins", "Yonetim"] }
+    },
+    "fields": [
+      { "fieldType": "text", "name": "kod", "title": "Kod", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 40 } },
+      { "fieldType": "text", "name": "ad", "title": "Ad", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 80 } },
+      { "fieldType": "number", "name": "sira", "title": "Sıra", "mandatory": true, "unique": false, "isArray": false, "defaultValue": 0 },
+      {
+        "fieldType": "select",
+        "name": "durum",
+        "title": "Durum",
+        "mandatory": true,
+        "unique": false,
+        "isArray": false,
+        "defaultValue": "acik",
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "acik", "label": "Açık" },
+          { "value": "kapali", "label": "Kapalı" }
+        ] } }
+      }
+    ],
+    "validations": [],
+    "queries": []
+  },
+  {
+    "name": "grc_kontrol_sikliklari",
+    "description": "Kontrolün ne sıklıkla uygulandığı.",
+    "forceSchema": true,
+    "logging": "self",
+    "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_kod", "fields": { "kod": 1 }, "unique": true }
+    ],
+    "permissions": {
+      "read": { "groups": ["admins", "Yonetim", "GRC Uyum"] },
+      "create": { "groups": ["admins", "Yonetim", "GRC Uyum"] },
+      "update": { "groups": ["admins", "Yonetim", "GRC Uyum"] },
+      "delete": { "groups": ["admins", "Yonetim"] }
+    },
+    "fields": [
+      { "fieldType": "text", "name": "kod", "title": "Kod", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 40 } },
+      { "fieldType": "text", "name": "ad", "title": "Ad", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 80 } },
+      { "fieldType": "number", "name": "sira", "title": "Sıra", "mandatory": true, "unique": false, "isArray": false, "defaultValue": 0 },
+      {
+        "fieldType": "select",
+        "name": "durum",
+        "title": "Durum",
+        "mandatory": true,
+        "unique": false,
+        "isArray": false,
+        "defaultValue": "acik",
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "acik", "label": "Açık" },
+          { "value": "kapali", "label": "Kapalı" }
+        ] } }
+      }
+    ],
+    "validations": [],
+    "queries": []
+  },
+  {
+    "name": "grc_surecler",
+    "description": "GRC süreç kaydı. Doküman DI klasöründedir. Çizim sonraki fazdadır.",
+    "forceSchema": true,
+    "logging": "self",
+    "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_kod", "fields": { "kod": 1 }, "unique": true },
+      { "name": "idx_durum", "fields": { "durum": 1 } }
+    ],
+    "permissions": {
+      "read": { "groups": ["admins", "Yonetim", "GRC Uyum"] },
+      "create": { "groups": ["admins", "Yonetim", "GRC Uyum"] },
+      "update": { "groups": ["admins", "Yonetim", "GRC Uyum"] },
+      "delete": { "groups": ["admins", "Yonetim"] }
+    },
+    "fields": [
+      {
+        "fieldType": "incremental",
+        "name": "kod",
+        "title": "Kod",
+        "mandatory": true,
+        "unique": true,
+        "isArray": false,
+        "incrementalOptions": { "format": "SRC-{0:D4}", "startValue": 1, "incrementStep": 1 }
+      },
+      { "fieldType": "text", "name": "ad", "title": "Ad", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 160 } },
+      { "fieldType": "text", "name": "ozet", "title": "Özet", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 500 } },
+      { "fieldType": "persons", "name": "sahipId", "title": "Sahip", "mandatory": false, "unique": false, "isArray": false },
+      { "fieldType": "text", "name": "birim", "title": "Birim", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 120 } },
+      { "fieldType": "relation", "name": "ustSurecId", "title": "Üst süreç", "mandatory": false, "unique": false, "isArray": false, "relationDataset": "grc_surecler" },
+      { "fieldType": "relation", "name": "etkilenenSurecIds", "title": "Etkilenen süreçler", "mandatory": false, "unique": false, "isArray": true, "relationDataset": "grc_surecler" },
+      { "fieldType": "text", "name": "dokumanIds", "title": "Dokümanlar", "mandatory": false, "unique": false, "isArray": true, "validation": { "maxLength": 80 } },
+      {
+        "fieldType": "select",
+        "name": "durum",
+        "title": "Durum",
+        "mandatory": true,
+        "unique": false,
+        "isArray": false,
+        "defaultValue": "taslak",
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "taslak", "label": "Taslak" },
+          { "value": "yayinda", "label": "Yayında" },
+          { "value": "arsiv", "label": "Arşiv" }
+        ] } }
+      }
+    ],
+    "validations": [],
+    "queries": []
+  },
+  {
+    "name": "grc_kontroller",
+    "description": "Sürece bağlı kontrol. Risk bağı GRC-3'tedir.",
+    "forceSchema": true,
+    "logging": "self",
+    "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_kod", "fields": { "kod": 1 }, "unique": true },
+      { "name": "idx_surecId", "fields": { "surecId": 1 } }
+    ],
+    "permissions": {
+      "read": { "groups": ["admins", "Yonetim", "GRC Uyum"] },
+      "create": { "groups": ["admins", "Yonetim", "GRC Uyum"] },
+      "update": { "groups": ["admins", "Yonetim", "GRC Uyum"] },
+      "delete": { "groups": ["admins", "Yonetim"] }
+    },
+    "fields": [
+      {
+        "fieldType": "incremental",
+        "name": "kod",
+        "title": "Kod",
+        "mandatory": true,
+        "unique": true,
+        "isArray": false,
+        "incrementalOptions": { "format": "KNT-{0:D4}", "startValue": 1, "incrementStep": 1 }
+      },
+      { "fieldType": "text", "name": "ad", "title": "Ad", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 160 } },
+      { "fieldType": "text", "name": "aciklama", "title": "Açıklama", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 8000 } },
+      { "fieldType": "relation", "name": "surecId", "title": "Süreç", "mandatory": true, "unique": false, "isArray": false, "relationDataset": "grc_surecler" },
+      { "fieldType": "relation", "name": "turId", "title": "Tür", "mandatory": false, "unique": false, "isArray": false, "relationDataset": "grc_kontrol_turleri" },
+      { "fieldType": "relation", "name": "siklikId", "title": "Sıklık", "mandatory": false, "unique": false, "isArray": false, "relationDataset": "grc_kontrol_sikliklari" },
+      { "fieldType": "persons", "name": "sahipId", "title": "Sahip", "mandatory": false, "unique": false, "isArray": false },
+      {
+        "fieldType": "select",
+        "name": "seviye",
+        "title": "Seviye",
+        "mandatory": true,
+        "unique": false,
+        "isArray": false,
+        "defaultValue": "birinci",
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "birinci", "label": "Birinci seviye" },
+          { "value": "ikinci", "label": "İkinci seviye" }
+        ] } }
+      },
+      {
+        "fieldType": "select",
+        "name": "durum",
+        "title": "Durum",
+        "mandatory": true,
+        "unique": false,
+        "isArray": false,
+        "defaultValue": "taslak",
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "taslak", "label": "Taslak" },
+          { "value": "yayinda", "label": "Yayında" },
+          { "value": "arsiv", "label": "Arşiv" }
+        ] } }
+      }
+    ],
+    "validations": [],
+    "queries": []
+  }
+]

@@ -1,0 +1,205 @@
+[
+  {
+    "name": "grc_ic_risk_seviyeleri",
+    "description": "İç kontrol risk seviyesi. Skor ağırlığı burada durur.",
+    "forceSchema": true,
+    "logging": "self",
+    "publish_mode": "none",
+    "indexList": [{ "name": "idx_kod", "fields": { "kod": 1 }, "unique": true }],
+    "permissions": {
+      "read": { "groups": ["admins", "Yonetim", "GRC İç Kontrol"] },
+      "create": { "groups": ["admins", "Yonetim", "GRC İç Kontrol"] },
+      "update": { "groups": ["admins", "Yonetim", "GRC İç Kontrol"] },
+      "delete": { "groups": ["admins", "Yonetim"] }
+    },
+    "fields": [
+      { "fieldType": "text", "name": "kod", "title": "Kod", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 40 } },
+      { "fieldType": "text", "name": "ad", "title": "Ad", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 80 } },
+      { "fieldType": "number", "name": "agirlik", "title": "Ağırlık", "mandatory": true, "unique": false, "isArray": false, "defaultValue": 1, "validation": { "min": 0 } },
+      { "fieldType": "number", "name": "sira", "title": "Sıra", "mandatory": true, "unique": false, "isArray": false, "defaultValue": 0 },
+      {
+        "fieldType": "select", "name": "durum", "title": "Durum", "mandatory": true, "unique": false, "isArray": false, "defaultValue": "acik",
+        "options": { "lookup": { "source": "static", "staticItems": [{ "value": "acik", "label": "Açık" }, { "value": "kapali", "label": "Kapalı" }] } }
+      }
+    ],
+    "validations": [],
+    "queries": []
+  },
+  {
+    "name": "grc_ic_konular",
+    "description": "İç kontrol bulgu konusu.",
+    "forceSchema": true,
+    "logging": "self",
+    "publish_mode": "none",
+    "indexList": [{ "name": "idx_kod", "fields": { "kod": 1 }, "unique": true }],
+    "permissions": {
+      "read": { "groups": ["admins", "Yonetim", "GRC İç Kontrol"] },
+      "create": { "groups": ["admins", "Yonetim", "GRC İç Kontrol"] },
+      "update": { "groups": ["admins", "Yonetim", "GRC İç Kontrol"] },
+      "delete": { "groups": ["admins", "Yonetim"] }
+    },
+    "fields": [
+      { "fieldType": "text", "name": "kod", "title": "Kod", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 40 } },
+      { "fieldType": "text", "name": "ad", "title": "Ad", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 80 } },
+      { "fieldType": "number", "name": "sira", "title": "Sıra", "mandatory": true, "unique": false, "isArray": false, "defaultValue": 0 },
+      {
+        "fieldType": "select", "name": "durum", "title": "Durum", "mandatory": true, "unique": false, "isArray": false, "defaultValue": "acik",
+        "options": { "lookup": { "source": "static", "staticItems": [{ "value": "acik", "label": "Açık" }, { "value": "kapali", "label": "Kapalı" }] } }
+      }
+    ],
+    "validations": [],
+    "queries": []
+  },
+  {
+    "name": "grc_ic_bulgu_durumlari",
+    "description": "Bulgu durumu aksiyonlardan türer. Elle yazılmaz.",
+    "forceSchema": true,
+    "logging": "self",
+    "publish_mode": "none",
+    "indexList": [{ "name": "idx_kod", "fields": { "kod": 1 }, "unique": true }],
+    "permissions": {
+      "read": { "groups": ["admins", "Yonetim", "GRC İç Kontrol", "Abt Calisan"] },
+      "create": { "groups": ["admins", "Yonetim", "GRC İç Kontrol"] },
+      "update": { "groups": ["admins", "Yonetim", "GRC İç Kontrol"] },
+      "delete": { "groups": ["admins", "Yonetim"] }
+    },
+    "fields": [
+      { "fieldType": "text", "name": "kod", "title": "Kod", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 40 } },
+      { "fieldType": "text", "name": "ad", "title": "Ad", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 80 } },
+      { "fieldType": "number", "name": "sira", "title": "Sıra", "mandatory": true, "unique": false, "isArray": false, "defaultValue": 0 },
+      {
+        "fieldType": "select", "name": "durum", "title": "Durum", "mandatory": true, "unique": false, "isArray": false, "defaultValue": "acik",
+        "options": { "lookup": { "source": "static", "staticItems": [{ "value": "acik", "label": "Açık" }, { "value": "kapali", "label": "Kapalı" }] } }
+      }
+    ],
+    "validations": [],
+    "queries": []
+  },
+  {
+    "name": "grc_ic_aksiyon_durumlari",
+    "description": "Aksiyon durumu. Kapanış talebi onay bekler.",
+    "forceSchema": true,
+    "logging": "self",
+    "publish_mode": "none",
+    "indexList": [{ "name": "idx_kod", "fields": { "kod": 1 }, "unique": true }],
+    "permissions": {
+      "read": { "groups": ["admins", "Yonetim", "GRC İç Kontrol", "Abt Calisan"] },
+      "create": { "groups": ["admins", "Yonetim", "GRC İç Kontrol"] },
+      "update": { "groups": ["admins", "Yonetim", "GRC İç Kontrol"] },
+      "delete": { "groups": ["admins", "Yonetim"] }
+    },
+    "fields": [
+      { "fieldType": "text", "name": "kod", "title": "Kod", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 40 } },
+      { "fieldType": "text", "name": "ad", "title": "Ad", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 80 } },
+      { "fieldType": "number", "name": "sira", "title": "Sıra", "mandatory": true, "unique": false, "isArray": false, "defaultValue": 0 },
+      {
+        "fieldType": "select", "name": "durum", "title": "Durum", "mandatory": true, "unique": false, "isArray": false, "defaultValue": "acik",
+        "options": { "lookup": { "source": "static", "staticItems": [{ "value": "acik", "label": "Açık" }, { "value": "kapali", "label": "Kapalı" }] } }
+      }
+    ],
+    "validations": [],
+    "queries": []
+  },
+  {
+    "name": "grc_ic_bildirim_ayarlari",
+    "description": "İç kontrol hatırlatma günleri. Tek satırdır.",
+    "forceSchema": true,
+    "logging": "self",
+    "publish_mode": "none",
+    "indexList": [{ "name": "idx_tekil", "fields": { "tekil": 1 }, "unique": true }],
+    "permissions": {
+      "read": { "groups": ["admins", "Yonetim", "GRC İç Kontrol"] },
+      "create": { "groups": ["admins", "Yonetim", "GRC İç Kontrol"] },
+      "update": { "groups": ["admins", "Yonetim", "GRC İç Kontrol"] },
+      "delete": { "groups": ["admins", "Yonetim"] }
+    },
+    "fields": [
+      { "fieldType": "text", "name": "tekil", "title": "Tekil", "mandatory": true, "unique": true, "isArray": false, "validation": { "maxLength": 40 } },
+      { "fieldType": "number", "name": "yaklasanGun1", "title": "İlk yaklaşan gün", "mandatory": true, "unique": false, "isArray": false, "defaultValue": 7 },
+      { "fieldType": "number", "name": "yaklasanGun2", "title": "İkinci yaklaşan gün", "mandatory": true, "unique": false, "isArray": false, "defaultValue": 1 },
+      { "fieldType": "bool", "name": "hedefGunu", "title": "Hedef günü bildir", "mandatory": true, "unique": false, "isArray": false, "defaultValue": true },
+      { "fieldType": "bool", "name": "gecikmeErtesiGun", "title": "Gecikmede ertesi gün", "mandatory": true, "unique": false, "isArray": false, "defaultValue": true },
+      { "fieldType": "bool", "name": "gecikmeHaftalik", "title": "Gecikmede haftalık", "mandatory": true, "unique": false, "isArray": false, "defaultValue": true }
+    ],
+    "validations": [],
+    "queries": []
+  },
+  {
+    "name": "grc_ic_bulgular",
+    "description": "İç kontrol bulgusu. Durum aksiyonlardan türer. Gecikme ayrı bayraktır.",
+    "forceSchema": true,
+    "logging": "self",
+    "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_kod", "fields": { "kod": 1 }, "unique": true },
+      { "name": "idx_sahipId", "fields": { "sahipId": 1 } },
+      { "name": "idx_durumId", "fields": { "durumId": 1 } }
+    ],
+    "permissions": {
+      "read": { "groups": ["admins", "Yonetim", "GRC İç Kontrol", "Abt Calisan"] },
+      "create": { "groups": ["admins", "Yonetim", "GRC İç Kontrol"] },
+      "update": { "groups": ["admins", "Yonetim", "GRC İç Kontrol", "Abt Calisan"] },
+      "delete": { "groups": ["admins", "Yonetim"] }
+    },
+    "fields": [
+      {
+        "fieldType": "incremental", "name": "kod", "title": "Kod", "mandatory": true, "unique": true, "isArray": false,
+        "incrementalOptions": { "format": "ICK-{0:D4}", "startValue": 1, "incrementStep": 1 }
+      },
+      { "fieldType": "text", "name": "ozet", "title": "Özet", "mandatory": true, "unique": false, "isArray": false, "validation": { "maxLength": 200 } },
+      { "fieldType": "text", "name": "aciklama", "title": "Açıklama", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 2000 } },
+      { "fieldType": "persons", "name": "sahipId", "title": "Sahip", "mandatory": false, "unique": false, "isArray": false },
+      { "fieldType": "text", "name": "birim", "title": "Birim", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 120 } },
+      { "fieldType": "relation", "name": "konuId", "title": "Konu", "mandatory": false, "unique": false, "isArray": false, "relationDataset": "grc_ic_konular" },
+      { "fieldType": "relation", "name": "riskSeviyeId", "title": "Risk seviyesi", "mandatory": false, "unique": false, "isArray": false, "relationDataset": "grc_ic_risk_seviyeleri" },
+      { "fieldType": "relation", "name": "surecId", "title": "Süreç", "mandatory": false, "unique": false, "isArray": false, "relationDataset": "grc_surecler" },
+      { "fieldType": "relation", "name": "kontrolId", "title": "Kontrol", "mandatory": false, "unique": false, "isArray": false, "relationDataset": "grc_kontroller" },
+      { "fieldType": "relation", "name": "durumId", "title": "Durum", "mandatory": false, "unique": false, "isArray": false, "relationDataset": "grc_ic_bulgu_durumlari" },
+      { "fieldType": "bool", "name": "gecikmeli", "title": "Gecikmeli", "mandatory": false, "unique": false, "isArray": false, "defaultValue": false },
+      { "fieldType": "persons", "name": "bildirimKisiIds", "title": "Ek bildirim kişileri", "mandatory": false, "unique": false, "isArray": true },
+      { "fieldType": "personGroups", "name": "bildirimGruplari", "title": "Ek bildirim grupları", "mandatory": false, "unique": false, "isArray": true }
+    ],
+    "validations": [],
+    "queries": []
+  },
+  {
+    "name": "grc_ic_aksiyonlar",
+    "description": "İç kontrol aksiyonu. Kapanış talep, kanıt ve onay ile olur.",
+    "forceSchema": true,
+    "logging": "self",
+    "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_kod", "fields": { "kod": 1 }, "unique": true },
+      { "name": "idx_bulguId", "fields": { "bulguId": 1 } },
+      { "name": "idx_sorumluId", "fields": { "sorumluId": 1 } },
+      { "name": "idx_hedefTarih", "fields": { "hedefTarih": 1 } }
+    ],
+    "permissions": {
+      "read": { "groups": ["admins", "Yonetim", "GRC İç Kontrol", "Abt Calisan"] },
+      "create": { "groups": ["admins", "Yonetim", "GRC İç Kontrol"] },
+      "update": { "groups": ["admins", "Yonetim", "GRC İç Kontrol", "Abt Calisan"] },
+      "delete": { "groups": ["admins", "Yonetim"] }
+    },
+    "fields": [
+      {
+        "fieldType": "incremental", "name": "kod", "title": "Kod", "mandatory": true, "unique": true, "isArray": false,
+        "incrementalOptions": { "format": "ICKA-{0:D4}", "startValue": 1, "incrementStep": 1 }
+      },
+      { "fieldType": "relation", "name": "bulguId", "title": "Bulgu", "mandatory": true, "unique": false, "isArray": false, "relationDataset": "grc_ic_bulgular" },
+      { "fieldType": "text", "name": "aciklama", "title": "Açıklama", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 2000 } },
+      { "fieldType": "persons", "name": "sorumluId", "title": "Sorumlu", "mandatory": false, "unique": false, "isArray": false },
+      { "fieldType": "text", "name": "birim", "title": "Birim", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 120 } },
+      { "fieldType": "datetime", "name": "hedefTarih", "title": "Hedef tarih", "mandatory": false, "unique": false, "isArray": false, "datetimeOptions": { "showTime": false } },
+      { "fieldType": "relation", "name": "durumId", "title": "Durum", "mandatory": false, "unique": false, "isArray": false, "relationDataset": "grc_ic_aksiyon_durumlari" },
+      { "fieldType": "bool", "name": "gecikmeli", "title": "Gecikmeli", "mandatory": false, "unique": false, "isArray": false, "defaultValue": false },
+      { "fieldType": "text", "name": "gecikmeGerekce", "title": "Gecikme gerekçesi", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 500 } },
+      { "fieldType": "text", "name": "kapanisNotu", "title": "Kapanış notu", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 1000 } },
+      { "fieldType": "text", "name": "redGerekce", "title": "Red gerekçesi", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 500 } },
+      { "fieldType": "text", "name": "kanitIds", "title": "Kanıtlar", "mandatory": false, "unique": false, "isArray": true, "validation": { "maxLength": 80 } },
+      { "fieldType": "datetime", "name": "kapanisTarihi", "title": "Kapanış tarihi", "mandatory": false, "unique": false, "isArray": false },
+      { "fieldType": "text", "name": "sonHatirlatma", "title": "Son hatırlatma", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 40 } }
+    ],
+    "validations": [],
+    "queries": []
+  }
+]

@@ -1,0 +1,77 @@
+.grc-table .v-table__wrapper > table > thead > tr > th {
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: rgba(var(--v-theme-on-surface), 0.62);
+  background: rgba(var(--v-theme-primary), 0.06);
+  white-space: nowrap;
+}
+
+.grc-table .v-table__wrapper > table > tbody > tr:nth-child(even) > td {
+  background: rgba(var(--v-theme-on-surface), 0.02);
+}
+
+.grc-table .v-table__wrapper > table > tbody > tr:hover > td {
+  background: rgba(var(--v-theme-primary), 0.06);
+}
+
+.grc-table .v-table__wrapper > table > tbody > td {
+  vertical-align: middle;
+}
+
+.grc-data-table thead th,
+.grc-defs .v-data-table thead th,
+.grc-af .v-data-table thead th {
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: rgba(var(--v-theme-on-surface), 0.62);
+  background: rgba(var(--v-theme-primary), 0.06);
+}
+
+.grc-data-table tbody tr:nth-child(even) td,
+.grc-defs .v-data-table tbody tr:nth-child(even) td,
+.grc-af .v-data-table tbody tr:nth-child(even) td {
+  background: rgba(var(--v-theme-on-surface), 0.02);
+}
+
+.grc-data-table tbody tr {
+  cursor: pointer;
+}
+
+.grc-data-table tbody tr:hover td {
+  background: rgba(var(--v-theme-primary), 0.06);
+}
+
+.grc-data-table thead th {
+  white-space: nowrap;
+}
+
+.grc-flow-canvas {
+  height: 560px;
+  min-height: 460px;
+}
+
+.grc-tree-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+
+.grc-tree-spacer {
+  display: inline-block;
+  width: 28px;
+  flex: 0 0 28px;
+}
+
+.grc-tree-row--context td {
+  opacity: 0.72;
+}

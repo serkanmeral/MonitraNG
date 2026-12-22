@@ -1,0 +1,96 @@
+{
+  "grc_id_denetimler": [
+    { "kod": "2026-plan", "ad": "2026 İç Denetim Planı", "yil": 2026, "aciklama": "Demo denetim dönemi.", "durum": "acik" }
+  ],
+  "grc_id_risk_seviyeleri": [
+    { "kod": "dusuk", "ad": "Düşük", "agirlik": 1, "sira": 1, "durum": "acik" },
+    { "kod": "orta", "ad": "Orta", "agirlik": 2, "sira": 2, "durum": "acik" },
+    { "kod": "yuksek", "ad": "Yüksek", "agirlik": 3, "sira": 3, "durum": "acik" },
+    { "kod": "kritik", "ad": "Kritik", "agirlik": 5, "sira": 4, "durum": "acik" }
+  ],
+  "grc_id_risk_aciklamalari": [
+    { "kod": "yetki", "ad": "Yetki boşluğu", "metin": "Görev ayrılığı veya yetki tanımı eksik.", "sira": 1, "durum": "acik" },
+    { "kod": "kayit", "ad": "Kayıt eksik", "metin": "İşlem izi veya kanıt tutulmuyor.", "sira": 2, "durum": "acik" }
+  ],
+  "grc_id_oneriler": [
+    { "kod": "kural", "ad": "Kural yaz", "metin": "Kontrol kuralını sisteme yazın ve izleyin.", "sira": 1, "durum": "acik" },
+    { "kod": "egitim", "ad": "Eğitim ver", "metin": "İlgili birime kısa uygulama eğitimi verin.", "sira": 2, "durum": "acik" }
+  ],
+  "grc_id_bulgu_gruplari": [
+    { "kod": "operasyon", "ad": "Operasyon", "sira": 1, "durum": "acik" },
+    { "kod": "bt", "ad": "BT", "sira": 2, "durum": "acik" },
+    { "kod": "uyum", "ad": "Uyum", "sira": 3, "durum": "acik" },
+    { "kod": "finans", "ad": "Finans", "sira": 4, "durum": "acik" }
+  ],
+  "grc_id_bulgu_durumlari": [
+    { "kod": "acik", "ad": "Açık", "sira": 1, "durum": "acik" },
+    { "kod": "kismen", "ad": "Kısmen Kapalı", "sira": 2, "durum": "acik" },
+    { "kod": "kapali", "ad": "Kapalı", "sira": 3, "durum": "acik" }
+  ],
+  "grc_id_aksiyon_durumlari": [
+    { "kod": "acik", "ad": "Açık", "sira": 1, "durum": "acik" },
+    { "kod": "talep", "ad": "Kapanış talebi", "sira": 2, "durum": "acik" },
+    { "kod": "kapali", "ad": "Kapalı", "sira": 3, "durum": "acik" }
+  ],
+  "grc_id_bildirim_ayarlari": [
+    {
+      "tekil": "varsayilan",
+      "yaklasanGun1": 7,
+      "yaklasanGun2": 1,
+      "hedefGunu": true,
+      "gecikmeErtesiGun": true,
+      "gecikmeHaftalik": true
+    }
+  ],
+  "bulgular": [
+    {
+      "ozet": "Yedekleme geri yükleme denemesi yapılmamış",
+      "kriter": "Yedekler düzenli alınır ve geri yükleme denenir.",
+      "aciklama": "Demo iç denetim bulgusu.",
+      "denetimKod": "2026-plan",
+      "riskKod": "yuksek",
+      "riskAciklamaKod": "kayit",
+      "oneriKod": "kural",
+      "grupKod": "bt",
+      "surecAd": "Yedekleme",
+      "kontrolAd": "Yedek kontrolü",
+      "aksiyonlar": [
+        {
+          "aciklama": "Geri yükleme denemesini takvime bağla.",
+          "birim": "Bilgi İşlem",
+          "hedefGun": 12,
+          "durumKod": "acik",
+          "btUyum": true
+        },
+        {
+          "aciklama": "Son yedek kaydını denetçiye ilet.",
+          "birim": "Bilgi İşlem",
+          "hedefGun": -4,
+          "durumKod": "acik",
+          "btUyum": true
+        }
+      ]
+    },
+    {
+      "ozet": "Tedarikçi seçiminde görev ayrılığı yok",
+      "kriter": "Seçim ve onay ayrı kişilerde durur.",
+      "aciklama": "Demo iç denetim bulgusu.",
+      "denetimKod": "2026-plan",
+      "riskKod": "kritik",
+      "riskAciklamaKod": "yetki",
+      "oneriKod": "egitim",
+      "grupKod": "operasyon",
+      "surecAd": "Satın alma",
+      "kontrolAd": "Tedarikçi seçimi",
+      "aksiyonlar": [
+        {
+          "aciklama": "Seçim ve onay rollerini ayır.",
+          "birim": "Satın alma",
+          "hedefGun": 6,
+          "durumKod": "talep",
+          "btUyum": false
+        }
+      ]
+    }
+  ]
+}

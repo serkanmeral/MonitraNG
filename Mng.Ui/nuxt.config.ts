@@ -57,7 +57,7 @@ export default defineNuxtConfig({
     appManifest: false,
   },
   devtools: { enabled: true },
-  css: ["@/assets/css/task-manager.css", "@/assets/css/operation-core.css"],
+  css: ["@/assets/css/task-manager.css", "@/assets/css/operation-core.css", "@/assets/css/grc.css"],
   //css: ["@/assets/main.scss"], // vuetify ships precompiled css, no need to import sass
   typescript: {
     shim: false,
@@ -70,9 +70,13 @@ export default defineNuxtConfig({
       noExternal: ["vuetify"], // add the vuetify vite plugin
     },
     server: {
-      // abt.localhost:3000 is the local tenant-login host.
+      // abt.localhost is the local tenant-login host. Dev UI uses 4000 so Docker UI can keep 3000.
       allowedHosts: ['.localhost'],
     },
+  },
+  // Docker Desktop UI occupies 3000. Local npm run dev stays on 4000 unless NUXT_DEV_PORT is set.
+  devServer: {
+    port: Number(process.env.NUXT_DEV_PORT || process.env.PORT || 4000),
   },
   runtimeConfig: {
     public: {
@@ -110,6 +114,10 @@ export default defineNuxtConfig({
         `http://${ODAK_HOST}:8088`
       ).trim().replace(/\/$/, ''),
       capturePublicBase: (process.env.CAPTURE_PUBLIC_BASE || 'https://mng.ankarabt.com').trim().replace(/\/$/, ''),
+      // Filled only by local npm run dev. Leave empty in Docker/production builds.
+      devLoginDomain: (process.env.DEV_LOGIN_DOMAIN || '').trim(),
+      devLoginUsername: (process.env.DEV_LOGIN_USERNAME || '').trim(),
+      devLoginPassword: process.env.DEV_LOGIN_PASSWORD || '',
     },
     // Server-side only (private)
     serverAdminUrl: adminUrl,
