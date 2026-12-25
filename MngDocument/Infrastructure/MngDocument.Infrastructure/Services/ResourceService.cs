@@ -1076,6 +1076,7 @@ public class ResourceService : IResourceService
         if (string.IsNullOrWhiteSpace(request.Content))
             throw DocumentException.Validation("CONTENT_REQUIRED", "File content is required.", "Dosya içeriği zorunludur.");
 
+        EnsureDecodedUploadFits(request.Content, request.OriginalFileName);
         var existing = await LoadOrThrowAsync(id, ct);
         EnsureUploadedFile(existing);
 
@@ -1086,7 +1087,7 @@ public class ResourceService : IResourceService
             ? (existing.name ?? "file")
             : request.OriginalFileName.Trim();
         var mime = VisualEvidence.GuessContentType(request.Extension, originalName, request.MimeType);
-        var contentBytes = Convert.FromBase64String(request.Content.Trim());
+        var contentBytes = DecodeUpload(request.Content);
         contentBytes = await StampIfNeededAsync(contentBytes, request.Extension ?? originalName, existing.classificationTagId, ct);
 
         var newVersion = (existing.currentVersionNumber ?? 1) + 1;
@@ -1139,6 +1140,7 @@ public class ResourceService : IResourceService
         if (string.IsNullOrWhiteSpace(request.Content))
             throw DocumentException.Validation("CONTENT_REQUIRED", "File content is required.", "Dosya içeriği zorunludur.");
 
+        EnsureDecodedUploadFits(request.Content, request.OriginalFileName ?? request.Name);
         await EnsureCanOnParentAsync(request.ParentId, parentAction, ct);
         await EnsureSiblingNameFreeAsync(request.ParentId, request.Name, null, ct);
         var ancestorIds = await ResolveAncestorsForChildAsync(request.ParentId, ct);
@@ -1148,7 +1150,7 @@ public class ResourceService : IResourceService
         var tags = await ResolveTagsAsync(request.Tags, ct);
         var classificationTagId = await _tags.ResolveClassificationTagIdAsync(request.ClassificationTagId, ct);
 
-        var contentBytes = Convert.FromBase64String(request.Content.Trim());
+        var contentBytes = DecodeUpload(request.Content);
         contentBytes = await StampIfNeededAsync(contentBytes, request.Extension ?? request.OriginalFileName, classificationTagId, ct);
         var contentBase64 = Convert.ToBase64String(contentBytes);
 
@@ -2669,6 +2671,53 @@ public class ResourceService : IResourceService
             content,
             extensionOrFileName,
             new ClassificationStamp(tag.Id, tag.Name, tag.Sensitivity, ClassificationStampKeys.SchemaVersion));
+    }
+
+    private void EnsureDecodedUploadFits(string? base64, string? fileName)
+    {
+        var estimated = EstimateBase64Bytes(base64);
+        var limit = _settings.Resources.MaxUploadBytes;
+        if (limit <= 0 || estimated <= limit)
+            return;
+
+        _logger.LogWarning(
+            "Rejected upload {FileName}. Estimated {EstimatedBytes} bytes exceeds {LimitBytes}",
+            string.IsNullOrWhiteSpace(fileName) ? "(adsiz)" : fileName.Trim(),
+            estimated,
+            limit);
+        throw DocumentException.PayloadTooLarge(
+            "FILE_TOO_LARGE",
+            "The file does not fit in server memory.",
+            "Dosya sunucunun belleğine sığmadı. Daha küçük bir dosya seçin.");
+    }
+
+    private static byte[] DecodeUpload(string base64)
+    {
+        try
+        {
+            return Convert.FromBase64String(base64.Trim());
+        }
+        catch (FormatException)
+        {
+            throw DocumentException.Validation(
+                "CONTENT_INVALID",
+                "File content could not be read.",
+                "Dosya içeriği okunamadı.");
+        }
+    }
+
+    private static long EstimateBase64Bytes(string? base64)
+    {
+        if (string.IsNullOrWhiteSpace(base64))
+            return 0;
+
+        var trimmed = base64.Trim();
+        var padding = 0;
+        if (trimmed.EndsWith("==", StringComparison.Ordinal))
+            padding = 2;
+        else if (trimmed.EndsWith("=", StringComparison.Ordinal))
+            padding = 1;
+        return (long)trimmed.Length * 3 / 4 - padding;
     }
 
     private static void ValidateName(string? name)

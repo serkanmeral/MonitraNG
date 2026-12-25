@@ -37,4 +37,7 @@ public class DocumentException : Exception
 
     public static DocumentException TooManyRequests(string code, string message, string messageTr) =>
         new(code, message, messageTr, 429);
+
+    public static DocumentException PayloadTooLarge(string code, string message, string messageTr) =>
+        new(code, message, messageTr, 413);
 }

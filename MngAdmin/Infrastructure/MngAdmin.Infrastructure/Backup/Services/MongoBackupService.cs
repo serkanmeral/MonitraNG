@@ -95,21 +95,36 @@ public class MongoBackupService : IDatabaseBackupService
 
             _logger.LogInformation("mongodump completed successfully for database: {DatabaseName}", databaseName);
 
-            // Create zip archive
-            var zipStream = new MemoryStream();
-            using (var archive = new ZipArchive(zipStream, ZipArchiveMode.Create, leaveOpen: true))
+            // Zip on disk. A MemoryStream of the abt dump exceeds the admin container limit.
+            var zipPath = Path.Combine(Path.GetTempPath(), $"mng-backup-{Guid.NewGuid():N}.zip");
+            try
             {
-                var databaseDumpPath = Path.Combine(dumpPath, databaseName);
-                if (Directory.Exists(databaseDumpPath))
+                await using (var zipFile = new FileStream(zipPath, FileMode.Create, FileAccess.Write, FileShare.None))
+                using (var archive = new ZipArchive(zipFile, ZipArchiveMode.Create, leaveOpen: false))
                 {
-                    await AddDirectoryToZipAsync(archive, databaseDumpPath, databaseName, cancellationToken);
+                    var databaseDumpPath = Path.Combine(dumpPath, databaseName);
+                    if (Directory.Exists(databaseDumpPath))
+                    {
+                        await AddDirectoryToZipAsync(archive, databaseDumpPath, databaseName, cancellationToken);
+                    }
                 }
+
+                var zipLength = new FileInfo(zipPath).Length;
+                _logger.LogInformation("MongoDB backup archive created: {Size} bytes", zipLength);
+
+                return new FileStream(
+                    zipPath,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.Read,
+                    bufferSize: 81920,
+                    options: FileOptions.DeleteOnClose | FileOptions.Asynchronous);
             }
-
-            zipStream.Seek(0, SeekOrigin.Begin);
-            _logger.LogInformation("MongoDB backup archive created: {Size} bytes", zipStream.Length);
-
-            return zipStream;
+            catch
+            {
+                TryDeleteFile(zipPath);
+                throw;
+            }
         }
         finally
         {
@@ -131,6 +146,21 @@ public class MongoBackupService : IDatabaseBackupService
     public Task<Stream> CreatePostgresBackupAsync(string databaseName, string connectionString, CancellationToken cancellationToken = default)
     {
         throw new NotSupportedException("PostgreSQL backup is not supported by MongoBackupService");
+    }
+
+    private static void TryDeleteFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch
+        {
+            // Best effort. DeleteOnClose covers the success path.
+        }
     }
 
     private async Task AddDirectoryToZipAsync(ZipArchive archive, string directoryPath, string basePath, CancellationToken cancellationToken)

@@ -241,6 +241,20 @@ const refreshBackups = async () => {
   await fetchBackups()
 }
 
+const applyFullBackupResult = (result: { status?: string; errorMessage?: string | null }) => {
+  const status = String(result?.status || '')
+  if (status === 'completed') {
+    actionSuccess.value = true
+    actionMessage.value = t('domain.backup.createSuccess')
+  } else if (status === 'completed_with_errors') {
+    actionSuccess.value = false
+    actionMessage.value = t('domain.backup.createPartial')
+  } else {
+    actionSuccess.value = false
+    actionMessage.value = result?.errorMessage || t('domain.backup.createError')
+  }
+}
+
 const handleCreateBackup = async () => {
   if (!props.domainName) return
 
@@ -249,23 +263,18 @@ const handleCreateBackup = async () => {
 
   try {
     const result = await createFullBackup()
-    const status = String(result?.status || '')
-    if (status === 'completed') {
-      actionSuccess.value = true
-      actionMessage.value = t('domain.backup.createSuccess')
-    } else if (status === 'completed_with_errors') {
-      actionSuccess.value = false
-      actionMessage.value = t('domain.backup.createPartial')
-    } else {
-      actionSuccess.value = false
-      actionMessage.value = result?.errorMessage || t('domain.backup.createError')
-    }
-
+    applyFullBackupResult(result)
     await fetchBackups()
   } catch (err: any) {
-    actionSuccess.value = false
-    actionMessage.value = err.message || t('domain.backup.createError')
+    const payload = err?.data?.data || err?.data || err?.response?._data
+    if (payload && typeof payload === 'object' && payload.status) {
+      applyFullBackupResult(payload)
+    } else {
+      actionSuccess.value = false
+      actionMessage.value = err.message || t('domain.backup.createError')
+    }
     console.error('Failed to create backup:', err)
+    await fetchBackups()
   } finally {
     creatingBackup.value = false
   }

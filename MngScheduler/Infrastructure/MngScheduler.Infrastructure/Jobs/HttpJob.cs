@@ -213,6 +213,11 @@ public class HttpJob : IJob
                         errorMessage += $" - {responseBody.Substring(0, Math.Min(200, responseBody.Length))}";
                     }
                 }
+                else if (ResponseReportsPartialFailure(responseBody))
+                {
+                    status = "failed";
+                    errorMessage = "HTTP 200 completed_with_errors";
+                }
             }
             catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException)
             {
@@ -392,6 +397,31 @@ public class HttpJob : IJob
 
             throw; // Re-throw to let Quartz handle retry logic if configured
         }
+    }
+
+    private static bool ResponseReportsPartialFailure(string? responseBody)
+    {
+        if (string.IsNullOrWhiteSpace(responseBody))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(responseBody);
+            if (document.RootElement.TryGetProperty("status", out var status) &&
+                status.ValueKind == JsonValueKind.String &&
+                string.Equals(status.GetString(), "completed_with_errors", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        catch (JsonException)
+        {
+            return responseBody.Contains("\"completed_with_errors\"", StringComparison.OrdinalIgnoreCase);
+        }
+
+        return false;
     }
 
     private JobType GetJobTypeFromContext(IJobExecutionContext context)

@@ -79,6 +79,12 @@ public class ResourceSettings
     /// <summary>Markdown içeriği için izin verilen maksimum karakter (Mongo'da text alanı).</summary>
     public int MaxMarkdownContentLength { get; set; } = 1_000_000;
 
+    /// <summary>
+    /// Yüklenen dosyanın çözülmüş üst boyutu. İstek metni bellekte birkaç kez kopyalandığı için
+    /// Kestrel gövde sınırından daha düşüktür.
+    /// </summary>
+    public long MaxUploadBytes { get; set; } = 64L * 1024 * 1024;
+
     /// <summary>Tek seferde dönen ağaç/liste için üst sınır (DG sayfalama limiti).</summary>
     public int MaxTreeNodes { get; set; } = 5000;
 

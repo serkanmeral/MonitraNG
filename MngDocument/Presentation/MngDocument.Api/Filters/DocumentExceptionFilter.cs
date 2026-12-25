@@ -1,17 +1,42 @@
 using System.Net;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.Logging;
 using MngDocument.Application.Exceptions;
 
 namespace MngDocument.Api.Filters;
 
 public sealed class DocumentExceptionFilter : IExceptionFilter
 {
+    private const string FileTooLargeTr = "Dosya sunucunun belleğine sığmadı. Daha küçük bir dosya seçin.";
+
+    private readonly ILogger<DocumentExceptionFilter> _logger;
+
+    public DocumentExceptionFilter(ILogger<DocumentExceptionFilter> logger)
+    {
+        _logger = logger;
+    }
+
     public void OnException(ExceptionContext context)
     {
         if (context.Exception is DocumentException ex)
         {
+            if (ex.StatusCode >= 500)
+                Log(context, ex, ex.Code);
             context.Result = ErrorResult(ex.StatusCode, ex.Code, ex.Message, ex.MessageTr);
+            context.ExceptionHandled = true;
+            return;
+        }
+
+        if (IsPayloadTooLarge(context.Exception))
+        {
+            Log(context, context.Exception, "FILE_TOO_LARGE");
+            context.Result = ErrorResult(
+                StatusCodes.Status413PayloadTooLarge,
+                "FILE_TOO_LARGE",
+                "The file does not fit in server memory.",
+                FileTooLargeTr);
             context.ExceptionHandled = true;
             return;
         }
@@ -21,7 +46,9 @@ public sealed class DocumentExceptionFilter : IExceptionFilter
             var status = httpEx.StatusCode ?? HttpStatusCode.InternalServerError;
             var (code, messageTr) = MapDataGatewayError(httpEx.Message);
             var statusCode = status == HttpStatusCode.BadRequest ? 400 : (int)status;
-            context.Result = ErrorResult(statusCode, code, httpEx.Message, messageTr);
+            if (statusCode >= 500)
+                Log(context, httpEx, code);
+            context.Result = ErrorResult(statusCode, code, "Data gateway request failed.", messageTr);
             context.ExceptionHandled = true;
             return;
         }
@@ -29,20 +56,37 @@ public sealed class DocumentExceptionFilter : IExceptionFilter
         if (context.Exception is InvalidOperationException invalidOpEx)
         {
             var (code, message, messageTr, statusCode) = MapInvalidOperationError(invalidOpEx.Message);
+            if (statusCode >= 500)
+                Log(context, invalidOpEx, code);
             context.Result = ErrorResult(statusCode, code, message, messageTr);
             context.ExceptionHandled = true;
             return;
         }
 
-        // Yakalanmamış hatalar — istemciye anlamlı Türkçe özet (ayrıntı log'da kalır).
-        var unhandled = context.Exception;
+        var trace = Guid.NewGuid().ToString("N")[..8];
+        Log(context, context.Exception, trace);
         context.Result = ErrorResult(
             StatusCodes.Status500InternalServerError,
             "INTERNAL_ERROR",
-            unhandled.Message,
-            "Belge işlemi tamamlanamadı. Sunucu günlüklerini kontrol edin veya destek ekibine bildirin.");
+            "Document operation failed.",
+            $"Belge işlemi tamamlanamadı. Destek ekibine {trace} kodunu iletin.");
         context.ExceptionHandled = true;
     }
+
+    private void Log(ExceptionContext context, Exception exception, string trace)
+    {
+        _logger.LogError(
+            exception,
+            "Document request failed. Trace {Trace} {Method} {Path} ContentLength {ContentLength}",
+            trace,
+            context.HttpContext.Request.Method,
+            context.HttpContext.Request.Path.Value,
+            context.HttpContext.Request.ContentLength);
+    }
+
+    private static bool IsPayloadTooLarge(Exception exception) =>
+        exception is OutOfMemoryException
+        || exception is BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge };
 
     private static ObjectResult ErrorResult(int statusCode, string code, string message, string? messageTr) =>
         new(new { code, message, messageTr })
@@ -94,7 +138,7 @@ public sealed class DocumentExceptionFilter : IExceptionFilter
 
         return (
             "OPERATION_FAILED",
-            message,
+            "Document operation failed.",
             "Belge işlemi tamamlanamadı. Girdiğiniz parametreleri ve şablon ayarlarını kontrol edin.",
             StatusCodes.Status500InternalServerError);
     }

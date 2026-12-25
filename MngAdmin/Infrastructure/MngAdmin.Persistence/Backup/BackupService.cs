@@ -122,12 +122,12 @@ public class BackupService : IBackupService
         var collection = GetBackupStatusCollection();
         await collection.InsertOneAsync(backupStatus, cancellationToken: cancellationToken);
 
+        Stream? backupStream = null;
         try
         {
             _logger.LogInformation("Starting {Type} backup for database: {DatabaseName}", backupType, databaseName);
 
             // Create backup stream
-            Stream backupStream;
             string fileExtension;
             string contentType;
 
@@ -257,6 +257,10 @@ public class BackupService : IBackupService
             }
 
             throw;
+        }
+        finally
+        {
+            backupStream?.Dispose();
         }
     }
 

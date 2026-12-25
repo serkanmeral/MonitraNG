@@ -11,6 +11,7 @@ const GENERIC_BY_STATUS: Record<number, string> = {
   403: 'Bu işlem için yetkiniz yok.',
   404: 'İstenen kaynak bulunamadı.',
   409: 'İşlem çakışması nedeniyle tamamlanamadı.',
+  413: 'Dosya sunucunun belleğine sığmadı. Daha küçük bir dosya seçin.',
   502: 'Belge servisine ulaşılamadı. Gateway veya MngDocument çalışıyor mu kontrol edin.',
   503: 'Belge servisi şu an kullanılamıyor. Lütfen daha sonra tekrar deneyin.',
 };

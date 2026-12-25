@@ -181,6 +181,7 @@ public class BackupController : ControllerBase
     /// </remarks>
     [HttpPost("full")]
     [ProducesResponseType(typeof(FullBackupResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(FullBackupResponseDto), StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> CreateFullBackup(CancellationToken cancellationToken)
     {
@@ -189,6 +190,11 @@ public class BackupController : ControllerBase
             var userId = GetCurrentUserId();
             _logger.LogInformation("Full backup requested by user: {UserId}", userId);
             var result = await _backupService.CreateFullBackupAsync(userId, cancellationToken);
+            if (result.FailedBackups > 0)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, result);
+            }
+
             return Ok(result);
         }
         catch (Exception ex)

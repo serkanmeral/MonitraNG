@@ -102,6 +102,7 @@ services:
       - Jwt__Authority=http://keycloak:8080/keycloak/realms/monitra
       - MngOperationsSettings__OpenApiServerPath=http://192.168.1.249:5040/operations
       - MngOperationsSettings__Actors__KeycloakBaseUrl=http://keycloak:8080/keycloak
+      - MngOperationsSettings__WeeklyBriefing__UiBaseUrl=https://mng.ankarabt.com
 
   clamav:
     image: clamav/clamav:1.4
@@ -124,6 +125,10 @@ services:
   mngdocument:
     ports:
       - "5095:5095"
+    deploy:
+      resources:
+        limits:
+          memory: 2G
     environment:
       - Jwt__Authority=http://keycloak:8080/keycloak/realms/monitra
       - MngDocumentSettings__OpenApiServerPath=http://192.168.1.249:5040/documents
@@ -181,3 +186,4 @@ services:
   mngdomainui:
     ports:
       - "3001:3000"
+
