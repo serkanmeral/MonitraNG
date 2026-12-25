@@ -184,6 +184,8 @@ Faz 1 kırılımının uygulama durumu (3 Eylül 2026): **F1-0 … F1-9 bitti** 
 
 8 Aralık 2026, AbtApp: Gantt satırı alt kalemleriyle açılıp kapanır. WBS sütununun genişliği sürüklenir ve tarayıcıda hatırlanır. Proje `deliveryWorkspaceIds` listesi Operasyon sekmesinde kendi çalışma alanının yanında yan yana açılır. İş kaydının üst iş derinliği iki katta kaldı. Plan ağacı WBS’tedir. TAKP’ta teslim alanı Dev-TAKP’tır.
 
+25 Aralık 2026: Belge seçici klasördeki bütün seçilebilir dosyayı yükler ve onarlı sayfalar. Arama proje kütüphanesinde indeksli ad ve içeriktedir; en az üç karakter ister. WBS **Kanıt bağla** / **Plan bağla**, hakediş kanıtı, paydaş belgeleri ve denetim paketi birden fazla belge alır. Karar, toplantı tutanağı, onay, yükümlülük kaynağı/kanıtı ve süreç haritası tek belge kalır. Durum sekmesi dönem özetini, İlerleme sekmesi pulse özetini gösterir.
+
 ---
 
 ## 8. Varsayılan teknik ilkeler

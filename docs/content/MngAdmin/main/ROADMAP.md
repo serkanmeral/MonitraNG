@@ -11,6 +11,7 @@ Yaptıklarımız, yapacaklarımız ve kararlarımız bu dosyada güncellenecekti
 - **Retention Policy** — Database bazında, completed backup’lar, MaxBackupCount sonrası silme (MinIO + BackupStatus).
 - **MinIO** — System bucket, domain bucket’lar; yükleme/silme/bilgi.
 - **PostgreSQL backup düzeltmesi** — pg_dump -F p (plain) + çıktı okuma; dosya boyutu doğru.
+- **Mongo zip diske** — Tam yedek zip’i `MemoryStream` yerine geçici dosyaya yazılır. Büyük tenant dökümü Admin bellek sınırını aşmaz.
 - **Docker** — Dockerfile, mongodump/pg_dump araçları, docker-compose, health check.
 - **API Gateway** — `/admin/api/v1/*` → mngadmin:5080; rate limiting.
 

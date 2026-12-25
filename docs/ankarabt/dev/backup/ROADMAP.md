@@ -1,7 +1,7 @@
 # Yedekleme — yol haritası
 
 **Tarih:** 23 Kasım 2026, akşam  
-**Durum:** Ofiste yerel Silo çalışıyor. Portal yedek ucu dolu: `offsite/2026-11-23/16-42-39/`. Yerel geri yükleme doğrulandı. Açık iş, 24 Kasım 00:45 yazımının kontrolü. Portal geri dönüşü ve ikinci uzak sunucu bilinçli ertelendi.  
+**Durum:** Ofiste yerel Silo çalışıyor. Portal yedek ucu dolu: `offsite/2026-11-23/16-42-39/`. Yerel geri yükleme doğrulandı. 25 Aralık 2026’da Mongo zip’i bellek yerine diske yazılıyor; zamanlayıcı `completed_with_errors` yanıtını başarısız sayıyor. Portal geri dönüşü ve ikinci uzak sunucu bilinçli ertelendi.  
 **Hedef:** MongoDB, Keycloak ve dosya deposunu, bizim kurduğumuz bir veya birden fazla uzak Silo’ya, tarih ve saatli klasöre almak. İlk uzak hedef `portal.ankarabt.com`. Geri dönüş, yerel Docker Desktop üzerinde boş bir yığında denenir.
 
 Erişim bilgileri: [../../server/access.md](../../server/access.md). Bu belge parola içermez.

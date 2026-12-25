@@ -13,6 +13,9 @@ language: "tr"
 - Teknoloji Ofisi haftalık üretim sunumu MngOperations içinden üretilir.
 - Sunum Belge Zekâsında Haftalık Brifing ağacına yazılır. Posta bağlantı ve PPTX ekini birlikte taşır.
 - Yönetim sunumu aynı hesaptan, ayrı dosya olarak üretilir. Gövde Teknoloji bölümüdür.
+- Yönetim sunumunda kutlama slaytı ofis slaytlarının sonunda bir kez durur.
+- Proje dönem özeti `GET /api/v1/projects/{id}/period` ile okunur.
+- İç kontrol önerisi süreç kartında ayrı panelden yürür. Aynı süreçte aynı adlı kontrol ikinci kez açılmaz.
 
 ## Yapacaklarımız
 

@@ -1,8 +1,8 @@
 # GRC — yol haritası
 
 **Tarih:** 21 Aralık 2026  
-**Güncelleme:** 22 Aralık 2026  
-**Durum:** GRC-0 … GRC-5 yerel Docker Desktop üzerinde kuruldu. Süreç kartında akış çizimi ve süreç kütüphanesi yerelde duruyor. Kullanıcı incelemesi sürüyor. Ofis taşıması yok. Oturum durumu [current_status.md](./current_status.md) içindedir. Kalan şartname işleri [GAP_ROADMAP.md](./GAP_ROADMAP.md) içindedir.  
+**Güncelleme:** 25 Aralık 2026  
+**Durum:** GRC-0 … GRC-5 yerel Docker Desktop üzerinde kuruldu. Süreç kartında akış çizimi, süreç kütüphanesi ve süreç öneri paneli yerelde duruyor. Öneri kabulü aynı adlı kontrolü ikinci kez açmaz. Kullanıcı incelemesi sürüyor. Ofis taşıması bu commit sonrası kod yenilemesiyle bakılır. Oturum durumu [current_status.md](./current_status.md) içindedir. Kalan şartname işleri [GAP_ROADMAP.md](./GAP_ROADMAP.md) içindedir.  
 **Hedef:** MonitraNG üzerinde kurulabilen genel bir GRC ürünü. İç kontrol, iç denetim, risk, KVKK envanteri ve süreç kaydı aynı çekirdekte durur. Sözlükler konfigüre edilir. İlk kurulum yerel Docker Desktop üzerindeki `abt` alanındadır. Ofis taşıması dilim kabulünden sonra yapılır.
 
 Bu belge ürün sınırı, kilitli şema ve taşıma haritasıdır. Uygulama kodu bu belgeyle yazılmaz. Bir dilim ancak siz “kodla” dedikten sonra yazılır.
@@ -168,6 +168,8 @@ Faaliyet, envanter, veri işleyen, aktarım. Sözlükler: kişi grubu, veri kate
 ### GRC-5 — İç kontrol yapay zekâsı
 
 MngLLM öneri uçları. Girdi: süreç, kontrol, risk, bulgu. Çıktı: kontrol noktası, değerlendirme, aksiyon, rapor önerisi. Kabul paneli. En fazla 20 kişilik grup. GRC-1 bittikten sonra yazılır.
+
+Süreç kartındaki öneri paneli süreç ve kontrol önerisini birlikte gösterir. Kabul edilen kontrol adı aynı süreçte zaten varsa yeni taslak açılmaz; mevcut kayıt işaretlenir.
 
 Çıktı: şartnamedeki altı iç kontrol işi öneri ile desteklenir.
 

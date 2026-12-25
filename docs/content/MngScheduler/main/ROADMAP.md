@@ -18,6 +18,7 @@ Detaylı sürüm geçmişi için [Changelog](CHANGELOG.md) dosyasına bakınız.
 ## Yapılanlar (ek)
 
 - **Directory sync orchestration (K3)** — `system-directory-sync-all-domains` system job; `DirectorySyncOrchestrationJob`; Active domain listesi `DomainLookupService`; domain başına `POST` MngKeeper `/api/directory/sync` (`triggeredBy: Scheduled`); 409 skip.
+- **Kısmi yedek hatası** — HTTP 200 gövdesinde `completed_with_errors` varsa iş başarısız yazılır.
 
 ## Yapılacaklar
 
