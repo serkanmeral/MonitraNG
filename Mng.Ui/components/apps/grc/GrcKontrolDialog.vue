@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import MngDirectoryPickerField from '@/components/shared/directory/MngDirectoryPickerField.vue';
 import OcRichTextEditor from '@/components/apps/operation-core/OcRichTextEditor.client.vue';
-import { grcCreate, grcId, grcUpdate, type GrcRow } from '@/composables/useGrcIc';
+import { grcCreate, grcFindSameKontrol, grcId, grcKontrolLabel, grcList, grcUpdate, type GrcRow } from '@/composables/useGrcIc';
 import { isOcRichTextEmpty, normalizeOcRichTextHtml } from '@/utils/ocRichText';
 
 const props = defineProps<{
@@ -106,6 +106,13 @@ async function save() {
     durum: draft.value.durum,
   };
   try {
+    const controls = await grcList('grc_kontroller', 'skip=0&limit=500&expand=false');
+    const exceptId = editing.value && props.record ? grcId(props.record) : '';
+    const same = grcFindSameKontrol(controls, draft.value.surecId, body.ad, exceptId);
+    if (same) {
+      errorText.value = `Bu süreçte aynı adlı kontrol var (${grcKontrolLabel(same)}).`;
+      return;
+    }
     if (editing.value && props.record) {
       const id = grcId(props.record);
       await grcUpdate('grc_kontroller', id, body);

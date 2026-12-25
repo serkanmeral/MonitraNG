@@ -161,6 +161,8 @@ def expand_read(access: str) -> None:
         "grc_ic_bulgular",
         "grc_ic_aksiyonlar",
         "grc_riskler",
+        "grc_surec_cizimleri",
+        "grc_surec_listeleri",
     ):
         try:
             _, schema = core.request("GET", f"/data/api/v1/datasets/{name}", access)
@@ -224,6 +226,7 @@ def main() -> int:
     schemas = json.loads((ROOT / "grc_ic_ai_datasets.json").read_text(encoding="utf-8"))
     schemas += json.loads((ROOT / "grc_kontrol_liste_datasets.json").read_text(encoding="utf-8"))
     schemas += json.loads((ROOT / "grc_surec_cizim_datasets.json").read_text(encoding="utf-8"))
+    schemas += json.loads((ROOT / "grc_surec_liste_datasets.json").read_text(encoding="utf-8"))
     for schema in schemas:
         name = schema["name"]
         body = core.dataset_body(schema, category_id)

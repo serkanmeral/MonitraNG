@@ -85,6 +85,31 @@ export function grcSeviyeLabel(value: unknown): string {
   return kod || '—';
 }
 
+export function grcNormalizeName(value: unknown): string {
+  return String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr');
+}
+
+export function grcKontrolLabel(row: GrcRow): string {
+  return `${row.kod || ''} ${row.ad || ''}`.trim();
+}
+
+export function grcFindSameKontrol(
+  controls: GrcRow[],
+  processId: string,
+  name: string,
+  exceptId = '',
+): GrcRow | undefined {
+  const key = grcNormalizeName(name);
+  if (!key || !processId) return undefined;
+  return controls.find((row) => {
+    if (exceptId && grcId(row) === exceptId) return false;
+    if (grcId(row.surecId) !== processId) return false;
+    return grcNormalizeName(row.ad) === key
+      || grcNormalizeName(row.kod) === key
+      || grcNormalizeName(grcKontrolLabel(row)) === key;
+  });
+}
+
 export function grcTone(label: unknown): string {
   const text = String(label || '').toLocaleLowerCase('tr');
   if (!text || text === '—') return 'secondary';
@@ -237,6 +262,10 @@ export function grcCanWriteKontrolListe(): boolean {
   return auth.userGroups.some((group) =>
     group === 'admins' || group === 'Yonetim' || group === 'GRC Uyum' || group === 'GRC İç Kontrol' || group === 'GRC İç Kontrol AI',
   );
+}
+
+export function grcCanWriteSurecListe(): boolean {
+  return grcCanWriteKontrolListe();
 }
 
 export function grcCanDeleteKontrol(): boolean {

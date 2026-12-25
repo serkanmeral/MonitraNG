@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import {
   grcIcAiAccept,
   grcIcAiCanSee,
+  grcIcAiItemFields,
   grcIcAiJobLabel,
   grcIcAiParse,
   grcIcAiReject,
@@ -84,22 +85,9 @@ function emptyDraft(): WorkDraft {
 }
 
 function toItem(item: unknown): WorkItem {
-  if (item && typeof item === 'object') {
-    const row = item as GrcRow;
-    return {
-      key: newKey(),
-      kontrolAd: String(row.kontrolAd || row.baslik || row.ad || row.madde || ''),
-      kontrolAciklama: String(row.kontrolAciklama || row.aciklama || row.ozet || ''),
-      aksiyonAciklama: String(row.aksiyonAciklama || ''),
-      rapor: String(row.rapor || ''),
-    };
-  }
   return {
     key: newKey(),
-    kontrolAd: '',
-    kontrolAciklama: String(item || ''),
-    aksiyonAciklama: '',
-    rapor: '',
+    ...grcIcAiItemFields(item),
   };
 }
 

@@ -3,13 +3,14 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import {
   grcIcAiAccept,
   grcIcAiCanSee,
+  grcIcAiItemFields,
   grcIcAiJobLabel,
   grcIcAiParse,
   grcIcAiReject,
   grcIcAiSuggestStream,
   type GrcIcAiLogLine,
 } from '@/composables/useGrcIcAi';
-import { grcId, grcList, type GrcRow } from '@/composables/useGrcIc';
+import { grcFindSameKontrol, grcGet, grcId, grcKontrolLabel, grcList, type GrcRow } from '@/composables/useGrcIc';
 
 type ReviewItem = {
   key: string;
@@ -31,6 +32,7 @@ const props = defineProps<{
   kaynakTuru: string;
   kaynakId: string;
   jobs: { value: string; title: string }[];
+  hideJobSelect?: boolean;
 }>();
 
 const emit = defineEmits<{ accepted: [] }>();
@@ -39,6 +41,9 @@ const visible = computed(() => grcIcAiCanSee() && Boolean(props.kaynakId));
 const loading = ref(false);
 const working = ref(false);
 const errorText = ref('');
+const infoText = ref('');
+const existingControls = ref<GrcRow[]>([]);
+const processId = ref('');
 const job = ref(props.jobs[0]?.value || '');
 const rows = ref<GrcRow[]>([]);
 const drafts = ref<Record<string, ReviewDraft>>({});
@@ -62,24 +67,10 @@ function newKey(): string {
 }
 
 function toItem(item: unknown): ReviewItem {
-  if (item && typeof item === 'object') {
-    const row = item as GrcRow;
-    return {
-      key: newKey(),
-      selected: true,
-      kontrolAd: String(row.kontrolAd || row.baslik || row.ad || row.madde || ''),
-      kontrolAciklama: String(row.kontrolAciklama || row.aciklama || row.ozet || ''),
-      aksiyonAciklama: String(row.aksiyonAciklama || ''),
-      rapor: String(row.rapor || ''),
-    };
-  }
   return {
     key: newKey(),
     selected: true,
-    kontrolAd: '',
-    kontrolAciklama: String(item || ''),
-    aksiyonAciklama: '',
-    rapor: '',
+    ...grcIcAiItemFields(item),
   };
 }
 
@@ -112,14 +103,22 @@ function ensureDrafts() {
   const next = { ...drafts.value };
   for (const row of pending.value) {
     const id = grcId(row);
-    if (!next[id]) next[id] = toDraft(row);
+    if (!next[id]) {
+      const draft = toDraft(row);
+      if (String(row.isTuru) === 'kontrolNoktasi') markDuplicateItems(draft);
+      next[id] = draft;
+    }
   }
   drafts.value = next;
 }
 
 function draftOf(row: GrcRow): ReviewDraft {
   const id = grcId(row);
-  if (!drafts.value[id]) drafts.value[id] = toDraft(row);
+  if (!drafts.value[id]) {
+    const draft = toDraft(row);
+    if (String(row.isTuru) === 'kontrolNoktasi') markDuplicateItems(draft);
+    drafts.value[id] = draft;
+  }
   return drafts.value[id];
 }
 
@@ -143,6 +142,25 @@ function itemTitle(item: ReviewItem): string {
 
 function itemPreview(item: ReviewItem): string {
   return item.kontrolAciklama.trim() || item.aksiyonAciklama.trim() || item.rapor.trim() || 'Açıklama yok.';
+}
+
+function itemName(item: ReviewItem): string {
+  return item.kontrolAd.trim() || item.kontrolAciklama.trim();
+}
+
+function sameControl(item: ReviewItem): GrcRow | undefined {
+  return grcFindSameKontrol(existingControls.value, processId.value, itemName(item));
+}
+
+function sameControlText(item: ReviewItem): string {
+  const row = sameControl(item);
+  return row ? `Bu madde mevcut kontrol ile aynı (${grcKontrolLabel(row)}).` : '';
+}
+
+function markDuplicateItems(draft: ReviewDraft) {
+  for (const item of draft.maddeler) {
+    if (sameControl(item)) item.selected = false;
+  }
 }
 
 function isOpen(row: GrcRow, key: string): boolean {
@@ -176,6 +194,33 @@ function buildKabulJson(row: GrcRow): string {
   });
 }
 
+async function resolveProcessId(): Promise<string> {
+  if (props.kaynakTuru === 'surec') return props.kaynakId;
+  if (props.kaynakTuru === 'kontrol') {
+    const control = await grcGet('grc_kontroller', props.kaynakId);
+    return grcId(control.surecId);
+  }
+  if (props.kaynakTuru === 'bulgu') {
+    try {
+      const finding = await grcGet('grc_ic_bulgular', props.kaynakId);
+      return grcId(finding.surecId);
+    } catch {
+      return '';
+    }
+  }
+  return '';
+}
+
+async function loadExistingControls() {
+  processId.value = await resolveProcessId();
+  if (!processId.value) {
+    existingControls.value = [];
+    return;
+  }
+  const rows = await grcList('grc_kontroller', 'skip=0&limit=500&expand=false');
+  existingControls.value = rows.filter((row) => grcId(row.surecId) === processId.value);
+}
+
 async function load() {
   if (!visible.value) return;
   loading.value = true;
@@ -183,8 +228,14 @@ async function load() {
   try {
     const all = await grcList('grc_ic_ai_oneriler', 'skip=0&limit=100&expand=false&sort=-__dataId');
     rows.value = all.filter((row) => String(row.kaynakTuru) === props.kaynakTuru && String(row.kaynakId) === props.kaynakId);
+    await loadExistingControls();
     acceptedDrafts.value = {};
     ensureDrafts();
+    for (const row of pending.value) {
+      if (String(row.isTuru) !== 'kontrolNoktasi') continue;
+      const draft = drafts.value[grcId(row)];
+      if (draft) markDuplicateItems(draft);
+    }
   } catch (error: unknown) {
     errorText.value = (error as { message?: string })?.message || 'Öneriler yüklenemedi.';
   } finally {
@@ -271,11 +322,16 @@ async function accept(row: GrcRow) {
   }
   working.value = true;
   errorText.value = '';
+  infoText.value = '';
   try {
-    await grcIcAiAccept(grcId(row), buildKabulJson(row));
+    const result = await grcIcAiAccept(grcId(row), buildKabulJson(row));
+    const skipped = Array.isArray(result.skippedDuplicates) ? result.skippedDuplicates.map((item) => String(item)) : [];
     delete drafts.value[grcId(row)];
     await load();
     emit('accepted');
+    if (skipped.length) {
+      infoText.value = `Mevcut kontrol ile aynı olan maddeler taslak açılmadan bırakıldı: ${skipped.join(', ')}.`;
+    }
   } catch (error: unknown) {
     errorText.value = (error as { message?: string })?.message || 'Öneri kabul edilemedi.';
   } finally {
@@ -304,6 +360,9 @@ function acceptedDraft(row: GrcRow): ReviewDraft {
 }
 
 watch(() => [props.kaynakTuru, props.kaynakId], load);
+watch(() => props.jobs[0]?.value, (value) => {
+  if (value) job.value = value;
+});
 onMounted(load);
 </script>
 
@@ -315,10 +374,11 @@ onMounted(load);
         Öneri denetim kanıtı değildir. Model kayıt açmaz. Maddeyi düzeltin, ekleyin veya çıkarın. Kabul kişiye aittir.
       </v-alert>
       <div class="d-flex flex-wrap ga-3 align-center mb-4">
-        <v-select v-model="job" :items="jobs" item-title="title" item-value="value" label="İş" variant="outlined" density="compact" hide-details style="max-width: 280px" />
+        <v-select v-if="!hideJobSelect" v-model="job" :items="jobs" item-title="title" item-value="value" label="İş" variant="outlined" density="compact" hide-details style="max-width: 280px" />
         <v-btn color="primary" :loading="working" @click="suggest">Öneri al</v-btn>
       </div>
       <v-alert v-if="errorText" type="error" variant="tonal" class="mb-4">{{ errorText }}</v-alert>
+      <v-alert v-if="infoText" type="info" variant="tonal" class="mb-4">{{ infoText }}</v-alert>
       <div v-else-if="loading" class="text-body-2">Öneriler yükleniyor.</div>
       <div v-else-if="pending.length === 0 && accepted.length === 0" class="text-medium-emphasis">Bekleyen öneri yok.</div>
 
@@ -358,8 +418,11 @@ onMounted(load);
                 <v-chip size="x-small" variant="tonal" :color="item.selected ? 'success' : 'grey'" label>
                   {{ item.selected ? 'Seçildi' : 'Dışarıda' }}
                 </v-chip>
+                <v-chip v-if="sameControl(item)" size="x-small" variant="tonal" color="warning" label>
+                  Mevcut kontrol
+                </v-chip>
               </span>
-              <span class="text-caption text-medium-emphasis text-truncate">{{ itemPreview(item) }}</span>
+              <span class="text-caption text-medium-emphasis text-truncate">{{ sameControlText(item) || itemPreview(item) }}</span>
             </span>
             <v-icon :icon="isOpen(row, item.key) ? 'mdi-chevron-up' : 'mdi-chevron-down'" size="18" />
           </button>
@@ -368,6 +431,9 @@ onMounted(load);
               <v-checkbox v-model="item.selected" label="Bu maddeyi kabul listesine al" density="compact" hide-details />
               <v-btn size="small" variant="text" color="error" @click="removeItem(row, item.key)">Çıkar</v-btn>
             </div>
+            <v-alert v-if="sameControl(item)" type="warning" variant="tonal" density="compact" class="mb-2">
+              {{ sameControlText(item) }} Kabulde yeni taslak açılmaz.
+            </v-alert>
             <v-text-field v-model="item.kontrolAd" label="Madde adı" variant="outlined" density="compact" class="mb-2" hide-details :disabled="!item.selected" />
             <v-textarea v-model="item.kontrolAciklama" label="Açıklama" variant="outlined" density="compact" rows="2" class="mb-2" hide-details :disabled="!item.selected" />
             <v-textarea v-model="item.aksiyonAciklama" label="Önerilen iş" variant="outlined" density="compact" rows="2" class="mb-2" hide-details :disabled="!item.selected" />

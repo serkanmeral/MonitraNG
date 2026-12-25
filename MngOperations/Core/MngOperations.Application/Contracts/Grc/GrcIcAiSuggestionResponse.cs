@@ -11,4 +11,6 @@ public sealed class GrcIcAiSuggestionResponse
     public string Durum { get; set; } = "bekliyor";
     public string? CreatedRecordId { get; set; }
     public string? CreatedDataset { get; set; }
+    public List<string> CreatedRecordIds { get; set; } = [];
+    public List<string> SkippedDuplicates { get; set; } = [];
 }

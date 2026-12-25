@@ -10,7 +10,7 @@
       { "name": "idx_surec_durum", "fields": { "surecId": 1, "durum": 1 } }
     ],
     "permissions": {
-      "read": { "groups": ["admins", "Yonetim", "GRC Uyum"] },
+      "read": { "groups": ["admins", "Yonetim", "GRC Uyum", "GRC İç Kontrol", "GRC İç Kontrol AI"] },
       "create": { "groups": ["admins", "Yonetim", "GRC Uyum"] },
       "update": { "groups": ["admins", "Yonetim", "GRC Uyum"] },
       "delete": { "groups": ["admins", "Yonetim"] }

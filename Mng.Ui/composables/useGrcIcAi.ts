@@ -33,6 +33,38 @@ export function grcIcAiParse(value: unknown): GrcRow {
   }
 }
 
+function firstText(...values: unknown[]): string {
+  for (const value of values) {
+    const text = String(value ?? '').trim();
+    if (text) return text;
+  }
+  return '';
+}
+
+export function grcIcAiItemFields(item: unknown): {
+  kontrolAd: string;
+  kontrolAciklama: string;
+  aksiyonAciklama: string;
+  rapor: string;
+} {
+  if (item && typeof item === 'object') {
+    const row = item as GrcRow;
+    const looseText = firstText(row.icerik, row.metin, row.text);
+    return {
+      kontrolAd: firstText(row.kontrolAd, row.baslik, row.ad, row.madde, looseText),
+      kontrolAciklama: firstText(row.kontrolAciklama, row.aciklama, row.ozet, looseText),
+      aksiyonAciklama: firstText(row.aksiyonAciklama, row.aksiyon, row.onerilenIs),
+      rapor: firstText(row.rapor, row.belgeleme),
+    };
+  }
+  return {
+    kontrolAd: '',
+    kontrolAciklama: String(item || ''),
+    aksiyonAciklama: '',
+    rapor: '',
+  };
+}
+
 export async function grcIcAiSuggest(kaynakTuru: string, kaynakId: string, isTuru: string): Promise<GrcRow> {
   return (await fetchFromOperations('/api/v1/grc/ic-ai/suggest', 'POST', { kaynakTuru, kaynakId, isTuru })) as GrcRow;
 }

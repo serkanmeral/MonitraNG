@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import BaseBreadcrumb from '@/components/shared/BaseBreadcrumb.vue';
-import GrcIcAiPanel from '@/components/apps/grc/GrcIcAiPanel.vue';
 import GrcSurecCizim from '@/components/apps/grc/GrcSurecCizim.client.vue';
+import GrcSurecOneriPanel from '@/components/apps/grc/GrcSurecOneriPanel.vue';
 import GrcSurecGecmis from '@/components/apps/grc/GrcSurecGecmis.vue';
 import GrcSurecDialog from '@/components/apps/grc/GrcSurecDialog.vue';
 import GrcSurecLibrary from '@/components/apps/grc/GrcSurecLibrary.vue';
@@ -45,11 +45,6 @@ function openVersion(id: string) {
 const breadcrumbs = [
   { text: 'GRC', disabled: false, href: '/apps/grc/ic/surecler' },
   { text: 'Süreç kartı', disabled: true, href: '#' },
-];
-
-const jobs = [
-  { value: 'kontrolNoktasi', title: 'Kontrol noktası' },
-  { value: 'eksiklikRaporu', title: 'Eksiklik raporu' },
 ];
 
 const canWrite = computed(() => grcCanWriteSurec());
@@ -241,7 +236,7 @@ onMounted(load);
         <GrcSurecLibrary :kod="String(process.kod || '')" :can-write="canWrite" />
       </v-card>
 
-      <GrcIcAiPanel v-if="tab === 'oneri'" kaynak-turu="surec" :kaynak-id="processId" :jobs="jobs" @accepted="load" />
+      <GrcSurecOneriPanel v-if="tab === 'oneri'" :surec-id="processId" @accepted="load" />
     </template>
 
     <GrcSurecDialog v-model="dialogOpen" :record="process" :surecler="surecler" @saved="load" />

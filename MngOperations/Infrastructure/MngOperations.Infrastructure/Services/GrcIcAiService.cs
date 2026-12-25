@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MngOperations.Application.Configuration;
@@ -136,15 +138,19 @@ public sealed class GrcIcAiService : IGrcIcAiService
 
         string? createdId = null;
         string? createdDataset = null;
+        var createdIds = new List<string>();
+        var skippedDuplicates = new List<string>();
         if (string.Equals(jobType, "kontrolNoktasi", StringComparison.OrdinalIgnoreCase))
         {
             createdDataset = "grc_kontroller";
-            createdId = await CreateControlDraftAsync(sourceType, sourceId, parsed, token, cancellationToken);
+            (createdIds, skippedDuplicates) = await CreateControlDraftsAsync(sourceType, sourceId, accepted, parsed, token, cancellationToken);
+            createdId = createdIds.FirstOrDefault();
         }
         else if (string.Equals(jobType, "duzelticiAksiyon", StringComparison.OrdinalIgnoreCase))
         {
             createdDataset = "grc_ic_aksiyonlar";
             createdId = await CreateActionDraftAsync(sourceType, sourceId, parsed, token, cancellationToken);
+            if (!string.IsNullOrWhiteSpace(createdId)) createdIds.Add(createdId);
         }
 
         await _dg.UpdateAsync("grc_ic_ai_oneriler", suggestionId, new Dictionary<string, object?>
@@ -160,6 +166,8 @@ public sealed class GrcIcAiService : IGrcIcAiService
         response.KabulJson = accepted;
         response.CreatedRecordId = createdId;
         response.CreatedDataset = createdDataset;
+        response.CreatedRecordIds = createdIds;
+        response.SkippedDuplicates = skippedDuplicates;
         return response;
     }
 
@@ -184,10 +192,118 @@ public sealed class GrcIcAiService : IGrcIcAiService
         return response;
     }
 
-    private async Task<string?> CreateControlDraftAsync(
+    private async Task<(List<string> CreatedIds, List<string> Skipped)> CreateControlDraftsAsync(
         string sourceType,
         string sourceId,
+        string acceptedJson,
         Dictionary<string, string> parsed,
+        string token,
+        CancellationToken cancellationToken)
+    {
+        var processId = await ResolveProcessIdAsync(sourceType, sourceId, token, cancellationToken);
+        var items = ParseAcceptedItems(acceptedJson, parsed);
+        if (items.Count == 0)
+        {
+            throw new OperationCoreException("BAD_REQUEST", "At least one item is required.", "Kabul için en az bir madde seçin veya öneriyi red edin.", 400);
+        }
+
+        var existing = await LoadProcessControlsAsync(processId, token, cancellationToken);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var row in existing)
+        {
+            var existingKey = NormalizeName(WorkItemDataHelper.GetString(row, "ad"));
+            if (!string.IsNullOrWhiteSpace(existingKey)) seen.Add(existingKey);
+        }
+
+        var createdIds = new List<string>();
+        var skipped = new List<string>();
+        foreach (var item in items)
+        {
+            var name = FirstNonEmpty(item, "kontrolAd", "baslik")
+                ?? FirstNonEmpty(item, "kontrolAciklama", "ozet")
+                ?? "Öneri kontrol";
+        var key = NormalizeName(name);
+        var existingMatch = FindSameControl(existing, name);
+        if (existingMatch != null || (!string.IsNullOrWhiteSpace(key) && seen.Contains(key)))
+        {
+            skipped.Add(DuplicateLabel(existing, name));
+            continue;
+        }
+
+            var description = FirstNonEmpty(item, "kontrolAciklama", "ozet", "aksiyonAciklama") ?? "";
+            var created = await _dg.CreateAsync("grc_kontroller", new Dictionary<string, object?>
+            {
+                ["ad"] = Trim(name, 160),
+                ["aciklama"] = Trim(description, 500),
+                ["surecId"] = processId,
+                ["seviye"] = "birinci",
+                ["durum"] = "taslak",
+                ["sahipId"] = _requestContext.MngPersonId ?? _requestContext.UserId
+            }, token, cancellationToken);
+            var createdId = WorkItemDataHelper.GetDataId(created);
+            if (!string.IsNullOrWhiteSpace(createdId)) createdIds.Add(createdId);
+            if (!string.IsNullOrWhiteSpace(key)) seen.Add(key);
+            seen.Add(NormalizeName(Trim(name, 160)));
+            existing.Add(new Dictionary<string, object?>
+            {
+                ["ad"] = Trim(name, 160),
+                ["kod"] = ""
+            });
+        }
+
+        if (createdIds.Count == 0)
+        {
+            throw new OperationCoreException(
+                "BAD_REQUEST",
+                "Accepted items already exist as controls.",
+                "Seçilen maddeler mevcut kontrollerle aynı. Yeni taslak açılmadı.",
+                400);
+        }
+
+        return (createdIds, skipped);
+    }
+
+    private async Task<List<Dictionary<string, object?>>> LoadProcessControlsAsync(
+        string processId,
+        string token,
+        CancellationToken cancellationToken)
+    {
+        var page = await _dg.QueryPageAsync("grc_kontroller", new Dictionary<string, object?>(), "limit=500&expand=false", token, cancellationToken);
+        return page.Items.Where(item => SameId(item, "surecId", processId)).ToList();
+    }
+
+    private static Dictionary<string, object?>? FindSameControl(List<Dictionary<string, object?>> existing, string name)
+    {
+        var key = NormalizeName(name);
+        if (string.IsNullOrWhiteSpace(key)) return null;
+        return existing.FirstOrDefault(row =>
+        {
+            var kod = WorkItemDataHelper.GetString(row, "kod") ?? "";
+            var ad = WorkItemDataHelper.GetString(row, "ad") ?? "";
+            return NormalizeName(ad) == key
+                || NormalizeName(kod) == key
+                || NormalizeName($"{kod} {ad}") == key;
+        });
+    }
+
+    private static string DuplicateLabel(List<Dictionary<string, object?>> existing, string name)
+    {
+        var match = FindSameControl(existing, name);
+        if (match == null) return name.Trim();
+        var kod = WorkItemDataHelper.GetString(match, "kod") ?? "";
+        var ad = WorkItemDataHelper.GetString(match, "ad") ?? name;
+        return string.IsNullOrWhiteSpace(kod) ? ad.Trim() : $"{kod} {ad}".Trim();
+    }
+
+    private static string NormalizeName(string? value)
+    {
+        var text = Regex.Replace((value ?? "").Trim(), @"\s+", " ");
+        return text.ToLower(CultureInfo.GetCultureInfo("tr-TR"));
+    }
+
+    private async Task<string> ResolveProcessIdAsync(
+        string sourceType,
+        string sourceId,
         string token,
         CancellationToken cancellationToken)
     {
@@ -206,19 +322,7 @@ public sealed class GrcIcAiService : IGrcIcAiService
         {
             throw new OperationCoreException("BAD_REQUEST", "Control suggestion needs a process.", "Kontrol önerisi için süreç gerekli.", 400);
         }
-
-        var name = FirstNonEmpty(parsed, "kontrolAd", "baslik") ?? "Öneri kontrol";
-        var description = FirstNonEmpty(parsed, "kontrolAciklama", "ozet") ?? "";
-        var created = await _dg.CreateAsync("grc_kontroller", new Dictionary<string, object?>
-        {
-            ["ad"] = Trim(name, 160),
-            ["aciklama"] = Trim(description, 500),
-            ["surecId"] = processId,
-            ["seviye"] = "birinci",
-            ["durum"] = "taslak",
-            ["sahipId"] = _requestContext.MngPersonId ?? _requestContext.UserId
-        }, token, cancellationToken);
-        return WorkItemDataHelper.GetDataId(created);
+        return processId;
     }
 
     private async Task<string?> CreateActionDraftAsync(
@@ -275,14 +379,17 @@ public sealed class GrcIcAiService : IGrcIcAiService
         if (sourceType == "surec")
         {
             var processId = WorkItemDataHelper.GetDataId(source);
-            var controls = await _dg.QueryPageAsync("grc_kontroller", new Dictionary<string, object?>(), "limit=50&expand=false", token, cancellationToken);
-            var added = 0;
-            foreach (var row in controls.Items.Where(item => SameId(item, "surecId", processId)).Take(12))
+            var controls = await _dg.QueryPageAsync("grc_kontroller", new Dictionary<string, object?>(), "limit=200&expand=false", token, cancellationToken);
+            var processControls = controls.Items.Where(item => SameId(item, "surecId", processId)).Take(12).ToList();
+            foreach (var row in processControls)
             {
                 lines.Add("Kontrol: " + Compact(row));
-                added++;
             }
-            await ReportAsync(progress, $"Sürece bağlı kontroller bağlama eklendi: {added}.", cancellationToken);
+            await ReportAsync(progress, $"Sürece bağlı kontroller bağlama eklendi: {processControls.Count}.", cancellationToken);
+            await AppendProcessFindingsAsync(lines, processId, token, cancellationToken, progress);
+            await AppendProcessRisksAsync(lines, processId, token, cancellationToken, progress);
+            await AppendProcessFlowAsync(lines, processId, processControls, token, cancellationToken, progress);
+            await AppendProcessDocumentsAsync(lines, source, token, cancellationToken, progress);
         }
         else if (sourceType == "kontrol")
         {
@@ -316,7 +423,7 @@ public sealed class GrcIcAiService : IGrcIcAiService
             await AppendRisksAsync(lines, token, cancellationToken, progress);
         }
 
-        if (sourceType != "bulgu")
+        if (sourceType != "bulgu" && sourceType != "surec")
         {
             var findings = await _dg.QueryPageAsync("grc_ic_bulgular", new Dictionary<string, object?>(), "limit=20&expand=false", token, cancellationToken);
             var added = 0;
@@ -329,6 +436,221 @@ public sealed class GrcIcAiService : IGrcIcAiService
         }
 
         return string.Join("\n", lines);
+    }
+
+    private async Task AppendProcessFindingsAsync(
+        List<string> lines,
+        string processId,
+        string token,
+        CancellationToken cancellationToken,
+        Func<string, CancellationToken, Task>? progress)
+    {
+        try
+        {
+            var findings = await _dg.QueryPageAsync("grc_ic_bulgular", new Dictionary<string, object?>(), "limit=200&expand=false", token, cancellationToken);
+            var added = 0;
+            foreach (var row in findings.Items.Where(item => SameId(item, "surecId", processId)).Take(12))
+            {
+                lines.Add("Bulgu: " + Compact(row));
+                added++;
+            }
+            await ReportAsync(progress, $"Bu sürece ait bulgular bağlama eklendi: {added}.", cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogInformation(ex, "GRC AI process finding context skipped");
+            await ReportAsync(progress, "Süreç bulguları okunamadı, bu adım atlandı.", cancellationToken);
+        }
+    }
+
+    private async Task AppendProcessRisksAsync(
+        List<string> lines,
+        string processId,
+        string token,
+        CancellationToken cancellationToken,
+        Func<string, CancellationToken, Task>? progress)
+    {
+        try
+        {
+            var risks = await _dg.QueryPageAsync("grc_riskler", new Dictionary<string, object?>(), "limit=200&expand=false", token, cancellationToken);
+            var added = 0;
+            foreach (var row in risks.Items.Where(item => SameId(item, "surecId", processId)).Take(12))
+            {
+                lines.Add("Risk: " + Compact(row));
+                added++;
+            }
+            await ReportAsync(progress, $"Bu sürece ait riskler bağlama eklendi: {added}.", cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogInformation(ex, "GRC AI process risk context skipped");
+            await ReportAsync(progress, "Süreç riskleri okunamadı, bu adım atlandı.", cancellationToken);
+        }
+    }
+
+    private async Task AppendProcessFlowAsync(
+        List<string> lines,
+        string processId,
+        List<Dictionary<string, object?>> controls,
+        string token,
+        CancellationToken cancellationToken,
+        Func<string, CancellationToken, Task>? progress)
+    {
+        try
+        {
+            var drawings = await _dg.QueryPageAsync("grc_surec_cizimleri", new Dictionary<string, object?>(), "limit=200&expand=false", token, cancellationToken);
+            var rows = drawings.Items.Where(item => SameId(item, "surecId", processId)).ToList();
+            var chosen = rows
+                .Where(item => string.Equals(WorkItemDataHelper.GetString(item, "durum"), "yayinda", StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(item => WorkItemDataHelper.GetString(item, "surum") ?? "")
+                .FirstOrDefault()
+                ?? rows.OrderByDescending(item => WorkItemDataHelper.GetString(item, "surum") ?? "").FirstOrDefault();
+            if (chosen == null)
+            {
+                await ReportAsync(progress, "Süreç çizimi yok, adım adları atlandı.", cancellationToken);
+                return;
+            }
+
+            var json = WorkItemDataHelper.GetString(chosen, "cizimJson") ?? "";
+            var added = 0;
+            using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(json) ? "{}" : json);
+            if (doc.RootElement.TryGetProperty("nodes", out var nodes) && nodes.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var node in nodes.EnumerateArray().Take(20))
+                {
+                    if (node.ValueKind != JsonValueKind.Object) continue;
+                    var label = ReadString(node, "label");
+                    if (string.IsNullOrWhiteSpace(label)) continue;
+                    var parts = new List<string> { $"ad={Trim(label, 120)}" };
+                    var kind = ReadString(node, "kind");
+                    if (!string.IsNullOrWhiteSpace(kind)) parts.Add($"tur={kind}");
+                    var kontrolId = ReadString(node, "kontrolId");
+                    if (!string.IsNullOrWhiteSpace(kontrolId))
+                    {
+                        var control = controls.FirstOrDefault(item => SameId(item, "__dataId", kontrolId) || string.Equals(WorkItemDataHelper.GetDataId(item), kontrolId, StringComparison.OrdinalIgnoreCase));
+                        var controlName = control == null ? kontrolId : FirstNonEmpty(
+                            new Dictionary<string, string>
+                            {
+                                ["kod"] = WorkItemDataHelper.GetString(control, "kod") ?? "",
+                                ["ad"] = WorkItemDataHelper.GetString(control, "ad") ?? ""
+                            },
+                            "kod",
+                            "ad") ?? kontrolId;
+                        parts.Add($"kontrol={controlName}");
+                    }
+                    var bulguId = ReadString(node, "bulguId");
+                    if (!string.IsNullOrWhiteSpace(bulguId)) parts.Add($"bulgu={bulguId}");
+                    lines.Add("Akış adımı: " + string.Join("; ", parts));
+                    added++;
+                }
+            }
+            await ReportAsync(progress, $"Akış adım adları bağlama eklendi: {added}.", cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogInformation(ex, "GRC AI process flow context skipped");
+            await ReportAsync(progress, "Akış adımları okunamadı, bu adım atlandı.", cancellationToken);
+        }
+    }
+
+    private async Task AppendProcessDocumentsAsync(
+        List<string> lines,
+        Dictionary<string, object?> source,
+        string token,
+        CancellationToken cancellationToken,
+        Func<string, CancellationToken, Task>? progress)
+    {
+        var code = WorkItemDataHelper.GetString(source, "kod") ?? "";
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            await ReportAsync(progress, "Süreç kodu yok, belge adları atlandı.", cancellationToken);
+            return;
+        }
+
+        try
+        {
+            var docsId = await FindFolderIdAsync(null, new[] { "Dökümanlar", "Dokumanlar" }, token, cancellationToken);
+            var grcId = string.IsNullOrWhiteSpace(docsId) ? "" : await FindFolderIdAsync(docsId, new[] { "GRC" }, token, cancellationToken);
+            var processesId = string.IsNullOrWhiteSpace(grcId) ? "" : await FindFolderIdAsync(grcId, new[] { "Süreçler" }, token, cancellationToken);
+            var folderId = string.IsNullOrWhiteSpace(processesId) ? "" : await FindFolderIdAsync(processesId, new[] { code }, token, cancellationToken);
+            if (string.IsNullOrWhiteSpace(folderId))
+            {
+                await ReportAsync(progress, "Süreç klasörü yok, belge adları atlandı.", cancellationToken);
+                return;
+            }
+
+            var page = await DocumentGetAsync($"api/v1/resources/children?parentId={Uri.EscapeDataString(folderId)}&limit=200", token, cancellationToken);
+            var added = 0;
+            foreach (var item in ReadDocumentItems(page).Take(20))
+            {
+                var type = ReadJsonString(item, "type");
+                if (string.Equals(type, "folder", StringComparison.OrdinalIgnoreCase)) continue;
+                var name = ReadJsonString(item, "title") ?? ReadJsonString(item, "name");
+                if (string.IsNullOrWhiteSpace(name)) continue;
+                lines.Add("Belge: " + Trim(name, 160));
+                added++;
+            }
+            await ReportAsync(progress, $"Süreç belge adları bağlama eklendi: {added}.", cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogInformation(ex, "GRC AI process document context skipped");
+            await ReportAsync(progress, "Belge adları okunamadı, bu adım atlandı.", cancellationToken);
+        }
+    }
+
+    private async Task<string> FindFolderIdAsync(
+        string? parentId,
+        IReadOnlyList<string> names,
+        string token,
+        CancellationToken cancellationToken)
+    {
+        var path = string.IsNullOrWhiteSpace(parentId)
+            ? "api/v1/resources/tree/children"
+            : $"api/v1/resources/tree/children?parentId={Uri.EscapeDataString(parentId)}";
+        var page = await DocumentGetAsync(path, token, cancellationToken);
+        foreach (var item in ReadDocumentItems(page))
+        {
+            var name = ReadJsonString(item, "name");
+            if (string.IsNullOrWhiteSpace(name)) continue;
+            if (!names.Any(candidate => string.Equals(candidate, name, StringComparison.OrdinalIgnoreCase))) continue;
+            return ReadJsonString(item, "id") ?? "";
+        }
+        return "";
+    }
+
+    private async Task<JsonElement> DocumentGetAsync(string path, string token, CancellationToken cancellationToken)
+    {
+        var baseUrl = (_settings.WeeklyBriefing.DocumentBaseUrl ?? "").Trim().TrimEnd('/');
+        if (string.IsNullOrWhiteSpace(baseUrl)) baseUrl = "http://mngdocument:5095";
+        var client = _httpClientFactory.CreateClient("MngDocument");
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{baseUrl}/{path}");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var response = await client.SendAsync(request, cancellationToken);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new OperationCoreException("DOCUMENT_FAILED", $"Document {(int)response.StatusCode}: {body}", "Belge listesi alınamadı.", 502);
+        }
+        return string.IsNullOrWhiteSpace(body) ? default : JsonSerializer.Deserialize<JsonElement>(body);
+    }
+
+    private static IEnumerable<JsonElement> ReadDocumentItems(JsonElement json)
+    {
+        if (json.ValueKind == JsonValueKind.Array) return json.EnumerateArray();
+        if (json.ValueKind != JsonValueKind.Object) return Array.Empty<JsonElement>();
+        foreach (var key in new[] { "items", "data", "children", "Items" })
+        {
+            if (json.TryGetProperty(key, out var nested) && nested.ValueKind == JsonValueKind.Array)
+                return nested.EnumerateArray();
+        }
+        return Array.Empty<JsonElement>();
+    }
+
+    private static string? ReadJsonString(JsonElement item, string key)
+    {
+        if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty(key, out var value)) return null;
+        return value.ValueKind == JsonValueKind.String ? value.GetString() : value.ToString();
     }
 
     private async Task AppendRisksAsync(
@@ -388,7 +710,7 @@ public sealed class GrcIcAiService : IGrcIcAiService
     {
         var job = jobType switch
         {
-            "kontrolNoktasi" => "Seçili süreç için yeni kontrol noktası öner.",
+            "kontrolNoktasi" => "Seçili süreç için yeni kontrol noktası öner. Kayıtlardaki mevcut kontrolleri tekrar önerme.",
             "kontrolUygulamasi" => "Kontrol listesi ve soru taslağı yaz.",
             "sonucDegerlendirme" => "Kontrol veya bulgu sonucunu yorumla.",
             "riskKontrolAnalizi" => "Bağlı risk varsa kontrol ile ilişkisini yorumla.",
@@ -599,6 +921,47 @@ public sealed class GrcIcAiService : IGrcIcAiService
         return map;
     }
 
+    private static List<Dictionary<string, string>> ParseAcceptedItems(string json, Dictionary<string, string> fallback)
+    {
+        var items = new List<Dictionary<string, string>>();
+        try
+        {
+            using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(json) ? "{}" : json);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("maddeler", out var rows)
+                && rows.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var row in rows.EnumerateArray())
+                {
+                    var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    if (row.ValueKind == JsonValueKind.String)
+                    {
+                        var text = row.GetString() ?? "";
+                        if (string.IsNullOrWhiteSpace(text)) continue;
+                        map["kontrolAd"] = text.Trim();
+                        map["kontrolAciklama"] = text.Trim();
+                    }
+                    else if (row.ValueKind == JsonValueKind.Object)
+                    {
+                        FillIfEmpty(map, "kontrolAd", ReadItemName(row));
+                        FillIfEmpty(map, "kontrolAciklama", ReadItemText(row));
+                        FillIfEmpty(map, "aksiyonAciklama", ReadString(row, "aksiyonAciklama") ?? ReadString(row, "aksiyon") ?? ReadString(row, "onerilenIs"));
+                        FillIfEmpty(map, "rapor", ReadString(row, "rapor") ?? ReadString(row, "belgeleme"));
+                    }
+                    if (map.Values.Any(value => !string.IsNullOrWhiteSpace(value))) items.Add(map);
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            items.Clear();
+        }
+
+        if (items.Count == 0 && fallback.Values.Any(value => !string.IsNullOrWhiteSpace(value)))
+            items.Add(fallback);
+        return items;
+    }
+
     private static Dictionary<string, string> ParseAccepted(string json)
     {
         var map = ParseObject(json);
@@ -617,10 +980,10 @@ public sealed class GrcIcAiService : IGrcIcAiService
                     break;
                 }
                 if (item.ValueKind != JsonValueKind.Object) continue;
-                FillIfEmpty(map, "kontrolAd", ReadString(item, "kontrolAd") ?? ReadString(item, "baslik") ?? ReadString(item, "ad"));
-                FillIfEmpty(map, "kontrolAciklama", ReadString(item, "kontrolAciklama") ?? ReadString(item, "aciklama") ?? ReadString(item, "ozet"));
-                FillIfEmpty(map, "aksiyonAciklama", ReadString(item, "aksiyonAciklama"));
-                FillIfEmpty(map, "rapor", ReadString(item, "rapor"));
+                FillIfEmpty(map, "kontrolAd", ReadItemName(item));
+                FillIfEmpty(map, "kontrolAciklama", ReadItemText(item));
+                FillIfEmpty(map, "aksiyonAciklama", ReadString(item, "aksiyonAciklama") ?? ReadString(item, "aksiyon") ?? ReadString(item, "onerilenIs"));
+                FillIfEmpty(map, "rapor", ReadString(item, "rapor") ?? ReadString(item, "belgeleme"));
                 break;
             }
         }
@@ -670,6 +1033,23 @@ public sealed class GrcIcAiService : IGrcIcAiService
             ? value.GetString()
             : null;
     }
+
+    private static string? ReadItemName(JsonElement item) =>
+        ReadString(item, "kontrolAd")
+        ?? ReadString(item, "baslik")
+        ?? ReadString(item, "ad")
+        ?? ReadString(item, "madde")
+        ?? ReadString(item, "icerik")
+        ?? ReadString(item, "metin")
+        ?? ReadString(item, "text");
+
+    private static string? ReadItemText(JsonElement item) =>
+        ReadString(item, "kontrolAciklama")
+        ?? ReadString(item, "aciklama")
+        ?? ReadString(item, "ozet")
+        ?? ReadString(item, "icerik")
+        ?? ReadString(item, "metin")
+        ?? ReadString(item, "text");
 
     private static string Compact(Dictionary<string, object?> row)
     {

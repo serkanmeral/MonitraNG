@@ -1,0 +1,41 @@
+[
+  {
+    "name": "grc_surec_listeleri",
+    "description": "Süreç kartındaki eksiklik raporu listesi. Kişi yazar. Yapay zekâ yalnız taslak doldurur.",
+    "forceSchema": true,
+    "logging": "self",
+    "publish_mode": "none",
+    "indexList": [
+      { "name": "idx_surec_is", "fields": { "surecId": 1, "isTuru": 1 }, "unique": true }
+    ],
+    "permissions": {
+      "read": { "groups": ["admins", "Yonetim", "GRC Uyum", "GRC İç Kontrol", "GRC İç Kontrol AI"] },
+      "create": { "groups": ["admins", "Yonetim", "GRC Uyum", "GRC İç Kontrol", "GRC İç Kontrol AI"] },
+      "update": { "groups": ["admins", "Yonetim", "GRC Uyum", "GRC İç Kontrol", "GRC İç Kontrol AI"] },
+      "delete": { "groups": ["admins", "Yonetim"] }
+    },
+    "fields": [
+      { "fieldType": "relation", "name": "surecId", "title": "Süreç", "mandatory": true, "unique": false, "isArray": false, "relationDataset": "grc_surecler" },
+      {
+        "fieldType": "select", "name": "isTuru", "title": "İş türü", "mandatory": true, "unique": false, "isArray": false,
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "eksiklikRaporu", "label": "Eksiklik raporu" }
+        ] } }
+      },
+      { "fieldType": "text", "name": "baslik", "title": "Başlık", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 200 } },
+      { "fieldType": "text", "name": "ozet", "title": "Özet", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 2000 } },
+      { "fieldType": "text", "name": "maddelerJson", "title": "Maddeler", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 8000 } },
+      {
+        "fieldType": "select", "name": "kaynak", "title": "Kaynak", "mandatory": true, "unique": false, "isArray": false, "defaultValue": "elle",
+        "options": { "lookup": { "source": "static", "staticItems": [
+          { "value": "elle", "label": "Elle" },
+          { "value": "ai", "label": "Öneri" }
+        ] } }
+      },
+      { "fieldType": "text", "name": "oneriId", "title": "Öneri kimliği", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 80 } },
+      { "fieldType": "persons", "name": "guncelleyenId", "title": "Güncelleyen", "mandatory": false, "unique": false, "isArray": false }
+    ],
+    "validations": [],
+    "queries": []
+  }
+]

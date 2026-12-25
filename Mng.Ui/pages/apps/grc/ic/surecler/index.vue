@@ -393,7 +393,7 @@ onMounted(load);
   <div>
     <BaseBreadcrumb title="Süreçler" :breadcrumbs="breadcrumbs" />
     <v-alert type="info" variant="tonal" class="mb-4">
-      Süreç kartında kontrol noktası önerisi alınabilir. Öneri denetim kanıtı değildir.
+      Süreç kartında eksiklik raporu yazılabilir. Kontrol noktası önerisi alınabilir. Öneri denetim kanıtı değildir.
     </v-alert>
     <div class="d-flex flex-wrap ga-3 align-center mb-3">
       <v-text-field
