@@ -123,8 +123,8 @@ async function openSession() {
     timer = setInterval(() => { void poll(); }, 2000);
   } catch (error: unknown) {
     if (ticket !== generation) return;
-    const row = error as { data?: { statusMessage?: string }; statusMessage?: string; message?: string };
-    errorText.value = row.data?.statusMessage || row.statusMessage || row.message || 'Kod açılamadı.';
+    const row = error as { data?: { statusMessage?: string; message?: string }; statusMessage?: string; message?: string };
+    errorText.value = row.data?.message || row.data?.statusMessage || row.statusMessage || row.message || 'Kod açılamadı.';
   } finally {
     creating.value = false;
   }
@@ -149,7 +149,7 @@ watch(open, (value) => {
   window.removeEventListener('pagehide', onPageHide);
   stopPoll();
   void cancelSession();
-});
+}, { immediate: true });
 
 onBeforeUnmount(() => {
   window.removeEventListener('pagehide', onPageHide);

@@ -12,6 +12,7 @@ const props = defineProps<{
 const router = useRouter();
 const route = useRoute();
 const authStore = useAuthStore();
+const config = useRuntimeConfig();
 
 const password = ref("");
 const username = ref("");
@@ -31,12 +32,16 @@ const usernameRules = ref([
   (v: string) => !!v || "Kullanıcı adı gereklidir", // Fallback
 ]);
 
-// Development: AbtApp domain. domain@username is split by the auth store.
+// Local npm run dev: fill the form from .env. Production and Docker UI stay empty.
 onMounted(() => {
-  if (props.lockedDomain) return;
-  if (process.env.NODE_ENV === 'development') {
-    username.value = 'abt@smeral';
-  }
+  if (!import.meta.dev) return;
+  const user = String(config.public.devLoginUsername || "").trim();
+  const pass = String(config.public.devLoginPassword || "");
+  const domainName = String(config.public.devLoginDomain || "abt").trim();
+  if (!user || !pass) return;
+  const bareUser = user.includes("@") ? (user.split("@").pop() || user) : user;
+  username.value = props.lockedDomain ? bareUser : `${domainName}@${bareUser}`;
+  password.value = pass;
 });
 
 
