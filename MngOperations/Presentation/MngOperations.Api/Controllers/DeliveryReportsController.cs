@@ -74,4 +74,21 @@ public sealed class DeliveryReportsController : ControllerBase
         var result = await _briefing.DispatchManagementAsync(sendMail, onlyTo, cancellationToken);
         return Ok(result);
     }
+
+    /// <summary>
+    /// Tasarım Ofisi sunumunu üretir. sendMail true ise Tasarim grubuna gider.
+    /// onlyTo doluysa posta yalnız o adrese gider.
+    /// </summary>
+    [HttpPost("weekly-briefing/design")]
+    [ProducesResponseType(typeof(WeeklyBriefingDispatchResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> DispatchDesign(
+        [FromQuery] bool sendMail = false,
+        [FromQuery] string? onlyTo = null,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _briefing.DispatchDesignAsync(sendMail, onlyTo, cancellationToken);
+        return Ok(result);
+    }
 }

@@ -12,4 +12,9 @@ public interface IWeeklyBriefingDispatchService
         bool sendMail,
         string? onlyTo = null,
         CancellationToken cancellationToken = default);
+
+    Task<WeeklyBriefingDispatchResult> DispatchDesignAsync(
+        bool sendMail,
+        string? onlyTo = null,
+        CancellationToken cancellationToken = default);
 }

@@ -20,6 +20,7 @@ public static class ServiceRegistration
             _.MngHub = settings.MngHub;
             _.RabbitMq = settings.RabbitMq;
             _.MetadataCache = settings.MetadataCache;
+            _.WeeklyBriefing = settings.WeeklyBriefing;
         });
 
         return services;

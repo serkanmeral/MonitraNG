@@ -49,9 +49,10 @@ public static class WeeklyDeck
         {
             if (!string.IsNullOrWhiteSpace(office.Name))
                 office.Model.OfficeName = office.Name;
-            slides.AddRange(ContentSlides(office.Model, template: false));
+            slides.AddRange(ContentSlides(office.Model, template: false, celebrations: false));
         }
 
+        slides.Add(Celebrations(CombinedCelebrations(offices), template: false));
         return Pack(slides);
     }
 
@@ -107,7 +108,7 @@ public static class WeeklyDeck
         return Pack(slides);
     }
 
-    private static List<string> ContentSlides(WeeklyDeckModel model, bool template)
+    private static List<string> ContentSlides(WeeklyDeckModel model, bool template, bool celebrations = true)
     {
         var slides = new List<string> { Intro(model), Kpis(model) };
         slides.AddRange(PeopleSlides(model, template));
@@ -115,8 +116,40 @@ public static class WeeklyDeck
         slides.AddRange(WorkSlides(model, template));
         if (template || model.Carrying.Count > 0)
             slides.AddRange(CarryingSlides(model, template));
-        slides.Add(Celebrations(model, template));
+        if (celebrations)
+            slides.Add(Celebrations(model, template));
         return slides;
+    }
+
+    private static WeeklyDeckModel CombinedCelebrations(IReadOnlyList<WeeklyOfficeBrief> offices)
+    {
+        var first = offices[0].Model;
+        return new WeeklyDeckModel
+        {
+            OfficeName = "Yönetim",
+            WeekLabel = first.WeekLabel,
+            NextWeekLabel = first.NextWeekLabel,
+            Birthdays = MergeCelebrations(offices.SelectMany(office => office.Model.Birthdays)),
+            Anniversaries = MergeCelebrations(offices.SelectMany(office => office.Model.Anniversaries))
+        };
+    }
+
+    private static List<WeeklyCelebration> MergeCelebrations(IEnumerable<WeeklyCelebration> rows) =>
+        rows
+            .GroupBy(
+                row => $"{row.Name}\u001f{row.When}\u001f{row.Note}",
+                StringComparer.CurrentCultureIgnoreCase)
+            .Select(group => group.First())
+            .OrderBy(row => CelebrationKey(row.When))
+            .ThenBy(row => row.Name, StringComparer.Create(Tr, false))
+            .ToList();
+
+    private static int CelebrationKey(string? when)
+    {
+        if (!DateTime.TryParseExact(when, "d MMMM", Tr, DateTimeStyles.None, out var date))
+            return 9999;
+        var key = date.Month * 100 + date.Day;
+        return date.Month == 1 ? key + 1200 : key;
     }
 
     private static byte[] Pack(IReadOnlyList<string> slides)

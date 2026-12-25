@@ -60,12 +60,14 @@ public class DataGatewaySettings
 public class WeeklyBriefingSettings
 {
     public bool Enabled { get; set; } = true;
-    public string UiBaseUrl { get; set; } = "https://app.ankarabt.com";
+    public string UiBaseUrl { get; set; } = "https://mng.ankarabt.com";
     public string DocumentBaseUrl { get; set; } = "http://mngdocument:5095";
     public string GroupName { get; set; } = "Teknoloji Ofisi";
     public string ProductionFolderId { get; set; } = "9780988f-848b-4654-bfbf-9024819290b5";
     public string ManagementGroupName { get; set; } = "Yonetim";
     public string ManagementFolderId { get; set; } = "037594ce-2177-4b2c-82d6-b513dca95dac";
+    public string DesignGroupName { get; set; } = "Tasarim";
+    public string DesignFolderId { get; set; } = "94abd6fe-2bbd-46c9-a0f8-2472dab5d7a5";
 }
 
 public class MngNotifiersSettings

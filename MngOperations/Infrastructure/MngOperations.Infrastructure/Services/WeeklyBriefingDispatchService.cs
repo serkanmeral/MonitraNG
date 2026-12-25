@@ -17,10 +17,12 @@ namespace MngOperations.Infrastructure.Services;
 
 public sealed class WeeklyBriefingDispatchService : IWeeklyBriefingDispatchService
 {
-    private static readonly string[] Prefixes =
+    private static readonly string[] TechnologyPrefixes =
     [
         "HEY", "CIT", "TDH", "TTE", "CAY", "PWP", "PTTERP", "TAKP", "TYEM", "TTRN", "SUAS", "TEDAS"
     ];
+
+    private static readonly string[] DesignPrefixes = ["TAS"];
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -106,16 +108,15 @@ public sealed class WeeklyBriefingDispatchService : IWeeklyBriefingDispatchServi
         CancellationToken cancellationToken = default)
     {
         EnsureEnabled();
-        var built = await BuildTechnologyBriefAsync(cancellationToken);
-        var model = built.Model;
-        var pptx = WeeklyDeck.CreateManagement(
-        [
-            new WeeklyOfficeBrief
-            {
-                Name = model.OfficeName,
-                Model = model
-            }
-        ]);
+        var technology = await BuildTechnologyBriefAsync(cancellationToken);
+        var design = await BuildDesignBriefAsync(cancellationToken);
+        var offices = new List<WeeklyOfficeBrief>
+        {
+            new() { Name = technology.Model.OfficeName, Model = technology.Model },
+            new() { Name = design.Model.OfficeName, Model = design.Model }
+        };
+        var built = technology;
+        var pptx = WeeklyDeck.CreateManagement(offices);
         var folderId = _settings.WeeklyBriefing.ManagementFolderId;
         if (string.IsNullOrWhiteSpace(folderId))
         {
@@ -142,7 +143,7 @@ public sealed class WeeklyBriefingDispatchService : IWeeklyBriefingDispatchServi
             sendMail,
             recipients,
             $"Yönetim · {built.WeekLabel}",
-            MailBody("Yönetim brifingi hazır.", model, Link(resourceId)),
+            MailOfficesBody("Yönetim brifingi hazır.", offices, Link(resourceId)),
             $"{deckName}.pptx",
             pptx,
             "Yönetim grubunda e-posta adresi yok.",
@@ -151,7 +152,74 @@ public sealed class WeeklyBriefingDispatchService : IWeeklyBriefingDispatchServi
         _logger.LogInformation(
             "Management briefing published. Week={Week} Offices={Offices} Recipients={Recipients} Mailed={Mailed} Resource={Resource}",
             built.WeekLabel,
-            1,
+            offices.Count,
+            recipients.Count,
+            mailed,
+            resourceId);
+
+        return Result(
+            resourceId,
+            built.WeekLabel,
+            offices.Sum(item => item.Model.ClosedCount),
+            offices.Sum(item => item.Model.Points),
+            offices.Sum(item => item.Model.PreviousPoints),
+            offices.Sum(item => item.Model.Carrying.Count),
+            Link(resourceId),
+            recipients.Count,
+            mailed);
+    }
+
+    public async Task<WeeklyBriefingDispatchResult> DispatchDesignAsync(
+        bool sendMail,
+        string? onlyTo = null,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureEnabled();
+        var built = await BuildDesignBriefAsync(cancellationToken);
+        var model = built.Model;
+        var pptx = WeeklyDeck.Create(model);
+        var folderId = _settings.WeeklyBriefing.DesignFolderId;
+        if (string.IsNullOrWhiteSpace(folderId))
+        {
+            throw new OperationCoreException(
+                "BRIEFING_FOLDER",
+                "Design folder is not configured.",
+                "Tasarım klasörü ayarlı değil.",
+                500);
+        }
+
+        var deckName = $"Haftalık üretim {built.WeekLabel}";
+        var resourceId = await PublishDeckAsync(
+            pptx,
+            built.WeekLabel,
+            built.Token,
+            folderId,
+            deckName,
+            "Haftalik-Brifing-Tasarim.pptx",
+            "Tasarim ofisi sunumu",
+            $"HBR-TASARIM-{built.Monday:yyyyMMdd}",
+            cancellationToken);
+        var recipients = await PreviewOrGroupAsync(
+            built.Token,
+            onlyTo,
+            _settings.WeeklyBriefing.DesignGroupName,
+            cancellationToken);
+        var mailed = await SendBriefAsync(
+            sendMail,
+            recipients,
+            $"Tasarım Ofisi · {built.WeekLabel}",
+            MailBody("Haftalık brifing hazır.", model, Link(resourceId)),
+            $"Tasarım Ofisi {built.WeekLabel}.pptx",
+            pptx,
+            "Tasarim grubunda e-posta adresi yok.",
+            cancellationToken);
+
+        _logger.LogInformation(
+            "Design briefing published. Week={Week} Closed={Closed} Points={Points} Carrying={Carrying} Recipients={Recipients} Mailed={Mailed} Resource={Resource}",
+            built.WeekLabel,
+            model.ClosedCount,
+            model.Points,
+            model.Carrying.Count,
             recipients.Count,
             mailed,
             resourceId);
@@ -159,7 +227,31 @@ public sealed class WeeklyBriefingDispatchService : IWeeklyBriefingDispatchServi
         return Result(resourceId, built.WeekLabel, model, Link(resourceId), recipients.Count, mailed);
     }
 
-    private async Task<BuiltBrief> BuildTechnologyBriefAsync(CancellationToken cancellationToken)
+    private Task<BuiltBrief> BuildTechnologyBriefAsync(CancellationToken cancellationToken) =>
+        BuildOfficeBriefAsync(
+            "Teknoloji Ofisi",
+            TechnologyPrefixes,
+            _settings.WeeklyBriefing.GroupName,
+            "Teknoloji çalışma alanları bulunamadı.",
+            restrictToGroup: false,
+            cancellationToken);
+
+    private Task<BuiltBrief> BuildDesignBriefAsync(CancellationToken cancellationToken) =>
+        BuildOfficeBriefAsync(
+            "Tasarım Ofisi",
+            DesignPrefixes,
+            _settings.WeeklyBriefing.DesignGroupName,
+            "Tasarım çalışma alanı bulunamadı.",
+            restrictToGroup: true,
+            cancellationToken);
+
+    private async Task<BuiltBrief> BuildOfficeBriefAsync(
+        string officeName,
+        IReadOnlyList<string> prefixes,
+        string groupName,
+        string missingMessage,
+        bool restrictToGroup,
+        CancellationToken cancellationToken)
     {
         RequireReader();
         var token = RequireToken();
@@ -180,7 +272,7 @@ public sealed class WeeklyBriefingDispatchService : IWeeklyBriefingDispatchServi
 
         var visible = await _workspaces.ListVisibleAsync(cancellationToken);
         var picked = new List<(string Id, string Name)>();
-        foreach (var prefix in Prefixes)
+        foreach (var prefix in prefixes)
         {
             var hit = visible.FirstOrDefault(item =>
                 string.Equals(item.WorkItemKeyPrefix, prefix, StringComparison.OrdinalIgnoreCase));
@@ -197,14 +289,22 @@ public sealed class WeeklyBriefingDispatchService : IWeeklyBriefingDispatchServi
         {
             throw new OperationCoreException(
                 "BRIEFING_WORKSPACES",
-                "No technology workspaces were found.",
-                "Teknoloji çalışma alanları bulunamadı.",
+                "No briefing workspaces were found.",
+                missingMessage,
                 404);
         }
 
         var ids = picked.Select(item => item.Id).ToList();
         var current = await _reports.GetAsync(fromUtc, toUtc, ids, cancellationToken);
         var previous = await _reports.GetAsync(previousFromUtc, previousToUtc, ids, cancellationToken);
+        IReadOnlySet<string>? members = null;
+        if (restrictToGroup)
+        {
+            members = await GroupMemberIdsAsync(groupName, token, cancellationToken);
+            current = KeepMembers(current, members);
+            previous = KeepMembers(previous, members);
+        }
+
         var names = picked.ToDictionary(item => item.Id, item => item.Name, StringComparer.Ordinal);
         var model = BuildModel(
             current,
@@ -215,14 +315,24 @@ public sealed class WeeklyBriefingDispatchService : IWeeklyBriefingDispatchServi
             rangeLabel,
             previousWeekLabel,
             nextWeekLabel);
-        await AddCarryingAsync(model, ids, names, token, cancellationToken);
-        await AddCelebrationsAsync(model, nextMonday, zone, culture, token, cancellationToken);
+        if (members != null)
+            await ApplyMemberOpenAsync(model, ids, names, members, token, cancellationToken);
+        await AddCarryingAsync(model, ids, names, members, token, cancellationToken);
+        await AddCelebrationsAsync(model, nextMonday, zone, culture, groupName, token, cancellationToken);
+        model.OfficeName = officeName;
         return new BuiltBrief(model, monday, weekLabel, token);
     }
 
-    private async Task<List<string>> ManagementRecipientsAsync(
+    private Task<List<string>> ManagementRecipientsAsync(
         string token,
         string? onlyTo,
+        CancellationToken cancellationToken) =>
+        PreviewOrGroupAsync(token, onlyTo, _settings.WeeklyBriefing.ManagementGroupName, cancellationToken);
+
+    private async Task<List<string>> PreviewOrGroupAsync(
+        string token,
+        string? onlyTo,
+        string groupName,
         CancellationToken cancellationToken)
     {
         var single = (onlyTo ?? "").Trim();
@@ -240,7 +350,7 @@ public sealed class WeeklyBriefingDispatchService : IWeeklyBriefingDispatchServi
             return [single];
         }
 
-        return await MemberEmailsAsync(token, _settings.WeeklyBriefing.ManagementGroupName, cancellationToken);
+        return await MemberEmailsAsync(token, groupName, cancellationToken);
     }
 
     private async Task<bool> SendBriefAsync(
@@ -315,6 +425,29 @@ public sealed class WeeklyBriefingDispatchService : IWeeklyBriefingDispatchServi
             Points = model.Points,
             PreviousPoints = model.PreviousPoints,
             CarryingCount = model.Carrying.Count,
+            RecipientCount = recipientCount,
+            MailSent = mailed
+        };
+
+    private static WeeklyBriefingDispatchResult Result(
+        string resourceId,
+        string weekLabel,
+        int closedCount,
+        double points,
+        double previousPoints,
+        int carryingCount,
+        string link,
+        int recipientCount,
+        bool mailed) =>
+        new()
+        {
+            ResourceId = resourceId,
+            WeekLabel = weekLabel,
+            Link = link,
+            ClosedCount = closedCount,
+            Points = points,
+            PreviousPoints = previousPoints,
+            CarryingCount = carryingCount,
             RecipientCount = recipientCount,
             MailSent = mailed
         };
@@ -438,6 +571,7 @@ public sealed class WeeklyBriefingDispatchService : IWeeklyBriefingDispatchServi
         WeeklyDeckModel model,
         IReadOnlyList<string> workspaceIds,
         IReadOnlyDictionary<string, string> names,
+        IReadOnlySet<string>? members,
         string token,
         CancellationToken cancellationToken)
     {
@@ -516,6 +650,8 @@ public sealed class WeeklyBriefingDispatchService : IWeeklyBriefingDispatchServi
             var key = string.IsNullOrWhiteSpace(assignee)
                 ? "unassigned"
                 : alias.TryGetValue(assignee, out var canonical) ? canonical : assignee;
+            if (members != null && (key == "unassigned" || !members.Contains(key)))
+                continue;
             var who = key == "unassigned"
                 ? "Atanmamış"
                 : display.TryGetValue(key, out var shown) && !string.IsNullOrWhiteSpace(shown)
@@ -567,15 +703,11 @@ public sealed class WeeklyBriefingDispatchService : IWeeklyBriefingDispatchServi
         }
     }
 
-    private async Task AddCelebrationsAsync(
-        WeeklyDeckModel model,
-        DateTime nextMonday,
-        TimeZoneInfo zone,
-        CultureInfo culture,
+    private async Task<IReadOnlySet<string>> GroupMemberIdsAsync(
+        string groupName,
         string token,
         CancellationToken cancellationToken)
     {
-        var groupName = _settings.WeeklyBriefing.GroupName;
         var groups = await KeeperGetAsync(
             $"Group?searchTerm={Uri.EscapeDataString(groupName)}&pageSize=20",
             token,
@@ -594,8 +726,193 @@ public sealed class WeeklyBriefingDispatchService : IWeeklyBriefingDispatchServi
         {
             throw new OperationCoreException(
                 "BRIEFING_GROUP",
-                "Technology office group was not found.",
-                "Teknoloji Ofisi grubu bulunamadı.",
+                "The briefing group was not found.",
+                $"{groupName} grubu bulunamadı.",
+                404);
+        }
+
+        var users = await KeeperGetAsync(
+            $"User?groupId={Uri.EscapeDataString(groupId)}&pageSize=100&isActive=true",
+            token,
+            cancellationToken);
+        var members = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var user in ReadArray(users, "users"))
+        {
+            if (ReadBool(user, "isActive") == false)
+                continue;
+            var userId = ReadString(user, "userId");
+            var sub = ReadString(user, "keycloakUserId");
+            if (!string.IsNullOrWhiteSpace(userId))
+                members.Add(userId);
+            if (!string.IsNullOrWhiteSpace(sub))
+                members.Add(sub);
+        }
+
+        return members;
+    }
+
+    private static DeliveryReportResponse KeepMembers(DeliveryReportResponse report, IReadOnlySet<string> members)
+    {
+        var items = report.Items.Where(row => Member(row.CloserId, members)).ToList();
+        var produced = items.Where(row => !row.Rejected).ToList();
+        var culture = CultureInfo.GetCultureInfo("tr-TR");
+        var people = produced
+            .GroupBy(row => row.CloserId ?? "", StringComparer.Ordinal)
+            .Select(group =>
+            {
+                var sample = group.First();
+                var pointed = group.Where(row => row.Points.HasValue).ToList();
+                return new DeliveryPersonRow
+                {
+                    PersonId = sample.CloserId,
+                    Name = string.IsNullOrWhiteSpace(sample.CloserName) ? sample.CloserId ?? "" : sample.CloserName!,
+                    ClosedCount = group.Count(),
+                    Points = pointed.Sum(row => row.Points!.Value),
+                    UnpointedCount = group.Count(row => !row.Points.HasValue),
+                    WorkspaceCount = group.Select(row => row.WorkspaceId).Distinct(StringComparer.Ordinal).Count()
+                };
+            })
+            .OrderByDescending(row => row.Points)
+            .ThenByDescending(row => row.ClosedCount)
+            .ThenBy(row => row.Name, StringComparer.Create(culture, false))
+            .ToList();
+
+        var workspaces = report.Workspaces.Select(workspace =>
+        {
+            var rows = produced.Where(row => string.Equals(row.WorkspaceId, workspace.WorkspaceId, StringComparison.Ordinal)).ToList();
+            var pointed = rows.Where(row => row.Points.HasValue).ToList();
+            var top = rows
+                .GroupBy(row => row.CloserId ?? "", StringComparer.Ordinal)
+                .Select(group => new
+                {
+                    Id = group.Key,
+                    Name = group.First().CloserName,
+                    Points = group.Where(row => row.Points.HasValue).Sum(row => row.Points!.Value),
+                    Count = group.Count()
+                })
+                .OrderByDescending(row => row.Points)
+                .ThenByDescending(row => row.Count)
+                .FirstOrDefault();
+            return new DeliveryWorkspaceRow
+            {
+                WorkspaceId = workspace.WorkspaceId,
+                Name = workspace.Name,
+                ClosedCount = rows.Count,
+                Points = pointed.Sum(row => row.Points!.Value),
+                UnpointedCount = rows.Count(row => !row.Points.HasValue),
+                CloserCount = rows.Select(row => row.CloserId).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).Count(),
+                TopCloserId = string.IsNullOrEmpty(top?.Id) ? null : top!.Id,
+                TopCloserName = top == null ? null : top.Name,
+                OpenCount = 0
+            };
+        }).ToList();
+
+        return new DeliveryReportResponse
+        {
+            From = report.From,
+            To = report.To,
+            Summary = new DeliverySummary
+            {
+                ClosedCount = produced.Count,
+                Points = produced.Where(row => row.Points.HasValue).Sum(row => row.Points!.Value),
+                UnpointedCount = produced.Count(row => !row.Points.HasValue),
+                CloserCount = produced.Select(row => row.CloserId).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).Count(),
+                RejectedCount = items.Count(row => row.Rejected),
+                OpenCount = 0,
+                OpenPoints = 0,
+                OpenUnpointedCount = 0
+            },
+            People = people,
+            Workspaces = workspaces,
+            Items = items,
+            Truncated = report.Truncated
+        };
+    }
+
+    private async Task ApplyMemberOpenAsync(
+        WeeklyDeckModel model,
+        IReadOnlyList<string> workspaceIds,
+        IReadOnlyDictionary<string, string> names,
+        IReadOnlySet<string> members,
+        string token,
+        CancellationToken cancellationToken)
+    {
+        var rows = await ReadAllAsync(
+            OcDatasets.WorkItems,
+            new Dictionary<string, object?>
+            {
+                ["workspaceId"] = new Dictionary<string, object?> { ["$in"] = workspaceIds.ToList() },
+                ["$or"] = new object[]
+                {
+                    new Dictionary<string, object?> { ["closedAt"] = null },
+                    new Dictionary<string, object?> { ["closedAt"] = new Dictionary<string, object?> { ["$exists"] = false } }
+                }
+            },
+            token,
+            cancellationToken);
+
+        var count = 0;
+        double points = 0;
+        var byWorkspace = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var row in rows)
+        {
+            if (IsClosed(row))
+                continue;
+            var assignee = WorkItemDataHelper.GetPersonRefId(row, "assignee");
+            if (!Member(assignee, members))
+                continue;
+            var workspaceId = WorkItemDataHelper.GetString(row, "workspaceId");
+            if (string.IsNullOrWhiteSpace(workspaceId))
+                workspaceId = WorkItemDataHelper.GetPersonRefId(row, "workspaceId") ?? "";
+            count++;
+            var scored = ReadPoints(row);
+            if (scored.HasValue)
+                points += scored.Value;
+            if (!string.IsNullOrWhiteSpace(workspaceId))
+                byWorkspace[workspaceId] = byWorkspace.TryGetValue(workspaceId, out var current) ? current + 1 : 1;
+        }
+
+        model.OpenCount = count;
+        model.OpenPoints = points;
+        foreach (var area in model.Areas)
+        {
+            var match = names.FirstOrDefault(pair => string.Equals(pair.Value, area.Name, StringComparison.Ordinal));
+            area.OpenCount = !string.IsNullOrWhiteSpace(match.Key) && byWorkspace.TryGetValue(match.Key, out var open) ? open : 0;
+        }
+    }
+
+    private static bool Member(string? id, IReadOnlySet<string> members) =>
+        !string.IsNullOrWhiteSpace(id) && members.Contains(id);
+
+    private async Task AddCelebrationsAsync(
+        WeeklyDeckModel model,
+        DateTime nextMonday,
+        TimeZoneInfo zone,
+        CultureInfo culture,
+        string groupName,
+        string token,
+        CancellationToken cancellationToken)
+    {
+        var groups = await KeeperGetAsync(
+            $"Group?searchTerm={Uri.EscapeDataString(groupName)}&pageSize=20",
+            token,
+            cancellationToken);
+        string? groupId = null;
+        foreach (var group in ReadArray(groups, "groups"))
+        {
+            if (string.Equals(ReadString(group, "name"), groupName, StringComparison.Ordinal))
+            {
+                groupId = ReadString(group, "groupId");
+                break;
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(groupId))
+        {
+            throw new OperationCoreException(
+                "BRIEFING_GROUP",
+                "The briefing group was not found.",
+                $"{groupName} grubu bulunamadı.",
                 404);
         }
 
@@ -934,11 +1251,7 @@ public sealed class WeeklyBriefingDispatchService : IWeeklyBriefingDispatchServi
 
     private static string MailBody(string heading, WeeklyDeckModel model, string link)
     {
-        var same = Math.Abs(model.Points - model.PreviousPoints) < 0.05;
-        var sentence = same
-            ? $"{model.ClosedCount} iş kapandı, {FormatNumber(model.Points)} puan. Geçen haftayla aynı."
-            : $"{model.ClosedCount} iş kapandı, {FormatNumber(model.Points)} puan. Geçen hafta {FormatNumber(model.PreviousPoints)} puandı.";
-        var encoded = System.Net.WebUtility.HtmlEncode(sentence);
+        var encoded = System.Net.WebUtility.HtmlEncode(Sentence(model));
         var href = System.Net.WebUtility.HtmlEncode(link);
         var title = System.Net.WebUtility.HtmlEncode(heading);
         return $"""
@@ -947,6 +1260,28 @@ public sealed class WeeklyBriefingDispatchService : IWeeklyBriefingDispatchServi
             <p><a href="{href}">Sunumu aç</a></p>
             <p>Bu sunum MonitraNG tarafından oluşturuldu.</p>
             """;
+    }
+
+    private static string MailOfficesBody(string heading, IReadOnlyList<WeeklyOfficeBrief> offices, string link)
+    {
+        var title = System.Net.WebUtility.HtmlEncode(heading);
+        var href = System.Net.WebUtility.HtmlEncode(link);
+        var lines = string.Join("", offices.Select(office =>
+            $"<p>{System.Net.WebUtility.HtmlEncode(office.Name)}: {System.Net.WebUtility.HtmlEncode(Sentence(office.Model))}</p>"));
+        return $"""
+            <p>{title}</p>
+            {lines}
+            <p><a href="{href}">Sunumu aç</a></p>
+            <p>Bu sunum MonitraNG tarafından oluşturuldu.</p>
+            """;
+    }
+
+    private static string Sentence(WeeklyDeckModel model)
+    {
+        var same = Math.Abs(model.Points - model.PreviousPoints) < 0.05;
+        return same
+            ? $"{model.ClosedCount} iş kapandı, {FormatNumber(model.Points)} puan. Geçen haftayla aynı."
+            : $"{model.ClosedCount} iş kapandı, {FormatNumber(model.Points)} puan. Geçen hafta {FormatNumber(model.PreviousPoints)} puandı.";
     }
 
     private static string FormatNumber(double value)
