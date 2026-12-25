@@ -423,7 +423,7 @@ async function createIssue() {
         issueForm.value.storyPoints != null && !Number.isNaN(Number(issueForm.value.storyPoints))
           ? Number(issueForm.value.storyPoints)
           : undefined,
-      extraFields: pruneIssueExtraFields(issueForm.value.extra),
+      extraFields: pruneIssueExtraFields(issueForm.value.extra, store.fieldDefinitions),
       initialComment: issueForm.value.initialComment.trim() || undefined,
       initialCommentAuthorId: auth.userInfo?.sub ?? null,
     });

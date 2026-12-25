@@ -2,6 +2,7 @@ import type { TmBoard, TmFieldDefinition, TmIssue, TmIssueCreateLayout, TmProjec
 import { assigneeUserId } from '@/composables/useTaskManagerHelpers';
 import { selectableBoardColumnIdsForProject } from '@/utils/boardTableColumns';
 import { effectiveFieldCardinality } from '@/utils/taskManagerFieldDefinitions';
+import { dateOnlyToUtcIso, isoToLocalDateTimeInput, isoToLocalDay, localDateTimeToIso } from '@/utils/localDateTime';
 
 /** Yerleşik tm_issues alanları (yeni görev formu) */
 export type NewIssueBuiltinFormKey =
@@ -100,7 +101,11 @@ export function issueToIssueFormModel(issue: TmIssue, fieldDefinitions: TmFieldD
   for (const def of fieldDefinitions) {
     if (extra[def.key] === undefined) {
       extra[def.key] = defaultExtraValue(def);
+      continue;
     }
+    const kind = (def.fieldType || '').toLowerCase();
+    if (kind === 'datetime' && extra[def.key]) extra[def.key] = isoToLocalDateTimeInput(String(extra[def.key]));
+    if (kind === 'date' && extra[def.key]) extra[def.key] = isoToLocalDay(extra[def.key]);
   }
   base.extra = extra;
   return base;
@@ -369,13 +374,20 @@ export function normalizeDueDateInput(raw: string | null | undefined): string | 
 }
 
 /** Boş ek alanları create isteğinden çıkarır */
-export function pruneIssueExtraFields(extra: Record<string, unknown>): Record<string, unknown> | undefined {
+export function pruneIssueExtraFields(
+  extra: Record<string, unknown>,
+  fieldDefinitions: TmFieldDefinition[] = [],
+): Record<string, unknown> | undefined {
+  const kinds = new Map(fieldDefinitions.map((def) => [def.key, (def.fieldType || '').toLowerCase()]));
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(extra)) {
     if (v === undefined || v === null) continue;
     if (typeof v === 'string' && !v.trim()) continue;
     if (Array.isArray(v) && v.length === 0) continue;
-    out[k] = v;
+    const kind = kinds.get(k);
+    if (kind === 'datetime' && typeof v === 'string') out[k] = localDateTimeToIso(v);
+    else if (kind === 'date' && typeof v === 'string') out[k] = dateOnlyToUtcIso(v);
+    else out[k] = v;
   }
   return Object.keys(out).length ? out : undefined;
 }

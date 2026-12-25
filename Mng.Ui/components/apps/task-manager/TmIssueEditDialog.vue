@@ -169,7 +169,7 @@ async function save() {
           ? null
           : Number(f.storyPoints),
       projectId: i.projectId,
-      extraFields: pruneIssueExtraFields(f.extra),
+      extraFields: pruneIssueExtraFields(f.extra, store.fieldDefinitions),
     });
     emit('saved');
   } finally {

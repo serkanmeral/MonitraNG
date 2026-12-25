@@ -30,6 +30,7 @@ import CrmQuickEntryDialog from '@/components/apps/automated-forms/CrmQuickEntry
 import { schedulerGetUserJobExecutions, schedulerListUserJobs } from '@/services/schedulerService';
 import type { SchedulerJob, SchedulerJobExecution } from '@/types/apps/scheduler';
 import { formatScheduleTime, parseScheduleSummary } from '@/utils/ocScheduleCron';
+import { normalizeDateTimeFieldValue } from '@/utils/localDateTime';
 import { FileCodeIcon, PlusIcon, RefreshIcon, EditIcon, TrashIcon, EyeIcon, XIcon, CheckIcon, DownloadIcon } from 'vue-tabler-icons';
 import { useFieldLabel } from '@/composables/useFieldLabel';
 import { usePagePermissions } from '@/composables/usePagePermissions';
@@ -2634,6 +2635,9 @@ const saveForm = async () => {
         } else if (value === '' && !field.mandatory) {
           // Convert empty strings to null for optional fields
           dataToSend[field.name] = null;
+        } else if (field.fieldType === 'datetime' || field.fieldType === 'date') {
+          const showTime = field.fieldType === 'datetime' && field.datetimeOptions?.showTime !== false;
+          dataToSend[field.name] = normalizeDateTimeFieldValue(value, showTime);
         } else {
           dataToSend[field.name] = value;
         }

@@ -17,6 +17,7 @@ import {
 import { DI_RESOURCE_TYPE, type DiResource } from '@/types/apps/documentIntelligence';
 import { diScanBlocksContent } from '@/utils/diFilePreview';
 import { diPageResourceLabel } from '@/utils/diPageResource';
+import { isoToLocalDay } from '@/utils/localDateTime';
 
 const NO_TOPIC = '__none__';
 
@@ -191,7 +192,7 @@ async function savePage() {
       if (!row.actions.length) lines.push(t('meetings.report.noActions'));
       for (const action of row.actions) {
         const mark = action.status === 'done' ? t('meetings.report.actionDone') : t('meetings.report.actionOpen');
-        const due = action.dueAt ? ` · ${action.dueAt}` : '';
+        const due = action.dueAt ? ` · ${isoToLocalDay(action.dueAt)}` : '';
         lines.push(`- ${mark} — ${oneLine(action.title)}${due}`);
       }
       lines.push('');
@@ -285,7 +286,7 @@ async function savePage() {
             </template>
             <v-list-item-title :class="{ 'text-decoration-line-through': action.status === 'done' }">{{ action.title }}</v-list-item-title>
             <v-list-item-subtitle v-if="action.dueAt || action.note">
-              <span v-if="action.dueAt">{{ action.dueAt }}</span>
+              <span v-if="action.dueAt">{{ isoToLocalDay(action.dueAt) }}</span>
               <span v-if="action.dueAt && action.note"> · </span>
               <span v-if="action.note">{{ action.note }}</span>
             </v-list-item-subtitle>

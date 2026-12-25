@@ -7,6 +7,7 @@ import { useAuthStore } from '@/stores/auth';
 import { DatabaseIcon, CheckIcon, XIcon, ArrowLeftIcon, PlusIcon, EditIcon, TrashIcon, FileCodeIcon, KeyIcon, ShieldIcon } from 'vue-tabler-icons';
 import type { FieldDefinition, FieldType, QueryDefinitionDto, IndexDefinition, QueryParameterDefinition, ValidationDefinition, PermissionsDefinition, PermissionDefinition } from '@/stores/apps/dataset';
 import { fetchFromMngKeeper } from '@/services/apiService';
+import { isoToLocalDateTimeInput, localDateTimeToIso } from '@/utils/localDateTime';
 
 // Get i18n instance for legacy mode
 const nuxtApp = useNuxtApp();
@@ -566,7 +567,9 @@ const openFieldModal = (mode: 'create' | 'edit', index?: number) => {
       mandatory: existingField.mandatory || false,
       unique: existingField.unique || false,
       isArray: existingField.isArray || false,
-      defaultValue: existingField.defaultValue !== undefined ? existingField.defaultValue : undefined,
+      defaultValue: existingField.fieldType === 'datetime' && existingField.defaultValue
+        ? isoToLocalDateTimeInput(String(existingField.defaultValue))
+        : (existingField.defaultValue !== undefined ? existingField.defaultValue : undefined),
       relationDataset: existingField.relationDataset,
       relationField: existingField.relationField || '__dataId',
       incrementalOptions: existingField.incrementalOptions ? {
@@ -663,7 +666,9 @@ const saveField = async () => {
   
   // Add defaultValue if provided
   if (fieldFormData.value.defaultValue !== undefined && fieldFormData.value.defaultValue !== null && fieldFormData.value.defaultValue !== '') {
-    fieldToSave.defaultValue = fieldFormData.value.defaultValue;
+    fieldToSave.defaultValue = fieldFormData.value.fieldType === 'datetime'
+      ? localDateTimeToIso(String(fieldFormData.value.defaultValue))
+      : fieldFormData.value.defaultValue;
   }
   
   // Add type-specific fields

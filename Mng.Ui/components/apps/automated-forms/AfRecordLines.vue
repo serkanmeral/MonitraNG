@@ -20,6 +20,7 @@ import { DI_RESOURCE_TYPE, type DiLinkedResource, type DiResource } from '@/type
 import { isDiOfficeEditable } from '@/utils/diFilePreview';
 import { parseAfStaticSelectItems } from '@/utils/afFormFieldPresentation';
 import { formatTrDisplayDate } from '@/utils/trDisplayDate';
+import { normalizeDateTimeFieldValue } from '@/utils/localDateTime';
 import { PlusIcon, EditIcon, XIcon, CheckIcon } from 'vue-tabler-icons';
 import { useFieldLabel } from '@/composables/useFieldLabel';
 import { openDiResourceInNewTab } from '@/utils/diResourceLink';
@@ -944,6 +945,10 @@ async function saveLine() {
       let value = dialogData.value[field.name];
       if (field.isArray) payload[field.name] = Array.isArray(value) ? value : [];
       else if (value === '' && !field.mandatory) payload[field.name] = null;
+      else if (field.fieldType === 'datetime' || field.fieldType === 'date') {
+        const showTime = field.fieldType === 'datetime' && field.datetimeOptions?.showTime !== false;
+        payload[field.name] = normalizeDateTimeFieldValue(value, showTime);
+      }
       else payload[field.name] = value;
     }
     const minutes = props.config.minutes;

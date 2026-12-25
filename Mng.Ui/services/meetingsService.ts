@@ -5,6 +5,7 @@ import {
   ocListDataset,
   ocUpdate,
 } from '@/services/operationCoreService';
+import { dateOnlyToUtcIso, localDateTimeToIso } from '@/utils/localDateTime';
 
 export const MT_MEETINGS = 'mt_meetings';
 export const MT_MEETING_ACTIONS = 'mt_meeting_actions';
@@ -492,8 +493,8 @@ function mapTopic(raw: unknown): OrgMeetingTopic | null {
 function meetingPayload(input: OrgMeetingInput): Record<string, unknown> {
   return {
     title: input.title.trim(),
-    startAt: input.startAt,
-    endAt: input.endAt || null,
+    startAt: localDateTimeToIso(input.startAt) || input.startAt,
+    endAt: input.endAt ? localDateTimeToIso(input.endAt) : null,
     status: input.status,
     location: input.location?.trim() || null,
     meetingUrl: input.meetingUrl?.trim() || null,
@@ -516,7 +517,7 @@ function actionPayload(input: OrgMeetingActionInput): Record<string, unknown> {
     meetingId: input.meetingId,
     title: input.title.trim(),
     assigneeId: input.assigneeId || null,
-    dueAt: input.dueAt || null,
+    dueAt: input.dueAt ? dateOnlyToUtcIso(input.dueAt) : null,
     status: input.status,
     note: input.note?.trim() || null,
   };

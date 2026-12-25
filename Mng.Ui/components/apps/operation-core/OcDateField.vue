@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { dateOnlyToUtcIso, isoToLocalDay, isoToLocalTime, localDayAndTimeToIso } from '@/utils/localDateTime';
 
 const model = defineModel<unknown>({ required: true });
 
@@ -32,15 +33,11 @@ const props = withDefaults(
 const open = ref(false);
 
 function dayPart(value: unknown): string {
-  const text = String(value ?? '').trim();
-  const match = text.match(/^(\d{4}-\d{2}-\d{2})/);
-  return match?.[1] ?? '';
+  return isoToLocalDay(value);
 }
 
 function timePart(value: unknown): string {
-  const text = String(value ?? '').trim();
-  const match = text.match(/T(\d{2}:\d{2})/);
-  return match?.[1] ?? '';
+  return isoToLocalTime(value);
 }
 
 function formatDay(day: string): string {
@@ -77,7 +74,7 @@ function write(day: string, time: string) {
     model.value = null;
     return;
   }
-  model.value = props.withTime ? `${day}T${time || '00:00'}` : day;
+  model.value = props.withTime ? localDayAndTimeToIso(day, time || '00:00') : dateOnlyToUtcIso(day);
 }
 
 function onPick(value: unknown) {

@@ -10,6 +10,7 @@ import {
   type OrgMeetingAction,
   type OrgMeetingTopic,
 } from '@/services/meetingsService';
+import { isoToLocalDay } from '@/utils/localDateTime';
 
 const props = defineProps<{
   meetings: OrgMeeting[];
@@ -424,7 +425,7 @@ function onKpi(kind: Focus) {
                   </v-list-item-title>
                   <v-list-item-subtitle>
                     {{ meetingTitle(action) }}
-                    <span v-if="action.dueAt"> · {{ formatWhen(action.dueAt) }}</span>
+                    <span v-if="action.dueAt"> · {{ isoToLocalDay(action.dueAt) }}</span>
                   </v-list-item-subtitle>
                 </v-list-item>
               </v-list>

@@ -61,6 +61,7 @@ import {
 import { useUserStore, type User } from '@/stores/apps/user';
 import type { DiResource } from '@/types/apps/documentIntelligence';
 import { diPageResourceLabel } from '@/utils/diPageResource';
+import { isoToLocalDateTimeInput, isoToLocalDay } from '@/utils/localDateTime';
 import { TrashIcon } from 'vue-tabler-icons';
 
 definePageMeta({ layout: 'default' });
@@ -291,12 +292,7 @@ function statusColor(value: OrgMeetingStatus): string {
 }
 
 function toLocalInput(value: string | null | undefined): string {
-  if (!value) return '';
-  const parsed = Date.parse(value);
-  if (Number.isNaN(parsed)) return value.slice(0, 16);
-  const date = new Date(parsed);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return isoToLocalDateTimeInput(value);
 }
 
 function idsOf(value: unknown): string[] {
@@ -1493,7 +1489,7 @@ onMounted(async () => {
                       <v-list-item-title :class="{ 'text-decoration-line-through': action.status === 'done' }">{{ action.title }}</v-list-item-title>
                       <v-list-item-subtitle>
                         {{ personLabel(action.assigneeId) }}
-                        <span v-if="action.dueAt"> · {{ action.dueAt }}</span>
+                        <span v-if="action.dueAt"> · {{ isoToLocalDay(action.dueAt) }}</span>
                         <span v-if="action.note"> · {{ action.note }}</span>
                       </v-list-item-subtitle>
                       <template #append>

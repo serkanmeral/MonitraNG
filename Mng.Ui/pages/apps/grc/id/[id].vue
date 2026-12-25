@@ -25,6 +25,7 @@ import {
   grcUploadEvidence,
   type GrcRow,
 } from '@/composables/useGrcIc';
+import { dateOnlyToUtcIso } from '@/utils/localDateTime';
 
 definePageMeta({ layout: 'default' });
 
@@ -81,7 +82,7 @@ async function addAction() {
       bulguId: findingId.value,
       aciklama: draft.value.aciklama.trim(),
       birim: draft.value.birim.trim(),
-      aksiyonTarihi: draft.value.aksiyonTarihi || null,
+      aksiyonTarihi: dateOnlyToUtcIso(draft.value.aksiyonTarihi),
       atanmaTarihi: new Date().toISOString(),
       sorumluId: draft.value.sorumluId || grcCurrentPersonId(),
       btUyum: draft.value.btUyum,
