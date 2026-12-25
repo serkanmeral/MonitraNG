@@ -14,7 +14,7 @@ import PmPickDocumentDialog from '@/components/apps/project-management/PmPickDoc
 import PmPickWorkItemDialog from '@/components/apps/project-management/PmPickWorkItemDialog.vue';
 import PmRaidPanel from '@/components/apps/project-management/PmRaidPanel.vue';
 import PmStageGatesPanel from '@/components/apps/project-management/PmStageGatesPanel.vue';
-import PmStatusPack from '@/components/apps/project-management/PmStatusPack.vue';
+import PmPeriodDigest from '@/components/apps/project-management/PmPeriodDigest.vue';
 import { useAppI18n } from '@/composables/useAppI18n';
 import { usePmDate } from '@/composables/usePmDate';
 import { useDisplay } from 'vuetify';
@@ -42,7 +42,6 @@ import {
   pmGetProjectObligations,
   pmGetProjectProcessMaps,
   pmGetProjectStakeholders,
-  pmGetProjectStatus,
   pmGetProjectPulse,
   pmListProjectDecisions,
   pmListProjectRaid,
@@ -63,7 +62,6 @@ import type {
   PmWbsItem,
   PmWbsKind,
   PmWorkItemCandidate,
-  PmProjectStatusPack,
   PmProjectPulse,
   PmTraceDocument,
 } from '@/types/apps/projectManagement';
@@ -97,6 +95,9 @@ const PmPackCatalog = defineAsyncComponent(
 );
 const PmProjectDashboard = defineAsyncComponent(
   () => import('@/components/apps/project-management/PmProjectDashboard.vue'),
+);
+const PmProjectStanding = defineAsyncComponent(
+  () => import('@/components/apps/project-management/PmProjectStanding.vue'),
 );
 const PmProjectOperationPanel = defineAsyncComponent(
   () => import('@/components/apps/project-management/PmProjectOperationPanel.vue'),
@@ -178,17 +179,17 @@ type PmViewTab =
   | 'packs'
   | 'library'
   | 'dashboard'
+  | 'standing'
   | 'status'
   | 'operation';
 
 const viewTab = ref<PmViewTab>(route.query.tab === 'operation' ? 'operation' : 'gantt');
-const meetingFocus = ref<{ id: string; n: number } | null>(null);
+const meetingFocus = ref<{ id: string; n: number; tab?: 'event' | 'actions' } | null>(null);
+const meetingOverlay = ref(false);
 const dutiesAlive = ref(false);
 const dutiesRevision = ref(0);
 const libraryFocusId = ref<string | null>(null);
 const { mdAndUp } = useDisplay();
-const statusPack = ref<PmProjectStatusPack | null>(null);
-const statusLoading = ref(false);
 const dashboardPulse = ref<PmProjectPulse | null>(null);
 const dashboardLoading = ref(false);
 const tabLoaded = ref(new Set<string>());
@@ -231,6 +232,7 @@ const navGroups = computed(() => [
       { value: 'wbs' as const, title: t('projectManagement.wbsTitle'), icon: 'mdi-file-tree-outline' },
       { value: 'deps' as const, title: t('projectManagement.depsTitle'), icon: 'mdi-source-fork' },
       { value: 'dashboard' as const, title: t('projectManagement.dashboard.title'), icon: 'mdi-view-dashboard-outline' },
+      { value: 'standing' as const, title: t('projectManagement.standing.title'), icon: 'mdi-progress-check' },
       { value: 'status' as const, title: t('projectManagement.statusPack.title'), icon: 'mdi-flag-outline' },
     ],
   },
@@ -616,13 +618,24 @@ function openProjectTab(tab: string) {
 }
 
 function openAssignmentMeeting(id: string) {
-  meetingFocus.value = { id, n: Date.now() };
+  meetingFocus.value = { id, n: Date.now(), tab: 'actions' };
   viewTab.value = 'meetings';
+}
+
+function openMeetingFromStory(id: string) {
+  if (!id) return;
+  meetingOverlay.value = true;
+  meetingFocus.value = { id, n: Date.now(), tab: 'event' };
+}
+
+function onMeetingDialogClosed() {
+  if (viewTab.value === 'meetings') return;
+  meetingOverlay.value = false;
+  meetingFocus.value = null;
 }
 
 function resetTabCache() {
   tabLoaded.value = new Set(['overview', 'gantt', 'wbs', 'deps', 'gates']);
-  statusPack.value = null;
   dashboardPulse.value = null;
 }
 
@@ -661,19 +674,6 @@ async function loadDetail() {
   }
 }
 
-async function loadStatusPack() {
-  if (!projectId.value) return;
-  statusLoading.value = true;
-  try {
-    statusPack.value = await pmGetProjectStatus(projectId.value);
-  } catch (error) {
-    statusPack.value = null;
-    panelError(error, 'projectManagement.errors.loadFailed');
-  } finally {
-    statusLoading.value = false;
-  }
-}
-
 async function loadDashboardPulse() {
   if (!projectId.value) return;
   dashboardLoading.value = true;
@@ -691,7 +691,7 @@ async function ensureTabData(tab: string, force = false) {
   if (!projectId.value || !detail.value) return;
   if (!force && tabLoaded.value.has(tab)) return;
 
-  const coreTabs = new Set(['overview', 'gantt', 'wbs', 'deps', 'gates', 'packs', 'library', 'meetings', 'assignments', 'settings']);
+  const coreTabs = new Set(['overview', 'gantt', 'wbs', 'deps', 'gates', 'packs', 'library', 'meetings', 'assignments', 'settings', 'status']);
   if (coreTabs.has(tab)) {
     markTabLoaded(tab);
     return;
@@ -701,10 +701,8 @@ async function ensureTabData(tab: string, force = false) {
   try {
     switch (tab) {
       case 'dashboard':
+      case 'standing':
         await loadDashboardPulse();
-        break;
-      case 'status':
-        await loadStatusPack();
         break;
       case 'decisions':
         mergeDetail({ decisions: await pmListProjectDecisions(projectId.value) });
@@ -1061,14 +1059,20 @@ function openBindEvidence(row: PmWbsItem) {
   void loadEvidenceCandidates();
 }
 
-async function bindEvidenceSelected(resourceId: string) {
-  if (!evidenceTarget.value || !resourceId.trim()) return;
+async function bindEvidenceSelected(resourceIds: string[]) {
+  if (!evidenceTarget.value) return;
+  const ids = resourceIds.map((id) => id.trim()).filter(Boolean);
+  if (!ids.length) return;
   evidenceSaving.value = true;
   try {
-    await pmBindWbsEvidence(evidenceTarget.value.id, resourceId.trim());
+    for (const resourceId of ids) {
+      await pmBindWbsEvidence(evidenceTarget.value.id, resourceId);
+    }
     toast.push({
       title: t('projectManagement.notify.successTitle'),
-      message: t('projectManagement.notify.evidenceBound'),
+      message: ids.length === 1
+        ? t('projectManagement.notify.evidenceBound')
+        : t('projectManagement.notify.evidenceBoundMany', { count: ids.length }),
       severity: 'success',
     });
     await loadDetail();
@@ -1077,6 +1081,7 @@ async function bindEvidenceSelected(resourceId: string) {
     await loadEvidenceCandidates();
   } catch (error) {
     panelError(error, 'projectManagement.errors.saveFailed');
+    await loadEvidenceCandidates();
   } finally {
     evidenceSaving.value = false;
   }
@@ -1122,14 +1127,20 @@ function openBindReference(row: PmWbsItem) {
   void loadReferenceCandidates();
 }
 
-async function bindReferenceSelected(resourceId: string) {
-  if (!referenceTarget.value || !resourceId.trim()) return;
+async function bindReferenceSelected(resourceIds: string[]) {
+  if (!referenceTarget.value) return;
+  const ids = resourceIds.map((id) => id.trim()).filter(Boolean);
+  if (!ids.length) return;
   referenceSaving.value = true;
   try {
-    await pmBindWbsReference(referenceTarget.value.id, resourceId.trim());
+    for (const resourceId of ids) {
+      await pmBindWbsReference(referenceTarget.value.id, resourceId);
+    }
     toast.push({
       title: t('projectManagement.notify.successTitle'),
-      message: t('projectManagement.notify.referenceBound'),
+      message: ids.length === 1
+        ? t('projectManagement.notify.referenceBound')
+        : t('projectManagement.notify.referenceBoundMany', { count: ids.length }),
       severity: 'success',
     });
     await loadDetail();
@@ -1138,6 +1149,7 @@ async function bindReferenceSelected(resourceId: string) {
     await loadReferenceCandidates();
   } catch (error) {
     panelError(error, 'projectManagement.errors.saveFailed');
+    await loadReferenceCandidates();
   } finally {
     referenceSaving.value = false;
   }
@@ -1164,12 +1176,12 @@ async function unbindReference(resourceId: string) {
   }
 }
 
-function onEvidencePicked(resource: DiResource) {
-  void bindEvidenceSelected(resource.id);
+function onEvidencePicked(resources: DiResource[]) {
+  void bindEvidenceSelected(resources.map((resource) => resource.id));
 }
 
-function onReferencePicked(resource: DiResource) {
-  void bindReferenceSelected(resource.id);
+function onReferencePicked(resources: DiResource[]) {
+  void bindReferenceSelected(resources.map((resource) => resource.id));
 }
 
 onMounted(() => {
@@ -1704,6 +1716,17 @@ watch(viewTab, (tab) => {
         />
       </v-card-text>
 
+      <PmMeetingsPanel
+        v-if="meetingOverlay && viewTab !== 'meetings'"
+        v-show="false"
+        :project-id="projectId"
+        :project-code="detail?.project.code || ''"
+        :hub-folder-id="detail?.project.diFolderId"
+        :wbs="wbs"
+        :meeting-focus="meetingFocus"
+        @closed="onMeetingDialogClosed"
+      />
+
       <v-card-text v-else-if="viewTab === 'settings'" class="px-6 py-4">
         <PmProjectSettingsPanel :project-id="projectId" />
       </v-card-text>
@@ -1783,8 +1806,22 @@ watch(viewTab, (tab) => {
         />
       </v-card-text>
 
+      <v-card-text v-else-if="viewTab === 'standing'" class="px-6 py-4">
+        <PmProjectStanding
+          :project-id="projectId"
+          :pulse="dashboardPulse"
+          :loading="dashboardLoading || tabLoading || loading"
+          @navigate="openProjectTab"
+          @open-meeting="openMeetingFromStory"
+        />
+      </v-card-text>
+
       <v-card-text v-else-if="viewTab === 'status'" class="px-6 py-4">
-        <PmStatusPack :pack="statusPack" :loading="statusLoading || tabLoading || loading" />
+        <PmPeriodDigest
+          :project-id="projectId"
+          @navigate="openProjectTab"
+          @open-meeting="openMeetingFromStory"
+        />
       </v-card-text>
 
       <v-card-text v-if="dutiesAlive" v-show="viewTab === 'assignments'" class="px-6 py-4">
@@ -2177,7 +2214,9 @@ watch(viewTab, (tab) => {
       :project-code="detail?.project.code || ''"
       :hub-folder-id="detail?.project.diFolderId"
       :exclude-resource-ids="evidenceBound.map((row) => row.resourceId)"
-      @pick="onEvidencePicked"
+      multiple
+      :max-selection="50"
+      @pick-many="onEvidencePicked"
       @hub-ready="onLibraryHubReady"
     />
     <PmPickDocumentDialog
@@ -2186,7 +2225,9 @@ watch(viewTab, (tab) => {
       :project-code="detail?.project.code || ''"
       :hub-folder-id="detail?.project.diFolderId"
       :exclude-resource-ids="referenceBound.map((row) => row.resourceId)"
-      @pick="onReferencePicked"
+      multiple
+      :max-selection="50"
+      @pick-many="onReferencePicked"
       @hub-ready="onLibraryHubReady"
     />
   </div>

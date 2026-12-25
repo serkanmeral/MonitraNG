@@ -227,13 +227,14 @@ function selectStatus(status: PmAuditPackStatus) {
   form.value.status = status;
 }
 
-function pickDocument(resource: DiResource) {
-  const id = resource.id;
-  if (form.value.resources.some((row) => row.id === id)) return;
-  form.value.resources = [
-    ...form.value.resources,
-    { id, title: diPageResourceLabel(resource) || id },
-  ];
+function pickDocuments(resources: DiResource[]) {
+  const next = [...form.value.resources];
+  for (const resource of resources) {
+    const id = resource.id;
+    if (!id || next.some((row) => row.id === id)) continue;
+    next.push({ id, title: diPageResourceLabel(resource) || id });
+  }
+  form.value.resources = next;
 }
 
 function removeResource(id: string) {
@@ -607,7 +608,9 @@ function onDeleteDialog(open: boolean) {
       :project-code="projectCode"
       :hub-folder-id="hubFolderId"
       :exclude-resource-ids="selectedIds"
-      @pick="pickDocument"
+      multiple
+      :max-selection="50"
+      @pick-many="pickDocuments"
       @hub-ready="emit('hubReady', $event)"
     />
 

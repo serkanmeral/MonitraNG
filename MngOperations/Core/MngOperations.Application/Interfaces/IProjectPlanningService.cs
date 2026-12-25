@@ -78,6 +78,12 @@ public interface IProjectPlanningService
 
     Task<ProjectPulseDto> GetProjectPulseAsync(string projectId, CancellationToken ct = default);
 
+    Task<ProjectPeriodDto> GetProjectPeriodAsync(
+        string projectId,
+        DateTime? from,
+        DateTime? to,
+        CancellationToken ct = default);
+
     Task<IReadOnlyList<DecisionDto>> ListDecisionsAsync(string projectId, CancellationToken ct = default);
 
     Task<DecisionDto> CreateDecisionAsync(string projectId, CreateDecisionRequest request, CancellationToken ct = default);

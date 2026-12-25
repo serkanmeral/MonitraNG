@@ -88,13 +88,14 @@ const props = defineProps<{
   hubFolderId?: string | null;
   wbs: PmWbsItem[];
   loading?: boolean;
-  meetingFocus?: { id: string; n: number } | null;
+  meetingFocus?: { id: string; n: number; tab?: MeetingDialogTab } | null;
 }>();
 
 const emit = defineEmits<{
   changed: [];
   hubReady: [id: string];
   navigate: [tab: string];
+  closed: [];
 }>();
 
 const { t, locale } = useAppI18n();
@@ -1790,15 +1791,20 @@ async function executeDeleteAction() {
   }
 }
 
-async function openFocusedMeeting(focus: { id: string; n: number } | null | undefined) {
+async function openFocusedMeeting(focus: { id: string; n: number; tab?: MeetingDialogTab } | null | undefined) {
   if (!focus?.id) return;
   try {
     const meeting = await pmGetMeeting(focus.id);
-    await openEditMeeting(meeting, 'actions');
+    await openEditMeeting(meeting, focus.tab ?? 'actions');
   } catch (error) {
     panelError(error, 'projectManagement.errors.loadFailed');
+    emit('closed');
   }
 }
+
+watch(meetingDialog, (open, wasOpen) => {
+  if (wasOpen && !open) emit('closed');
+});
 
 onMounted(() => {
   void loadSummary();

@@ -1044,6 +1044,51 @@ export interface PmStatusCounts {
   currentProcessMap?: number;
 }
 
+export type PmPeriodKind =
+  | 'workDone'
+  | 'statusChange'
+  | 'comment'
+  | 'file'
+  | 'meeting'
+  | 'decision'
+  | 'gate';
+
+export interface PmPeriodSummary {
+  workDone?: number;
+  statusChange?: number;
+  comment?: number;
+  file?: number;
+  meeting?: number;
+  decision?: number;
+  gate?: number;
+}
+
+export interface PmPeriodEvent {
+  id: string;
+  at: string;
+  kind: PmPeriodKind | string;
+  note?: string | null;
+  title: string;
+  detail?: string | null;
+  actor?: string | null;
+  actorId?: string | null;
+  wbsId?: string | null;
+  wbsCode?: string | null;
+  workItemId?: string | null;
+  workItemKey?: string | null;
+  resourceId?: string | null;
+}
+
+export interface PmProjectPeriod {
+  projectId: string;
+  from: string;
+  to: string;
+  generatedAt: string;
+  truncated?: boolean;
+  summary: PmPeriodSummary;
+  events: PmPeriodEvent[];
+}
+
 export interface PmProjectStatusPack {
   projectId: string;
   generatedAt: string;

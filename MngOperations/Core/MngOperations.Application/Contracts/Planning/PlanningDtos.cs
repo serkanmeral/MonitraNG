@@ -366,6 +366,56 @@ public sealed class ProjectStatusPackDto
     public ProjectProcessMapsDto ProcessMaps { get; set; } = new();
 }
 
+public static class ProjectPeriodKinds
+{
+    public const string WorkDone = "workDone";
+    public const string StatusChange = "statusChange";
+    public const string Comment = "comment";
+    public const string File = "file";
+    public const string Meeting = "meeting";
+    public const string Decision = "decision";
+    public const string Gate = "gate";
+}
+
+public sealed class ProjectPeriodSummaryDto
+{
+    public int WorkDone { get; set; }
+    public int StatusChange { get; set; }
+    public int Comment { get; set; }
+    public int File { get; set; }
+    public int Meeting { get; set; }
+    public int Decision { get; set; }
+    public int Gate { get; set; }
+}
+
+public sealed class ProjectPeriodEventDto
+{
+    public string Id { get; set; } = string.Empty;
+    public DateTime At { get; set; }
+    public string Kind { get; set; } = string.Empty;
+    public string? Note { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string? Detail { get; set; }
+    public string? Actor { get; set; }
+    public string? ActorId { get; set; }
+    public string? WbsId { get; set; }
+    public string? WbsCode { get; set; }
+    public string? WorkItemId { get; set; }
+    public string? WorkItemKey { get; set; }
+    public string? ResourceId { get; set; }
+}
+
+public sealed class ProjectPeriodDto
+{
+    public string ProjectId { get; set; } = string.Empty;
+    public DateTime From { get; set; }
+    public DateTime To { get; set; }
+    public DateTime GeneratedAt { get; set; }
+    public bool Truncated { get; set; }
+    public ProjectPeriodSummaryDto Summary { get; set; } = new();
+    public IReadOnlyList<ProjectPeriodEventDto> Events { get; set; } = Array.Empty<ProjectPeriodEventDto>();
+}
+
 public sealed class ProjectPulseActionDto
 {
     public string Tab { get; set; } = "status";

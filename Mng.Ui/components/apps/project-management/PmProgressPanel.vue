@@ -369,11 +369,17 @@ async function executeClaimDelete() {
   }
 }
 
-function pickDocument(resource: DiResource) {
-  const id = resource.id;
-  if (!id || claimForm.value.resourceIds.includes(id)) return;
-  claimForm.value.resourceIds = [...claimForm.value.resourceIds, id];
-  evidenceTitles.value = { ...evidenceTitles.value, [id]: resource.title || resource.name || id };
+function pickDocuments(resources: DiResource[]) {
+  const nextIds = [...claimForm.value.resourceIds];
+  const nextTitles = { ...evidenceTitles.value };
+  for (const resource of resources) {
+    const id = resource.id;
+    if (!id || nextIds.includes(id)) continue;
+    nextIds.push(id);
+    nextTitles[id] = resource.title || resource.name || id;
+  }
+  claimForm.value.resourceIds = nextIds;
+  evidenceTitles.value = nextTitles;
 }
 
 function evidenceLabel(id: string) {
@@ -612,7 +618,9 @@ function sliceShare(row: PmPaymentSlice) {
       :project-code="projectCode"
       :hub-folder-id="hubFolderId"
       :exclude-resource-ids="claimForm.resourceIds"
-      @pick="pickDocument"
+      multiple
+      :max-selection="50"
+      @pick-many="pickDocuments"
       @hub-ready="emit('hubReady', $event)"
     />
 

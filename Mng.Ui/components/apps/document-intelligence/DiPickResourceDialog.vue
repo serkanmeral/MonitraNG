@@ -3,13 +3,24 @@ import { computed, ref, watch } from 'vue';
 import DiResourceTree from '@/components/apps/document-intelligence/DiResourceTree.vue';
 import { useAppI18n } from '@/composables/useAppI18n';
 import { usePanelErrorNotify } from '@/composables/useApiErrorNotify';
-import { diGetBootstrap, diGetById, diGetRecent, diGetTreeChildren, diSearch } from '@/services/documentIntelligenceService';
+import {
+  diContentSearch,
+  diGetBootstrap,
+  diGetById,
+  diGetChildren,
+  diGetRecent,
+  diGetTreeChildren,
+  type DiContentSearchHit,
+} from '@/services/documentIntelligenceService';
 import {
   DI_RESOURCE_TYPE,
   type DiResource,
   type DiTreeNode,
 } from '@/types/apps/documentIntelligence';
 import { diPageResourceIcon, diPageResourceLabel } from '@/utils/diPageResource';
+
+const SEARCH_MIN = 3;
+const PICKER_PAGE_SIZE = 10;
 
 const props = withDefaults(
   defineProps<{
@@ -77,13 +88,16 @@ const children = ref<DiResource[]>([]);
 const treeLoading = ref(false);
 const childrenLoading = ref(false);
 const errorLocal = ref<string | null>(null);
-const selectedResourceId = ref<string | null>(null);
+const selectedResource = ref<DiResource | null>(null);
 const selectedResources = ref<DiResource[]>([]);
 const uploadInput = ref<HTMLInputElement | null>(null);
 const searchQuery = ref('');
 const searchLoading = ref(false);
-const searchResults = ref<DiResource[]>([]);
+const searchHits = ref<DiContentSearchHit[]>([]);
+const searchCapped = ref(false);
 const recentPages = ref<DiResource[]>([]);
+const listPage = ref(1);
+const listPageSize = ref(PICKER_PAGE_SIZE);
 
 const excludedSet = computed(() => {
   const ids = new Set<string>();
@@ -108,6 +122,9 @@ const treeRootLabel = computed(
 );
 
 const scopedRootId = computed(() => props.rootFolderId?.trim() || '');
+const searchText = computed(() => searchQuery.value.trim());
+const searchActive = computed(() => searchText.value.length >= SEARCH_MIN);
+const searchTooShort = computed(() => searchText.value.length > 0 && searchText.value.length < SEARCH_MIN);
 
 function isUnderRoot(r: DiResource): boolean {
   const root = scopedRootId.value;
@@ -129,7 +146,7 @@ function isChosen(id: string): boolean {
 }
 
 function rowActive(id: string): boolean {
-  return props.multiple ? isChosen(id) : selectedResourceId.value === id;
+  return props.multiple ? isChosen(id) : selectedResource.value?.id === id;
 }
 
 function rowDisabled(id: string): boolean {
@@ -138,22 +155,63 @@ function rowDisabled(id: string): boolean {
 
 const pickableChildren = computed(() => children.value.filter(isPickable));
 
+const pickableSearchHits = computed(() =>
+  searchHits.value.filter((hit) => isPickable(hit.resource)),
+);
+
+const listingItems = computed(() =>
+  searchActive.value
+    ? pickableSearchHits.value.map((hit) => hit.resource)
+    : pickableChildren.value,
+);
+
+const listingTotal = computed(() => listingItems.value.length);
+
+const listingPageCount = computed(() =>
+  Math.max(1, Math.ceil(listingTotal.value / listPageSize.value) || 1),
+);
+
 const displayedResources = computed(() => {
-  const q = searchQuery.value.trim();
-  if (q.length >= 2) return searchResults.value.filter(isPickable);
-  return pickableChildren.value;
+  const skip = (listPage.value - 1) * listPageSize.value;
+  return listingItems.value.slice(skip, skip + listPageSize.value);
 });
 
-const selectedResource = computed(
-  () => displayedResources.value.find((r) => r.id === selectedResourceId.value) ?? null
+const displayedSearchHits = computed(() => {
+  if (!searchActive.value) return [];
+  const skip = (listPage.value - 1) * listPageSize.value;
+  return pickableSearchHits.value.slice(skip, skip + listPageSize.value);
+});
+
+const listingRangeLabel = computed(() => {
+  if (!listingTotal.value) return '';
+  const from = (listPage.value - 1) * listPageSize.value + 1;
+  const to = Math.min(listPage.value * listPageSize.value, listingTotal.value);
+  return t('documentIntelligence.childrenRange', { from, to, total: listingTotal.value });
+});
+
+const showListingFooter = computed(
+  () => !props.pickFolder && listingTotal.value > listPageSize.value,
 );
 
 function resourceLabel(r: DiResource): string {
   return diPageResourceLabel(r);
 }
 
+function snippetText(hit: DiContentSearchHit): string {
+  const raw = hit.snippets[0] || '';
+  return raw.replaceAll('[[m]]', '').replaceAll('[[/m]]', '').trim();
+}
+
+function folderPath(hit: DiContentSearchHit): string {
+  return hit.folders.map((folder) => folder.name).filter(Boolean).join(' / ');
+}
+
 function activeFolderId(folderId: string | null): string | null {
   return folderId || scopedRootId.value || null;
+}
+
+function resetListingPage() {
+  listPage.value = 1;
 }
 
 async function loadRecent() {
@@ -170,20 +228,30 @@ async function loadRecent() {
 }
 
 async function runSearch() {
-  const q = searchQuery.value.trim();
-  if (q.length < 2) {
-    searchResults.value = [];
+  const q = searchText.value;
+  if (q.length < SEARCH_MIN) {
+    searchHits.value = [];
+    searchCapped.value = false;
     return;
   }
   searchLoading.value = true;
   errorLocal.value = null;
   try {
-    const res = await diSearch(q, 0, scopedRootId.value ? 80 : 30);
-    searchResults.value = res.items.filter(isPickable);
-    selectedResourceId.value = null;
+    const root = scopedRootId.value;
+    const result = await diContentSearch({
+      q,
+      scope: root ? 'library' : 'all',
+      scopeId: root || null,
+      match: 'all',
+      sort: 'relevance',
+    });
+    searchHits.value = result.items;
+    searchCapped.value = result.capped;
+    resetListingPage();
   } catch (e: unknown) {
     errorLocal.value = panelError(e, 'documentIntelligence.internalLink.searchError');
-    searchResults.value = [];
+    searchHits.value = [];
+    searchCapped.value = false;
   } finally {
     searchLoading.value = false;
   }
@@ -191,6 +259,12 @@ async function runSearch() {
 
 async function loadFolderChildren(parentId: string): Promise<DiTreeNode[]> {
   return diGetTreeChildren(parentId);
+}
+
+async function loadListing(folderId: string | null) {
+  const listing = await diGetChildren(activeFolderId(folderId));
+  children.value = listing.items;
+  resetListingPage();
 }
 
 async function loadTree() {
@@ -208,12 +282,13 @@ async function loadTree() {
       : boot.treeRoots.length
         ? boot.treeRoots
         : boot.tree;
-    children.value = boot.children.items;
     selectedFolderId.value = root;
     pickedFolder.value = root ? boot.selectedFolder : null;
-    selectedResourceId.value = null;
+    selectedResource.value = null;
+    await loadListing(root);
   } catch (e: unknown) {
     errorLocal.value = panelError(e, 'documentIntelligence.internalLink.loadTreeError');
+    children.value = [];
   } finally {
     treeLoading.value = false;
     childrenLoading.value = false;
@@ -222,16 +297,15 @@ async function loadTree() {
 
 async function selectFolder(folderId: string | null) {
   selectedFolderId.value = folderId;
-  selectedResourceId.value = null;
+  selectedResource.value = null;
   searchQuery.value = '';
-  searchResults.value = [];
+  searchHits.value = [];
+  searchCapped.value = false;
   childrenLoading.value = true;
   errorLocal.value = null;
   try {
-    const boot = await diGetBootstrap(activeFolderId(folderId));
-    children.value = boot.children.items;
+    await loadListing(folderId);
     if (!folderId) pickedFolder.value = null;
-    else if (boot.selectedFolder?.id) pickedFolder.value = boot.selectedFolder;
     else pickedFolder.value = await diGetById(folderId);
   } catch (e: unknown) {
     errorLocal.value = panelError(e, 'documentIntelligence.internalLink.loadTreeError');
@@ -243,7 +317,7 @@ async function selectFolder(folderId: string | null) {
 
 function toggleResource(resource: DiResource) {
   if (!props.multiple) {
-    selectedResourceId.value = resource.id;
+    selectedResource.value = resource;
     return;
   }
   if (isChosen(resource.id)) {
@@ -293,24 +367,37 @@ function confirmPick() {
 
 function onRowDblClick(resource: DiResource) {
   if (props.multiple) return;
-  selectedResourceId.value = resource.id;
+  selectedResource.value = resource;
   confirmPick();
+}
+
+function onListPageChange(page: number) {
+  listPage.value = page;
 }
 
 let searchDebounce: ReturnType<typeof setTimeout> | null = null;
 watch(searchQuery, () => {
   if (searchDebounce) clearTimeout(searchDebounce);
-  searchDebounce = setTimeout(() => void runSearch(), 300);
+  searchDebounce = setTimeout(() => {
+    resetListingPage();
+    void runSearch();
+  }, 300);
+});
+
+watch(listingPageCount, (count) => {
+  if (listPage.value > count) listPage.value = count;
 });
 
 watch(open, (v) => {
   if (!v) {
-    selectedResourceId.value = null;
+    selectedResource.value = null;
     selectedResources.value = [];
     pickedFolder.value = null;
     errorLocal.value = null;
     searchQuery.value = '';
-    searchResults.value = [];
+    searchHits.value = [];
+    searchCapped.value = false;
+    resetListingPage();
     return;
   }
   if (props.multiple) {
@@ -347,6 +434,9 @@ watch(open, (v) => {
           prepend-inner-icon="mdi-magnify"
           class="mb-3"
         />
+        <div v-if="searchTooShort" class="text-caption text-medium-emphasis mb-3">
+          {{ t('documentIntelligence.internalLink.searchMin') }}
+        </div>
 
         <div v-if="multiple" class="text-caption text-medium-emphasis mb-2">
           {{ t('documentIntelligence.internalLink.selectionCount', { count: selectedResources.length, max: maxSelection }) }}
@@ -363,7 +453,7 @@ watch(open, (v) => {
           </v-chip>
         </div>
 
-        <div v-if="!pickFolder && !searchQuery.trim() && recentPages.length" class="mb-3">
+        <div v-if="!pickFolder && !searchText && recentPages.length" class="mb-3">
           <div class="text-caption text-medium-emphasis mb-2">
             {{ t('documentIntelligence.internalLink.recentPages') }}
           </div>
@@ -385,25 +475,33 @@ watch(open, (v) => {
           {{ errorLocal }}
         </v-alert>
 
-        <div v-if="searchQuery.trim().length >= 2" class="flex-grow-1">
+        <div v-if="searchActive" class="flex-grow-1">
           <v-progress-linear v-if="searchLoading" indeterminate color="primary" class="mb-2" />
+          <div v-if="searchCapped" class="text-caption text-medium-emphasis mb-2">
+            {{ t('documentIntelligence.internalLink.searchCapped') }}
+          </div>
           <div v-if="!searchLoading && !displayedResources.length" class="text-body-2 text-medium-emphasis py-4">
             {{ indexedOnly ? t('documentIntelligence.internalLink.indexedEmpty') : t('documentIntelligence.internalLink.searchEmpty') }}
           </div>
-          <v-list v-else density="compact" class="py-0">
+          <v-list v-else density="compact" class="py-0 di-pick-list">
             <v-list-item
-              v-for="r in displayedResources"
-              :key="r.id"
-              :active="rowActive(r.id)"
-              :disabled="rowDisabled(r.id)"
+              v-for="hit in displayedSearchHits"
+              :key="hit.resource.id"
+              :active="rowActive(hit.resource.id)"
+              :disabled="rowDisabled(hit.resource.id)"
               rounded="lg"
-              @click="toggleResource(r)"
-              @dblclick="onRowDblClick(r)"
+              @click="toggleResource(hit.resource)"
+              @dblclick="onRowDblClick(hit.resource)"
             >
               <template #prepend>
-                <v-icon :icon="diPageResourceIcon(r)" size="20" />
+                <v-icon :icon="diPageResourceIcon(hit.resource)" size="20" />
               </template>
-              <v-list-item-title>{{ resourceLabel(r) }}</v-list-item-title>
+              <v-list-item-title>{{ resourceLabel(hit.resource) }}</v-list-item-title>
+              <v-list-item-subtitle v-if="folderPath(hit) || snippetText(hit)" class="text-caption">
+                <span v-if="folderPath(hit)">{{ folderPath(hit) }}</span>
+                <span v-if="folderPath(hit) && snippetText(hit)"> · </span>
+                <span v-if="snippetText(hit)">{{ snippetText(hit) }}</span>
+              </v-list-item-subtitle>
             </v-list-item>
           </v-list>
         </div>
@@ -434,7 +532,7 @@ watch(open, (v) => {
             <div v-if="!childrenLoading && !displayedResources.length" class="text-body-2 text-medium-emphasis py-4">
               {{ indexedOnly ? t('documentIntelligence.internalLink.indexedEmpty') : t('documentIntelligence.internalLink.noPickable') }}
             </div>
-            <v-list v-else density="compact" class="py-0">
+            <v-list v-else density="compact" class="py-0 di-pick-list">
               <v-list-item
                 v-for="r in displayedResources"
                 :key="r.id"
@@ -455,6 +553,20 @@ watch(open, (v) => {
               </v-list-item>
             </v-list>
           </div>
+        </div>
+
+        <div
+          v-if="showListingFooter"
+          class="d-flex flex-column flex-sm-row align-center justify-space-between ga-2 mt-3"
+        >
+          <span class="text-caption text-medium-emphasis">{{ listingRangeLabel }}</span>
+          <v-pagination
+            :model-value="listPage"
+            :length="listingPageCount"
+            :total-visible="5"
+            density="compact"
+            @update:model-value="onListPageChange"
+          />
         </div>
       </v-card-text>
       <v-divider />
@@ -500,5 +612,9 @@ watch(open, (v) => {
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   border-radius: 8px;
   padding: 8px;
+}
+.di-pick-list {
+  max-height: 320px;
+  overflow: auto;
 }
 </style>

@@ -14,6 +14,7 @@ import type {
   PmWorkItemCandidate,
   PmWorkItemCandidatePage,
   PmProjectStatusPack,
+  PmProjectPeriod,
   PmProjectPulse,
   PmTraceDocument,
   PmProjectDocument,
@@ -352,6 +353,18 @@ export async function pmGetProjectStatus(projectId: string): Promise<PmProjectSt
     `/api/v1/projects/${encodeURIComponent(projectId)}/status`,
     'GET',
   )) as PmProjectStatusPack;
+}
+
+export async function pmGetProjectPeriod(
+  projectId: string,
+  from: string,
+  to: string,
+): Promise<PmProjectPeriod> {
+  const query = new URLSearchParams({ from, to });
+  return (await fetchFromOperations(
+    `/api/v1/projects/${encodeURIComponent(projectId)}/period?${query.toString()}`,
+    'GET',
+  )) as PmProjectPeriod;
 }
 
 export async function pmGetProjectPulse(projectId: string): Promise<PmProjectPulse> {

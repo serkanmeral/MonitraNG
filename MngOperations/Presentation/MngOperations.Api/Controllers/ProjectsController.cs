@@ -355,6 +355,20 @@ public sealed class ProjectsController : ControllerBase
         return Ok(pulse);
     }
 
+    [HttpGet("projects/{id}/period")]
+    [ProducesResponseType(typeof(ProjectPeriodDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetPeriod(
+        string id,
+        [FromQuery] DateTime? from,
+        [FromQuery] DateTime? to,
+        CancellationToken cancellationToken)
+    {
+        var period = await _planning.GetProjectPeriodAsync(id, from, to, cancellationToken);
+        return Ok(period);
+    }
+
     [HttpGet("projects/{id}/decisions")]
     [ProducesResponseType(typeof(IReadOnlyList<DecisionDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

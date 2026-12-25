@@ -19,6 +19,7 @@ public sealed partial class ProjectPlanningService : IProjectPlanningService
     private readonly IMngDataGatewayClient _dg;
     private readonly IRequestContext _ctx;
     private readonly IMetadataCache _metadata;
+    private readonly IPersonDirectory _people;
     private readonly Lazy<IWorkItemCommandService> _workItems;
     private readonly ILogger<ProjectPlanningService> _logger;
 
@@ -26,12 +27,14 @@ public sealed partial class ProjectPlanningService : IProjectPlanningService
         IMngDataGatewayClient dg,
         IRequestContext ctx,
         IMetadataCache metadata,
+        IPersonDirectory people,
         Lazy<IWorkItemCommandService> workItems,
         ILogger<ProjectPlanningService> logger)
     {
         _dg = dg;
         _ctx = ctx;
         _metadata = metadata;
+        _people = people;
         _workItems = workItems;
         _logger = logger;
     }
