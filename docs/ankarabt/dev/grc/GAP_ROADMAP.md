@@ -1,13 +1,13 @@
 # GRC — kalan şartname işleri yol haritası
 
-**Tarih:** 22 Aralık 2026  
+**Tarih:** 28 Aralık 2026  
 **Kaynak şartname:** [Teknik_Şartname.pdf](./Teknik_Şartname.pdf)  
 **Mevcut ürün haritası:** [ROADMAP.md](./ROADMAP.md)  
-**Durum:** GRC-10 yerelde kuruldu. Kullanıcı kabulü bekleniyor. GRC-6 … GRC-9 ve GRC-11 başlamadı. Dilim ancak “kodla” dendikten sonra başlar.
+**Durum:** GRC-6 yazıldı. Kullanıcı kabulü bekleniyor. GRC-7 … GRC-9 ve GRC-11 başlamadı. Dilim ancak “kodla” dendikten sonra başlar.
 
 Bu belge, 22 Aralık 2026 karşılaştırmasında **kısmen karşılanan** ve **karşılanmayan** şartname maddelerini toplar. GRC-0 … GRC-5 ile kapanmış işler burada tekrar edilmez.
 
-İlk hedef yine yerel Docker Desktop’tır. Ofis taşıması, ilgili dilim yerelde kabul edildikten ve siz istedikten sonra yapılır. Arayüz ofise alınmaz.
+Yerel arayüz ofis gateway’ine bakar. Backend ofiste yenilenir. Arayüz ofise alınmaz.
 
 Yeni motor yazılmaz. Dataset, ilişki, kişi, doğrulama, liste, aggregate, grafik, grup yetkisi, zamanlayıcı, bildirim, DI ve MngLLM yerinde kullanılır.
 
@@ -30,13 +30,11 @@ Yeni motor yazılmaz. Dataset, ilişki, kişi, doğrulama, liste, aggregate, gra
 
 ## 2. Bugün duran taban
 
-Yerelde kurulu olanlar: çekirdek süreç ve kontrol, iç kontrol, iç denetim, risk kütüğü, KVKK envanterinin ilk dilimi, iç kontrol yapay zekâ önerisi.
+Ofiste kurulu olanlar: çekirdek süreç ve kontrol, iç kontrol, iç denetim, risk kütüğü, KVKK envanterinin ilk dilimi, iç kontrol yapay zekâ önerisi, iş akışı çizimi, GRC-6 liste ve dönem raporu.
 
 Bu tabanın üstüne kalan işler biner. Mevcut kayıtlar, gruplar ve menü korunur.
 
-Bilinen açık düzeltme, incelemeden bağımsız olarak durur:
-
-- GRC-2 aylık raporda GMY mevkii yoksa arayüz `Yonetim`e düşeceğini yazar. Arka uç yalnız sahipleri bilgilendirir.
+GRC-2 aylık raporda GMY mevkii yoksa arka uç da `Yonetim`e düşer.
 
 ---
 
@@ -60,20 +58,20 @@ Durum sütunu: **Kısmen** = işin bir parçası var. **Yok** = ilk sürümde b�
 | Madde | Durum | Bugün ne var | Kalan iş |
 |---|---|---|---|
 | BKM alan kırılımı | Yok | Genel bulgu alanları | BKM alan listesi gelince sözlük ve form |
-| Gecikme gerekçesi | Kısmen | Alan şemada durur | Kartta yazma ve görme |
-| Gecikme gününün yönetici tarafından güncellenmesi | Yok | Gün tarihten hesaplanır | İstenirse yönetici düzeltmesi; şartname “mümkünse” der |
-| Combobox arama, tüm tanımlı alanlar | Kısmen | Liste metin araması | Alan bazlı süzgeç |
-| Arama sonucunun dışa aktarılması | Yok | İç kontrol listesinde CSV yok | Süzülmüş listenin CSV / Excel çıkışı |
-| Aylık, çeyreklik, yıllık dönem raporu | Yok | Dashboard ve takvim | Dönem seçimli rapor |
+| Gecikme gerekçesi | Var | Kartta yazılır ve görünür | — |
+| Gecikme gününün yönetici tarafından güncellenmesi | Var | Yönetici günü gerekçeyle ezer; yazılmazsa tarihten hesaplanır | — |
+| Combobox arama, tüm tanımlı alanlar | Var | Liste başlık süzgeci ve gelişmiş arama | — |
+| Arama sonucunun dışa aktarılması | Var | Süzülmüş listenin CSV çıkışı | — |
+| Aylık, çeyreklik, yıllık dönem raporu | Var | Ekran ve CSV | — |
 
 ### 3.3 İç denetim
 
 | Madde | Durum | Bugün ne var | Kalan iş |
 |---|---|---|---|
-| Combobox arama ve dışa aktarma | Kısmen | Liste süzgeci sınırlı | İç kontrol ile aynı liste olgunluğu |
-| Dönem raporu | Yok | Aylık rapor sayfası | Çeyrek ve yıl; konfigüre çıktı |
+| Combobox arama ve dışa aktarma | Var | İç kontrol ile aynı liste olgunluğu | — |
+| Dönem raporu | Var | Aylık, çeyreklik, yıllık; ekran ve CSV | — |
 | BKM performans skoru formülü | Kısmen | Sözlük ağırlığı ile skor | BKM formülü gelince ayarlanır |
-| Aylık GMY ve sahip raporu | Kısmen | Sayfa ve gönderim var | GMY yoksa `Yonetim` yedeğinin arka uçta kapanması |
+| Aylık GMY ve sahip raporu | Var | GMY yoksa arka uç `Yonetim`e düşer | — |
 | Org / AD’den sorumlu güncellemesi | Kısmen | Kişi boşalınca iş yöneticiye düşer | Görev değişiminde tam otomatik yenileme |
 
 ### 3.4 Risk
@@ -105,12 +103,12 @@ Durum sütunu: **Kısmen** = işin bir parçası var. **Yok** = ilk sürümde b�
 | Madde | Durum | Bugün ne var | Kalan iş |
 |---|---|---|---|
 | Süreç kaydı, ilişki, doküman, kontrol / risk bağı | Karşılanıyor sayılır | Süreç kartı, süreç kütüphanesi | Çizim bu kayda bağlandı |
-| Akışın uygulamada çizilmesi | Yerelde var | Süreç kartı Akış sekmesi | Kabul bekleniyor |
+| Akışın uygulamada çizilmesi | Var | Süreç kartı Akış sekmesi | Kabul bekleniyor |
 | Dışarıda çizilmiş akışın alınması | Kısmen | JSON ve PNG | BPMN ve Visio sonra |
-| Akış üzerinde birinci seviye kontrol | Yerelde var | Tuval birinci seviye kontrolü çizer | İkinci seviye elle bağlanır |
+| Akış üzerinde birinci seviye kontrol | Var | Tuval birinci seviye kontrolü çizer | İkinci seviye elle bağlanır |
 | Grup, bölüm, birim, unvan, kişi eşlemesi | Kısmen | Adımda birim, unvan, kişi | Org bağı GRC-7 |
 | Akış üzerinden hatırlatma, aksiyon, bulgu | Kısmen | Tuval mevcut bulguya bağlanır | Yeni bulgu ve aksiyon formdan açılır |
-| İz ve versiyon | Yerelde var | Çizim sürümü, yayın ve geçmiş | Kabul bekleniyor |
+| İz ve versiyon | Var | Çizim sürümü, yayın ve geçmiş | Kabul bekleniyor |
 
 ### 3.7 Entegrasyon
 
@@ -147,7 +145,7 @@ GRC-10 İş akışı çizimi
 GRC-11 BKM göçü ve kırılım     ← ayrı proje
 ```
 
-GRC-6, bugünkü ekranların şartnameye yaklaşmasıdır. GRC-9 büyük yeni yüzeydir. GRC-10 yerelde kuruldu. GRC-11 ürün değil, BKM geçişidir.
+GRC-6 yazıldı; kabul beklenir. GRC-9 büyük yeni yüzeydir. GRC-10 ofiste durur. GRC-11 ürün değil, BKM geçişidir.
 
 ---
 
@@ -164,9 +162,10 @@ GRC-6, bugünkü ekranların şartnameye yaklaşmasıdır. GRC-9 büyük yeni y�
 - Süzülmüş listenin CSV çıkışı.
 - Aylık, çeyreklik, yıllık dönem raporu. İç kontrol ve iç denetim ayrıdır.
 - GRC-2 aylık raporda GMY yoksa `Yonetim` yedeği arka uçta da işler.
-- Gecikme günü hesabı durur. Yönetici düzeltmesi bu dilimde konuşulur; şartname “mümkünse” dediği için varsayılan kapalıdır.
+- Gecikme günü hesabı durur. Yönetici günü gerekçeyle ezer.
+- Yönetici: Keeper manager kullanıcıları + iç kontrol / iç denetim bildirim ayarında seçilen gruplar.
 
-Çıktı: kullanıcı bulguyu alana göre süzer, dışa alır, dönem raporu görür. Gecikme gerekçesi iç kontrolde de yazılır.
+Çıktı: kullanıcı bulguyu alana göre süzer, dışa alır, dönem raporu görür. Gecikme gerekçesi iç kontrolde de yazılır. Dilim 28 Aralık 2026’da yazıldı; kabul beklenir.
 
 Bu dilimde olmayanlar: çizim, KVKK ikinci dilim, BKM formülü.
 
@@ -225,11 +224,11 @@ Bu dilimde olmayanlar: mevcut KVKK uygulamasından veri göçü.
 
 ### GRC-10 — İş akışı çizimi
 
-Şartnamenin beşinci fonksiyonunu tamamlar. Süreç kaydı durur. Çizim bu kayda bağlanır. 22 Aralık 2026’da yerelde kuruldu. Kullanıcı kabulü bekleniyor.
+Şartnamenin beşinci fonksiyonunu tamamlar. Süreç kaydı durur. Çizim bu kayda bağlanır. Ofiste kuruludur. Kullanıcı kabulü bekleniyor.
 
 Kilitlenen kararlar: tam GRC-10; içe aktarma JSON + PNG; BPMN ve Visio sonra; adımdan yalnız mevcut bulgu bağlanır; ayrı iş akışı motoru yoktur.
 
-Yerelde duranlar:
+Ofiste duranlar:
 
 - Süreç kartında akış çizimi, kayıt, yayın, sürüm ve geçmiş.
 - JSON ve PNG alma. JSON ile tuvale yükleme.
@@ -283,7 +282,7 @@ Bu maddeler tahmin yürütülerek yazılmaz. Dilim başlamadan konuşulur.
 
 | Dilim | Kilit |
 |---|---|
-| GRC-6 | Dönem raporu CSV mi, ekran mı, ikisi mi. Gecikme günü yönetici tarafından ezilsin mi |
+| GRC-6 | Kilitlendi: dönem raporu ekran + CSV. Gecikme günü yönetici ezer; gerekçe zorunlu. Yönetici = manager kullanıcıları + seçilen gruplar |
 | GRC-7 | Birim org’dan zorunlu mu, metin yedek kalsın mı |
 | GRC-8 | İştah kurum geneli mi, tip veya birim bazında mı |
 | GRC-9 | Yasal süreler, Hukuk grubu, imha kanıt klasörü |
@@ -296,13 +295,13 @@ Bu maddeler tahmin yürütülerek yazılmaz. Dilim başlamadan konuşulur.
 
 | Adım | Yer |
 |---|---|
-| Dilim kodu ve kurulum | Yerel Docker Desktop, alan `abt` |
+| Dilim kodu | Yerel kod; veri ofis gateway `http://192.168.1.249:5040` |
 | Kabul | Siz yerel arayüzden bakarsınız |
-| Ofis | Dilim kabulünden sonra, sizin isteğinizle |
+| Ofis | Backend ve kurulum ofiste yenilenir |
 | Arayüz | Ofise alınmaz; `npm run dev` ile bakılır |
 | Demo kayıt | Ofise kopyalanmaz. Ofiste tohum yeniden yüklenir |
 
-Bir dilim yerelde kurulmadan ofise gitmez. GRC-11 ofis BKM ortamı netleşmeden başlamaz.
+Backend ve kurulum ofiste yenilenir. Arayüz ofise alınmaz. GRC-11 ofis BKM ortamı netleşmeden başlamaz.
 
 ---
 
@@ -313,11 +312,11 @@ Bir dilim yerelde kurulmadan ofise gitmez. GRC-11 ofis BKM ortamı netleşmeden 
 | Kiralama, 1 ay kurulum, SLA, ceza, iş devri eğitimi | Ticari madde |
 | Yapay zekânın kaydı kendisinin açması | Kilitli karar: öneri, kabul kişiye ait |
 | DataGateway satır ve sütun yetkisi | Ayrı konuşma |
-| Mevcut GRC-0 … GRC-5’in ofise alınması | Ürün boşluğu değil; kabul sonrası taşıma |
+| Mevcut GRC dilimlerinin ofise alınması | Ürün boşluğu değil; kurulum işi |
 | Tanımlamalar eğitim sayfalarının ofise yayını | İstendiğinde ayrı iş |
 
 ---
 
 ## 10. Önerilen ilk adım
 
-Önce yerelde GRC-0 … GRC-5 ve Süreçler incelenir. GRC-10 yerelde kuruldu. İnceleme kapanınca GRC-6 konuşulur. GRC-6 küçük ve mevcut ekranlara yakındır. KVKK ikinci dilim ondan sonra gelir.
+GRC-6 yazıldı. Kabul sonrası sıradaki dilim GRC-7 org bağlarıdır. KVKK ikinci dilim GRC-9’dadır.

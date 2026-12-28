@@ -2,13 +2,17 @@
 import { computed, onMounted, ref } from 'vue';
 import BaseBreadcrumb from '@/components/shared/BaseBreadcrumb.vue';
 import GrcIcAiPanel from '@/components/apps/grc/GrcIcAiPanel.vue';
+import GrcToneChip from '@/components/apps/grc/GrcToneChip.vue';
 import { fetchFromOperations } from '@/services/apiService';
 import {
   grcActionClosed,
+  grcActionDelayDays,
   grcCanManage,
   grcDay,
+  grcIcActionLate,
   grcId,
   grcList,
+  grcPersonName,
   grcStatusMaps,
   grcText,
   grcToday,
@@ -23,13 +27,17 @@ const errorText = ref('');
 const scanText = ref('');
 const findings = ref<GrcRow[]>([]);
 const actions = ref<GrcRow[]>([]);
+const surecler = ref<GrcRow[]>([]);
 const closedFinding = ref('');
 const closedAction = ref('');
+const selectedProcessId = ref('');
 
 const breadcrumbs = [
   { text: 'GRC', disabled: false, href: '/apps/grc/ic' },
   { text: 'İç kontrol özeti', disabled: true, href: '#' },
 ];
+
+const reportJobs = [{ value: 'eksiklikRaporu', title: 'Eksiklik raporu' }];
 
 const openFindings = computed(() => findings.value.filter((row) => grcId(row.durumId) !== closedFinding.value));
 const delayedFindings = computed(() => findings.value.filter((row) => row.gecikmeli));
@@ -44,12 +52,17 @@ const upcoming = computed(() => {
     return day >= today && day <= until;
   });
 });
-const delayedActions = computed(() => actions.value.filter((row) => !grcActionClosed(row, closedAction.value) && row.gecikmeli));
-const reportFindingId = computed(() => grcId(openFindings.value[0] || findings.value[0] || {}));
-const reportJobs = [
-  { value: 'eksiklikRaporu', title: 'Eksiklik raporu' },
-  { value: 'duzelticiAksiyon', title: 'Düzeltici aksiyon' },
-];
+const delayedActions = computed(() => actions.value.filter((row) => grcIcActionLate(row, closedAction.value)));
+
+const processItems = computed(() => {
+  const openProcessIds = new Set(openFindings.value.map((row) => grcId(row.surecId)).filter(Boolean));
+  const source = openProcessIds.size
+    ? surecler.value.filter((row) => openProcessIds.has(grcId(row)))
+    : surecler.value;
+  return source
+    .map((row) => ({ id: grcId(row), title: `${row.kod || ''} ${row.ad || ''}`.trim() }))
+    .filter((row) => row.id);
+});
 
 const score = computed(() =>
   openFindings.value.reduce((sum, row) => {
@@ -81,6 +94,15 @@ const byYear = computed(() => {
   return [...map.entries()].map(([name, count]) => ({ name, count }));
 });
 
+function findingHref(row: GrcRow): string {
+  const id = grcId(row.bulguId);
+  return id ? `/apps/grc/ic/${id}` : '/apps/grc/ic';
+}
+
+function delayDays(row: GrcRow): number {
+  return grcActionDelayDays(row, row.hedefTarih, grcActionClosed(row, closedAction.value));
+}
+
 async function load() {
   loading.value = true;
   errorText.value = '';
@@ -88,12 +110,17 @@ async function load() {
     const maps = await grcStatusMaps();
     closedFinding.value = grcId(maps.finding.kapali);
     closedAction.value = grcId(maps.action.kapali);
-    const [findingRows, actionRows] = await Promise.all([
+    const [findingRows, actionRows, processRows] = await Promise.all([
       grcList('grc_ic_bulgular', 'skip=0&limit=500&expand=true&showHistory=true'),
       grcList('grc_ic_aksiyonlar', 'skip=0&limit=500&expand=true'),
+      grcList('grc_surecler', 'skip=0&limit=500&expand=false&sort=kod'),
     ]);
     findings.value = findingRows;
     actions.value = actionRows;
+    surecler.value = processRows;
+    if (!selectedProcessId.value || !processItems.value.some((item) => item.id === selectedProcessId.value)) {
+      selectedProcessId.value = processItems.value[0]?.id || '';
+    }
   } catch (error: unknown) {
     errorText.value = (error as { message?: string })?.message || 'Özet yüklenemedi.';
   } finally {
@@ -123,8 +150,13 @@ onMounted(load);
     <BaseBreadcrumb title="İç kontrol özeti" :breadcrumbs="breadcrumbs" />
     <v-alert type="info" variant="tonal" class="mb-4">
       Skor, açık bulguların risk ağırlıkları toplamıdır. Gecikme ayrı sayılır; kapalı kayıt skora girmez.
+      Eksiklik raporu seçilen sürecin açık bulgularından üretilir.
     </v-alert>
     <div class="d-flex flex-wrap ga-3 mb-4">
+      <v-btn variant="outlined" to="/apps/grc/ic">Bulgular</v-btn>
+      <v-btn variant="outlined" to="/apps/grc/ic/takvim">Takvim</v-btn>
+      <v-btn variant="outlined" to="/apps/grc/ic/onay">Onay kutusu</v-btn>
+      <v-btn variant="outlined" to="/apps/grc/ic/rapor">Dönem raporu</v-btn>
       <v-btn v-if="grcCanManage()" variant="tonal" :loading="scanning" @click="scanReminders">Hatırlatmayı tara</v-btn>
       <span v-if="scanText" class="text-body-2 align-self-center">{{ scanText }}</span>
     </div>
@@ -132,7 +164,12 @@ onMounted(load);
     <div v-else-if="loading" class="text-body-2">Özet yükleniyor.</div>
     <template v-else>
       <v-row class="mb-2">
-        <v-col cols="12" md="3"><v-card variant="outlined" class="rounded-lg pa-4"><div class="text-caption">Açık bulgu</div><div class="text-h5">{{ openFindings.length }}</div></v-card></v-col>
+        <v-col cols="12" md="3">
+          <v-card variant="outlined" class="rounded-lg pa-4 cursor-pointer" @click="navigateTo('/apps/grc/ic')">
+            <div class="text-caption">Açık bulgu</div>
+            <div class="text-h5">{{ openFindings.length }}</div>
+          </v-card>
+        </v-col>
         <v-col cols="12" md="3"><v-card variant="outlined" class="rounded-lg pa-4"><div class="text-caption">Geciken bulgu</div><div class="text-h5">{{ delayedFindings.length }}</div></v-card></v-col>
         <v-col cols="12" md="3"><v-card variant="outlined" class="rounded-lg pa-4"><div class="text-caption">7 gün içinde</div><div class="text-h5">{{ upcoming.length }}</div></v-card></v-col>
         <v-col cols="12" md="3"><v-card variant="outlined" class="rounded-lg pa-4"><div class="text-caption">Skor</div><div class="text-h5">{{ score }}</div></v-card></v-col>
@@ -165,16 +202,82 @@ onMounted(load);
           </v-card>
         </v-col>
       </v-row>
-      <GrcIcAiPanel v-if="reportFindingId" kaynak-turu="bulgu" :kaynak-id="reportFindingId" :jobs="reportJobs" />
+
+      <v-card variant="outlined" class="rounded-lg mt-4">
+        <v-card-title>Eksiklik raporu</v-card-title>
+        <v-card-text>
+          <v-select
+            v-model="selectedProcessId"
+            :items="processItems"
+            item-title="title"
+            item-value="id"
+            label="Süreç"
+            variant="outlined"
+            density="compact"
+            hide-details
+            class="mb-4"
+            style="max-width: 420px"
+          />
+          <GrcIcAiPanel
+            v-if="selectedProcessId"
+            kaynak-turu="surec"
+            :kaynak-id="selectedProcessId"
+            :jobs="reportJobs"
+            hide-job-select
+          />
+          <div v-else class="text-medium-emphasis">Rapor için süreç seçin.</div>
+        </v-card-text>
+      </v-card>
+
       <v-card variant="outlined" class="rounded-lg mt-4">
         <v-card-title>Geciken aksiyonlar</v-card-title>
         <v-table density="comfortable" class="grc-table">
+          <thead>
+            <tr>
+              <th>Kod</th>
+              <th>Bulgu</th>
+              <th>Açıklama</th>
+              <th>Sorumlu</th>
+              <th>Hedef</th>
+              <th>Gecikme</th>
+            </tr>
+          </thead>
           <tbody>
-            <tr v-if="delayedActions.length === 0"><td class="text-medium-emphasis">Geciken aksiyon yok.</td></tr>
-            <tr v-for="row in delayedActions" :key="grcId(row)" class="cursor-pointer" @click="navigateTo(`/apps/grc/ic/${grcId(row.bulguId)}`)">
+            <tr v-if="delayedActions.length === 0"><td colspan="6" class="text-medium-emphasis">Geciken aksiyon yok.</td></tr>
+            <tr v-for="row in delayedActions" :key="grcId(row)" class="cursor-pointer" @click="navigateTo(findingHref(row))">
               <td>{{ row.kod }}</td>
+              <td>{{ grcText(row.bulguId) || '—' }}</td>
               <td>{{ row.aciklama }}</td>
-              <td>{{ grcDay(row.hedefTarih) }}</td>
+              <td>{{ grcPersonName(row.sorumluId) }}</td>
+              <td>{{ grcDay(row.hedefTarih) || '—' }}</td>
+              <td><GrcToneChip :label="`${delayDays(row)} gün`" /></td>
+            </tr>
+          </tbody>
+        </v-table>
+      </v-card>
+
+      <v-card variant="outlined" class="rounded-lg mt-4">
+        <v-card-title>7 gün içinde</v-card-title>
+        <v-table density="comfortable" class="grc-table">
+          <thead>
+            <tr>
+              <th>Kod</th>
+              <th>Bulgu</th>
+              <th>Açıklama</th>
+              <th>Sorumlu</th>
+              <th>Hedef</th>
+              <th>Durum</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-if="upcoming.length === 0"><td colspan="6" class="text-medium-emphasis">Yaklaşan aksiyon yok.</td></tr>
+            <tr v-for="row in upcoming" :key="grcId(row)" class="cursor-pointer" @click="navigateTo(findingHref(row))">
+              <td>{{ row.kod }}</td>
+              <td>{{ grcText(row.bulguId) || '—' }}</td>
+              <td>{{ row.aciklama }}</td>
+              <td>{{ grcPersonName(row.sorumluId) }}</td>
+              <td>{{ grcDay(row.hedefTarih) || '—' }}</td>
+              <td><GrcToneChip :label="grcText(row.durumId) || '—'" /></td>
             </tr>
           </tbody>
         </v-table>

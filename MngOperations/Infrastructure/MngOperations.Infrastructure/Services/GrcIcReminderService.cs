@@ -64,7 +64,7 @@ public sealed class GrcIcReminderService : IGrcIcReminderService
             {
                 var closed = IsClosed(row, closedActionId);
                 var due = WorkItemDataHelper.GetDateTime(row, "hedefTarih")?.Date;
-                var late = !closed && due != null && due < today;
+                var late = IsLate(row, closed, due, today);
                 if ((WorkItemDataHelper.GetBool(row, "gecikmeli") ?? false) != late)
                 {
                     await _dg.UpdateAsync("grc_ic_aksiyonlar", actionId, new Dictionary<string, object?>
@@ -74,6 +74,12 @@ public sealed class GrcIcReminderService : IGrcIcReminderService
                 }
 
                 if (closed || due == null)
+                {
+                    result.Skipped++;
+                    continue;
+                }
+
+                if (!late && due < today)
                 {
                     result.Skipped++;
                     continue;
@@ -184,6 +190,32 @@ public sealed class GrcIcReminderService : IGrcIcReminderService
     {
         var statusId = WorkItemDataHelper.GetPersonRefId(row, "durumId") ?? WorkItemDataHelper.GetString(row, "durumId");
         return !string.IsNullOrWhiteSpace(closedId) && string.Equals(statusId, closedId, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsLate(IReadOnlyDictionary<string, object?> row, bool closed, DateTime? due, DateTime today)
+    {
+        if (closed)
+            return false;
+        var overrideDays = ReadOverrideDays(row);
+        if (overrideDays != null)
+            return overrideDays > 0;
+        var reason = WorkItemDataHelper.GetString(row, "gecikmeGerekce");
+        if (!string.IsNullOrWhiteSpace(reason))
+            return false;
+        return due != null && due < today;
+    }
+
+    private static int? ReadOverrideDays(IReadOnlyDictionary<string, object?> row)
+    {
+        if (!row.TryGetValue("gecikmeGun", out var value) || value == null)
+            return null;
+        if (value is int i)
+            return i;
+        if (value is long l)
+            return (int)l;
+        if (value is double d)
+            return (int)d;
+        return int.TryParse(value.ToString(), out var parsed) ? parsed : null;
     }
 
     private static string? ReminderKind(int days, ReminderSettings settings, string? last, DateTime today)

@@ -20,6 +20,7 @@ Tek satır durur. Satırı açıp günleri düzeltin. İkinci satır açılmaz.
 | Hedef günü bildir | Hedef günün kendisinde uyarı. |
 | Gecikmede ertesi gün | Hedef geçince ertesi gün uyarı. |
 | Gecikmede haftalık | Gecikme sürdükçe haftada bir uyarı. |
+| Yönetici grupları | Manager kullanıcılarına ek olarak gecikme günü ve kapanış yedeğinde yönetici sayılacak Keeper grupları. İç kontrol satırından ayrıdır. |
 
 ## Örnekte ne görürsünüz?
 
@@ -29,7 +30,7 @@ Yedekleme bulgusundaki “Son yedek kaydını denetçiye ilet” aksiyonu hedefi
 
 1. **İç denetim → Bildirim ayarları** sekmesini açın.
 2. Duran satırı açın.
-3. Günleri ve anahtarları düzeltip kaydedin.
+3. Günleri, anahtarları ve yönetici gruplarını düzeltip kaydedin.
 
 ## Ne değildir?
 

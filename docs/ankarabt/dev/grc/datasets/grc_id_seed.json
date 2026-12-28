@@ -39,7 +39,8 @@
       "yaklasanGun2": 1,
       "hedefGunu": true,
       "gecikmeErtesiGun": true,
-      "gecikmeHaftalik": true
+      "gecikmeHaftalik": true,
+      "yoneticiGruplari": []
     }
   ],
   "bulgular": [

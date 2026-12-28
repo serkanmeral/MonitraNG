@@ -1,9 +1,9 @@
 # GRC — yol haritası
 
 **Tarih:** 21 Aralık 2026  
-**Güncelleme:** 25 Aralık 2026  
-**Durum:** GRC-0 … GRC-5 yerel Docker Desktop üzerinde kuruldu. Süreç kartında akış çizimi, süreç kütüphanesi ve süreç öneri paneli yerelde duruyor. Öneri kabulü aynı adlı kontrolü ikinci kez açmaz. Kullanıcı incelemesi sürüyor. Ofis taşıması bu commit sonrası kod yenilemesiyle bakılır. Oturum durumu [current_status.md](./current_status.md) içindedir. Kalan şartname işleri [GAP_ROADMAP.md](./GAP_ROADMAP.md) içindedir.  
-**Hedef:** MonitraNG üzerinde kurulabilen genel bir GRC ürünü. İç kontrol, iç denetim, risk, KVKK envanteri ve süreç kaydı aynı çekirdekte durur. Sözlükler konfigüre edilir. İlk kurulum yerel Docker Desktop üzerindeki `abt` alanındadır. Ofis taşıması dilim kabulünden sonra yapılır.
+**Güncelleme:** 28 Aralık 2026  
+**Durum:** GRC-0 … GRC-6 ve GRC-10 yazıldı. GRC-6 kabulü beklenir. Sıradaki dilim GRC-7’dir. Yerel arayüz ofis gateway’ine bakar. Oturum durumu [current_status.md](./current_status.md) içindedir. Kalan şartname işleri [GAP_ROADMAP.md](./GAP_ROADMAP.md) içindedir.  
+**Hedef:** MonitraNG üzerinde kurulabilen genel bir GRC ürünü. İç kontrol, iç denetim, risk, KVKK envanteri ve süreç kaydı aynı çekirdekte durur. Sözlükler konfigüre edilir. Kurulum ofis `abt` alanındadır. Arayüz ofise alınmaz.
 
 Bu belge ürün sınırı, kilitli şema ve taşıma haritasıdır. Uygulama kodu bu belgeyle yazılmaz. Bir dilim ancak siz “kodla” dedikten sonra yazılır.
 
@@ -11,7 +11,7 @@ Kaynak şartname: [Teknik_Şartname.pdf](./Teknik_Şartname.pdf). Şartname BKM 
 
 Yeni motor yazılmaz. Dataset, ilişki, kişi, doğrulama, liste, aggregate, grafik, grup yetkisi, zamanlayıcı, bildirim, DI ve MngLLM yerinde kullanılır.
 
-Bir dilim bitmeden sonrakine geçilmez. Kurulum betiği ancak o dilimin şeması yazıldıktan ve kullanıcı çalıştırmayı istedikten sonra hedef ortama gider. İlk hedef yerel Docker Desktop’tır. AbtAppServer, yerel kabulden sonra gelir.
+Bir dilim bitmeden sonrakine geçilmez. Kurulum betiği ancak o dilimin şeması yazıldıktan ve kullanıcı çalıştırmayı istedikten sonra hedef ortama gider. Şimdiki hedef ofis AbtAppServer’dır. Yerel arayüz ofis verisine bakar.
 
 Kategori adı: `GRC`. Dataset öneki: `grc_`. GRC dataset’lerinde `logging: self` açıktır. `permissions` boş bırakılmaz; boş yetki DataGateway’de herkese açılır.
 
@@ -65,9 +65,9 @@ Satır yetkisi motoru yoktur. Aggregate ve ön tanımlı sorgu uçlarında datas
 
 Dataset `permissions` yoksa okuma, yazma ve silme herkese açıktır. GRC kaydı bu yüzden grup listesi taşır.
 
-Yerel Docker Desktop yığını 21 Aralık 2026’da ayaktadır. Alan `abt`. Gateway `http://localhost:5040`. Keeper, DataGateway, Mongo, MinIO, DI, Scheduler, Notifier ve MngLLM çalışır. `qwen2.5:7b` yüklüdür. GRC-0 … GRC-5 dataset, grup ve menü yerelde kuruludur. AnkaraBT menü başlığı `ankarabt` durur. DI kökü `Dökümanlar` durur. Ayrıntı [current_status.md](./current_status.md) içindedir.
+Ofis yığını `192.168.1.249` üzerindedir. Alan `abt`. Gateway `http://192.168.1.249:5040`. GRC-0 … GRC-6 dataset, grup ve menü ofiste kuruludur. AnkaraBT menü başlığı `ankarabt` durur. DI kökü `Dökümanlar` durur. Ayrıntı [current_status.md](./current_status.md) içindedir.
 
-Yerel arayüz `.env` dosyası 21 Aralık 2026 akşamı `http://localhost:5040` gateway’ine bakar. Bu satırı kullanıcı yönetir.
+Yerel arayüz `.env` dosyası ofis gateway’ine bakar. Bu satırı kullanıcı yönetir. UI ofise alınmaz.
 
 ---
 
@@ -96,7 +96,7 @@ Filtre · Dashboard · Rapor · Bildirim
 | Risk puanı | Etki sınıfı bazında doğal ve kalan puan |
 | KVKK faaliyet / envanter / işleyen / aktarım | İlk sürüm envanteri |
 
-Bulgu durumu: bütün aksiyonlar kapalıysa **Kapalı**, bir kısmı kapalıysa **Kısmen Kapalı**, aksi halde **Açık**. Hedef tarihi geçen açık aksiyon gecikmeli sayılır. Gecikme günü sorgudan gelir. Yönetici bu sayıyı ilk sürümde ezmez.
+Bulgu durumu: bütün aksiyonlar kapalıysa **Kapalı**, bir kısmı kapalıysa **Kısmen Kapalı**, aksi halde **Açık**. Hedef tarihi geçen açık aksiyon gecikmeli sayılır. Gecikme günü tarihten hesaplanır. Yönetici günü gerekçeyle ezer. Yönetici: Keeper manager kullanıcıları + bildirim ayarında seçilen gruplar.
 
 Kapanış: sorumlu talep eder, kanıt yükler, onaycı onaylar, sonra durum değişir. Ham durum yazılmaz.
 
@@ -222,7 +222,7 @@ Kod sırası da budur. Bir dilim yerelde kabul edilmeden sonraki dilimin kodu ya
 | Sayfalar | Sözlük ve ayar otomatik form. Kart, onay, dashboard, takvim, risk değerlendirme, KVKK envanter kartı özel sayfa |
 | Menü ve grup | AnkaraBT altında GRC. Beş GRC grubu. `Yonetim` hepsini görür |
 | Tohum | Demo sözlük + örnek süreç, kontrol, bulgu, aksiyon |
-| İlk ortam | Yerel Docker Desktop. Ofis, dilim kabulünden sonra |
+| İlk ortam | Ofis AbtAppServer. Yerel arayüz ofis gateway’ine bakar |
 
 ---
 
@@ -323,7 +323,7 @@ Bulgu, aksiyon, risk, KVKK, dashboard, onay kutusu, yapay zekâ, görünür men�
 
 ### 9.2 GRC-1 — iç kontrol şema
 
-Kilit: kapanış onaycısı bulgu sahibinin yöneticisidir; boşsa `GRC İç Kontrol`. Hatırlatma 7 gün ve 1 gün önce, hedef günü, gecikmede ertesi gün, sonra haftalıktır. Sorumlu **Bulgularım** sayfasını kullanır. Sayfalar: sözlük formu; liste, kart, onay, takvim, dashboard, Bulgularım.
+Kilit: kapanış onaycısı bulgu sahibinin yöneticisidir; boşsa manager kullanıcıları + iç kontrol bildirim ayarındaki yönetici grupları. Hatırlatma 7 gün ve 1 gün önce, hedef günü, gecikmede ertesi gün, sonra haftalıktır. Sorumlu **Bulgularım** sayfasını kullanır. Sayfalar: sözlük formu; liste, kart, onay, takvim, dashboard, Bulgularım, dönem raporu.
 
 Önek: `grc_ic_`. Grup: `GRC İç Kontrol`. Menü bu dilimde açılır.
 
@@ -335,7 +335,7 @@ Kilit: kapanış onaycısı bulgu sahibinin yöneticisidir; boşsa `GRC İç Kon
 | `grc_ic_konular` | Erişim, Süreç, Uyum, Operasyon |
 | `grc_ic_bulgu_durumlari` | Açık, Kısmen Kapalı, Kapalı |
 | `grc_ic_aksiyon_durumlari` | Açık, Kapanış talebi, Kapalı |
-| `grc_ic_bildirim_ayarlari` | Hatırlatma günleri |
+| `grc_ic_bildirim_ayarlari` | Hatırlatma günleri ve yönetici grupları |
 
 Risk seviyesi sözlüğüne `agirlik` sayısı eklenir.
 
@@ -370,13 +370,14 @@ Aksiyon sahibi bulguda durmaz.
 | `birim` | text | |
 | `hedefTarih` | datetime | Yönetici günceller |
 | `durumId` | relation → `grc_ic_aksiyon_durumlari` | |
-| `gecikmeli` | bool | Hedef tarih geçtiyse |
-| `gecikmeGerekce` | text | |
+| `gecikmeli` | bool | Hedef tarih geçtiyse veya yönetici gün yazdıysa |
+| `gecikmeGun` | number | Yönetici ezer; boşsa tarihten hesaplanır |
+| `gecikmeGerekce` | text | Gün ezilince zorunlu |
 | `kapanisNotu` | text | Sorumlu yazar |
 | `kanitIds` | text, çoklu | DI kimlikleri |
 | `kapanisTarihi` | datetime | Onay anı |
 
-Gecikme günü kayıtta tutulmaz; listede hesaplanır.
+`gecikmeGun` boşsa gün tarihten hesaplanır. Eski kayıtlarda gerekçe var, gün yoksa gecikme inmiş sayılır.
 
 #### Durum ve onay
 
@@ -398,6 +399,7 @@ Aksiyon Açık
 | Onay kutusu | Özel sayfa | Yönetici |
 | Takvim | Özel sayfa | Hedef tarihler |
 | Dashboard | Özel sayfa | Risk, konu, yıl, yaklaşan, geciken, skor |
+| Dönem raporu | Özel sayfa | Aylık, çeyreklik, yıllık; ekran ve CSV |
 | Bulgularım | Özel sayfa | Aksiyon sorumlusu; yalnız kendi kayıtları |
 
 Kartta kısa açıklama durur: durum aksiyonlardan gelir, gecikme ayrı bayraktır.
@@ -424,7 +426,7 @@ Karar 21’deki örnek bulgu ve aksiyon bu dilimde, GRC-0 süreç ve kontrolleri
 
 ### 9.3 GRC-2 — iç denetim şema
 
-Kilit: kapanış onayını `GRC İç Denetim` verir; `Yonetim` de onaylayabilir. GMY raporu org’daki GMY mevkii oturanına gider; mevki yoksa `Yonetim`. Gecikme bayrağı aksiyon kapanınca kalkar; İç Denetim gerekçe yazarak da indirebilir.
+Kilit: kapanış onayını `GRC İç Denetim` verir; `Yonetim` de onaylayabilir. Yönetici yedeği manager kullanıcıları + iç denetim bildirim ayarındaki gruplardır. GMY raporu org’daki GMY mevkii oturanına gider; mevki yoksa `Yonetim`. Gecikme günü yönetici gerekçeyle ezer.
 
 Önek: `grc_id_`. Grup: `GRC İç Denetim`. İç kontrol kayıtlarını görmez. Onay, gecikme, Bulgularım, hatırlatma günleri ve sayfa kalıbı GRC-1 ile aynıdır. Sayfa adları iç denetim içindir: Bulgularım iç denetim aksiyon sorumlusuna aittir.
 
@@ -439,6 +441,7 @@ Kilit: kapanış onayını `GRC İç Denetim` verir; `Yonetim` de onaylayabilir.
 | `grc_id_bulgu_gruplari` | Operasyon, BT, Uyum, Finans |
 | `grc_id_bulgu_durumlari` | Açık, Kısmen Kapalı, Kapalı |
 | `grc_id_aksiyon_durumlari` | Açık, Kapanış talebi, Kapalı |
+| `grc_id_bildirim_ayarlari` | Hatırlatma günleri ve yönetici grupları |
 
 #### `grc_id_bulgular`
 
@@ -481,14 +484,15 @@ GRC-1 aksiyonuna ekler:
 | `denetciAciklama` | text | |
 | `durumId` | relation | |
 | `gecikmeli` | bool | |
-| `gecikmeGerekce` | text | |
+| `gecikmeGun` | number | Yönetici ezer; boşsa tarihten hesaplanır |
+| `gecikmeGerekce` | text | Gün ezilince zorunlu |
 | `kapanisNotu` | text | |
 | `kanitIds` | text, çoklu | |
 | `kapanisTarihi` | datetime | |
 
 #### GMY raporu
 
-Aylık iki rapor: GMY’lere sahibi oldukları açık veya o ay kapanan bulgular; bulgu sahiplerine açık veya o ay kapanan bulgular. Gönderim Scheduler + Notifier. İlk sürüm tablo + basit grafik.
+Aylık iki rapor: GMY’lere sahibi oldukları açık veya o ay kapanan bulgular; bulgu sahiplerine açık veya o ay kapanan bulgular. Gönderim Scheduler + Notifier. GMY yoksa `Yonetim`. Dönem raporu ekranı aylık, çeyreklik ve yıllık bakar; CSV verir.
 
 #### Yetki
 
@@ -687,44 +691,27 @@ Bu dilimde olmayanlar: iç denetim, risk ve KVKK yapay zekâsı; görüntü mode
 
 | Parça | Yer |
 |---|---|
-| Backend | Bu bilgisayardaki Docker Desktop |
+| Backend | Ofis `192.168.1.249`. Değişen servis `--no-deps --build` ile yenilenir |
 | Alan | `abt` |
-| Gateway | `http://localhost:5040` |
+| Gateway | `http://192.168.1.249:5040` |
 | Arayüz | Kullanıcı `npm run dev` ile açar. UI ofise dağıtılmaz |
-| Veri | Yerel Mongo `mng_abt`, MinIO `mng-abt` |
-| Giriş | Yerel Keycloak. Evde AD şifresi çalışmaz |
+| Veri | Ofis Mongo / MinIO |
+| Giriş | Ofis Keeper |
 
-Kurulum betiği ilk hedef olarak `http://localhost:5040` kullanır. Mevcut AnkaraBT betiklerindeki `192.168.1.249` adresi GRC’nin ilk kurulumuna kopyalanmaz.
-
-Yerel arayüz denemesi için `Mng.Ui/.env` şu satırlara çekilir; dosyayı kullanıcı değiştirir ve `npm run dev` yeniden başlatılır:
+Yerel arayüz denemesi için `Mng.Ui/.env` ofis gateway’ine bakar:
 
 ```text
-ODAK_HOST=localhost
-GATEWAY_URL=http://localhost:5040
+ODAK_HOST=192.168.1.249
+GATEWAY_URL=http://192.168.1.249:5040
 ```
 
 Ofisten eve veri alma betiği `scripts/ankarabt/sync-office-to-local.ps1` durur. GRC kurulumu bu betiğe bağlı değildir. Evden ofise geri yazma yoktur.
 
 ### 10.2 Taşıma sırası
 
-Taşıma dilim dilimdir. Yerelde kabul edilmeyen dilim ofise gitmez.
+Şimdiki çalışma ofistedir. Backend ve kurulum ofiste yenilenir. Arayüz yerelde `npm run dev` ile bakılır.
 
-```text
-Yerel Docker Desktop
-   GRC-0 kur → dene → ofise GRC-0 (menü yok)
-   GRC-1 kur → dene → ofise GRC-1 (menü açılır)
-   GRC-2 … GRC-5 aynı sıra
-```
-
-| Adım | Yerel | Ofis |
-|---|---|---|
-| 1 | Docker Desktop yığını ayakta | Dokunulmaz |
-| 2 | GRC-0 dataset, grup, DI, tohum | Aynı kurulum betiği; menü yok |
-| 3 | GRC-1 sayfa ve veri; kullanıcı arayüzden bakar | GRC-1 görünür pilot |
-| 4 | Sonraki dilimler yerelde | Her dilim ayrı ofis kurulumu |
-| 5 | GRC-5 için yerel Ollama / MngLLM | Ofiste Ollama kapasitesi ayrıca bakılır |
-
-Ofise giden şey kod ve kurulum betiğidir. Yerel demo kayıt ofise kopyalanmaz; ofiste aynı tohum yeniden yüklenir. Ofisteki kişi, izin, belge ve diğer AnkaraBT kayıtlarına GRC kurulumu dokunmaz.
+Ofise giden şey kod ve kurulum betiğidir. Demo kayıt ofise kopyalanmaz; ofiste aynı tohum durur. Ofisteki kişi, izin, belge ve diğer AnkaraBT kayıtlarına GRC kurulumu dokunmaz.
 
 Ofis komutu değişmez:
 
@@ -734,7 +721,7 @@ docker compose -f docker-compose.production.yml -f docker-compose.ankarabt.local
 
 Yalnız değişen backend servisi `--no-deps --build` ile yenilenir. İmaj silinmez. UI ofise alınmaz. Portal dosyası `docker-compose.ankarabt.apps.yml` kullanılmaz.
 
-Ofis kurulumu kullanıcı o dilimi ofise almayı istedikten sonra yapılır.
+Backend değişince yalnız ilgili servis ofiste yenilenir. UI ofise alınmaz.
 
 ### 10.3 Kod öncesi kilitler
 
@@ -744,6 +731,6 @@ Ofis kurulumu kullanıcı o dilimi ofise almayı istedikten sonra yapılır.
 |---|---|
 | GRC-0 deneme | Tohum yazılır. Süreç, kontrol ve sözlük için menüsüz otomatik form kurulur |
 | Demo sahip | `abt_admin` |
-| Arayüz | `.env` localhost gateway’e bakar. Dosyayı kullanıcı yönetir |
+| Arayüz | `.env` ofis gateway’ine bakar. Dosyayı kullanıcı yönetir |
 
-Kod ancak “kodla” denince yazılır. GRC-0 … GRC-5 kodu yazıldı ve yerel Docker Desktop’a kuruldu. Ofis kurulumu kullanıcı o dilimi ofise almayı istedikten sonra yapılır.
+Kod ancak “kodla” denince yazılır. GRC-0 … GRC-6 ve GRC-10 yazıldı. GRC-6 kabulü beklenir. Sıradaki dilim GRC-7’dir. UI ofise alınmaz.

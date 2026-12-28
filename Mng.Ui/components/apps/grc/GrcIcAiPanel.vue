@@ -3,12 +3,16 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import {
   grcIcAiAccept,
   grcIcAiCanSee,
+  grcIcAiDownloadReport,
   grcIcAiItemFields,
   grcIcAiJobLabel,
   grcIcAiParse,
+  grcIcAiPublishReport,
+  grcIcAiReportMarkdown,
   grcIcAiReject,
   grcIcAiSuggestStream,
   type GrcIcAiLogLine,
+  type GrcIcAiReportDraft,
 } from '@/composables/useGrcIcAi';
 import { grcFindSameKontrol, grcGet, grcId, grcKontrolLabel, grcList, type GrcRow } from '@/composables/useGrcIc';
 
@@ -57,9 +61,12 @@ const logRunning = ref(false);
 const logError = ref('');
 const logLines = ref<GrcIcAiLogLine[]>([]);
 const logBox = ref<HTMLElement | null>(null);
+const reportPageId = ref('');
+const reportMarkdown = ref('');
+const reportFilename = ref('eksiklik-raporu.md');
 
-const pending = computed(() => rows.value.filter((row) => String(row.durum) === 'bekliyor'));
-const accepted = computed(() => rows.value.filter((row) => String(row.durum) === 'kabul').slice(0, 3));
+const pending = computed(() => rows.value.filter((row) => String(row.durum) === 'bekliyor' && String(row.isTuru) === job.value));
+const accepted = computed(() => rows.value.filter((row) => String(row.durum) === 'kabul' && String(row.isTuru) === job.value).slice(0, 3));
 const selectedJobTitle = computed(() => props.jobs.find((item) => item.value === job.value)?.title || job.value);
 
 function newKey(): string {
@@ -312,6 +319,7 @@ function removeItem(row: GrcRow, key: string) {
 async function accept(row: GrcRow) {
   const draft = draftOf(row);
   const chosen = selectedItems(row);
+  const reportJob = String(row.isTuru) === 'eksiklikRaporu';
   if (draft.maddeler.length > 0 && chosen.length === 0) {
     errorText.value = 'Kabul için en az bir madde seçin veya öneriyi red edin.';
     return;
@@ -320,9 +328,14 @@ async function accept(row: GrcRow) {
     errorText.value = 'Seçilen maddelerden biri boş. Doldurun veya çıkarın.';
     return;
   }
+  if (reportJob && !draft.baslik.trim() && !draft.ozet.trim() && chosen.length === 0) {
+    errorText.value = 'Rapor için başlık, özet veya madde gerekli.';
+    return;
+  }
   working.value = true;
   errorText.value = '';
   infoText.value = '';
+  reportPageId.value = '';
   try {
     const result = await grcIcAiAccept(grcId(row), buildKabulJson(row));
     const skipped = Array.isArray(result.skippedDuplicates) ? result.skippedDuplicates.map((item) => String(item)) : [];
@@ -332,11 +345,44 @@ async function accept(row: GrcRow) {
     if (skipped.length) {
       infoText.value = `Mevcut kontrol ile aynı olan maddeler taslak açılmadan bırakıldı: ${skipped.join(', ')}.`;
     }
+    if (reportJob) {
+      await publishAcceptedReport({
+        baslik: draft.baslik,
+        ozet: draft.ozet,
+        maddeler: chosen,
+      });
+    }
   } catch (error: unknown) {
     errorText.value = (error as { message?: string })?.message || 'Öneri kabul edilemedi.';
   } finally {
     working.value = false;
   }
+}
+
+function reportDraftOf(row: GrcRow): GrcIcAiReportDraft {
+  const draft = acceptedDraft(row);
+  return { baslik: draft.baslik, ozet: draft.ozet, maddeler: draft.maddeler };
+}
+
+async function publishAcceptedReport(draft: GrcIcAiReportDraft) {
+  try {
+    const published = await grcIcAiPublishReport(props.kaynakTuru, props.kaynakId, draft);
+    reportMarkdown.value = published.markdown;
+    reportFilename.value = published.filename;
+    reportPageId.value = published.pageId;
+    infoText.value = published.pageId
+      ? 'Rapor kabul edildi. Süreç klasörüne yazıldı ve indirilebilir.'
+      : 'Rapor kabul edildi. Süreç klasörü bulunamadı; metin indirilebilir.';
+  } catch (error: unknown) {
+    reportMarkdown.value = grcIcAiReportMarkdown(draft);
+    infoText.value = (error as { message?: string })?.message || 'Rapor kabul edildi. Klasöre yazılamadı; metin indirilebilir.';
+  }
+}
+
+function downloadReport(row?: GrcRow) {
+  const markdown = row ? grcIcAiReportMarkdown(reportDraftOf(row)) : reportMarkdown.value;
+  if (!markdown.trim()) return;
+  grcIcAiDownloadReport(reportFilename.value, markdown.endsWith('\n') ? markdown : `${markdown}\n`);
 }
 
 async function reject(row: GrcRow) {
@@ -363,6 +409,9 @@ watch(() => [props.kaynakTuru, props.kaynakId], load);
 watch(() => props.jobs[0]?.value, (value) => {
   if (value) job.value = value;
 });
+watch(job, () => {
+  ensureDrafts();
+});
 onMounted(load);
 </script>
 
@@ -371,14 +420,20 @@ onMounted(load);
     <v-card-title>İç kontrol önerisi</v-card-title>
     <v-card-text>
       <v-alert type="info" variant="tonal" class="mb-4">
-        Öneri denetim kanıtı değildir. Model kayıt açmaz. Maddeyi düzeltin, ekleyin veya çıkarın. Kabul kişiye aittir.
+        Öneri denetim kanıtı değildir. Model kayıt açmaz. Maddeyi düzeltin, ekleyin veya çıkarın. Kabul kişiye aittir. Eksiklik raporu kabul edilince süreç klasörüne yazılır ve indirilebilir.
       </v-alert>
       <div class="d-flex flex-wrap ga-3 align-center mb-4">
         <v-select v-if="!hideJobSelect" v-model="job" :items="jobs" item-title="title" item-value="value" label="İş" variant="outlined" density="compact" hide-details style="max-width: 280px" />
         <v-btn color="primary" :loading="working" @click="suggest">Öneri al</v-btn>
       </div>
       <v-alert v-if="errorText" type="error" variant="tonal" class="mb-4">{{ errorText }}</v-alert>
-      <v-alert v-if="infoText" type="info" variant="tonal" class="mb-4">{{ infoText }}</v-alert>
+      <v-alert v-if="infoText" type="info" variant="tonal" class="mb-4">
+        {{ infoText }}
+        <div v-if="reportPageId || reportMarkdown" class="d-flex flex-wrap ga-2 mt-2">
+          <v-btn v-if="reportMarkdown" size="small" variant="tonal" @click="downloadReport()">İndir</v-btn>
+          <v-btn v-if="reportPageId" size="small" variant="tonal" :to="`/apps/document-intelligence/r/${reportPageId}`">Rapor sayfası</v-btn>
+        </div>
+      </v-alert>
       <div v-else-if="loading" class="text-body-2">Öneriler yükleniyor.</div>
       <div v-else-if="pending.length === 0 && accepted.length === 0" class="text-medium-emphasis">Bekleyen öneri yok.</div>
 
@@ -451,7 +506,10 @@ onMounted(load);
       <v-card v-for="row in accepted" :key="`kabul-${grcId(row)}`" variant="outlined" class="mb-3 pa-3">
         <div class="d-flex flex-wrap align-center justify-space-between ga-2 mb-3">
           <div class="text-caption">{{ grcIcAiJobLabel(row.isTuru) }} · kabul edildi</div>
-          <v-btn size="small" variant="tonal" @click="openText(row)">Tam metin</v-btn>
+          <div class="d-flex ga-2">
+            <v-btn v-if="String(row.isTuru) === 'eksiklikRaporu'" size="small" variant="tonal" @click="downloadReport(row)">İndir</v-btn>
+            <v-btn size="small" variant="tonal" @click="openText(row)">Tam metin</v-btn>
+          </div>
         </div>
         <div class="text-body-2 mb-3">{{ acceptedDraft(row).ozet || acceptedDraft(row).baslik }}</div>
         <div

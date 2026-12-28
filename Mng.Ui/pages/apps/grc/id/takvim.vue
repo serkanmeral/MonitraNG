@@ -3,15 +3,18 @@ import { computed, onMounted, ref } from 'vue';
 import BaseBreadcrumb from '@/components/shared/BaseBreadcrumb.vue';
 import GrcToneChip from '@/components/apps/grc/GrcToneChip.vue';
 import {
+  gidActionLate,
   gidStatusMaps,
 } from '@/composables/useGrcId';
 import {
   grcActionClosed,
+  grcActionDelayDays,
   grcDay,
   grcId,
   grcList,
   grcPersonName,
   grcText,
+  grcToday,
   type GrcRow,
 } from '@/composables/useGrcIc';
 
@@ -61,6 +64,15 @@ const dayRows = computed(() => {
   return actions.value.filter((row) => grcDay(row.aksiyonTarihi) === selectedDay.value);
 });
 
+function findingHref(row: GrcRow): string {
+  const id = grcId(row.bulguId);
+  return id ? `/apps/grc/id/${id}` : '/apps/grc/id';
+}
+
+function delayDays(row: GrcRow): number {
+  return grcActionDelayDays(row, row.aksiyonTarihi, grcActionClosed(row, closedId.value));
+}
+
 function shiftMonth(delta: number) {
   const next = new Date(monthCursor.value);
   next.setMonth(next.getMonth() + delta);
@@ -74,6 +86,7 @@ async function load() {
     const maps = await gidStatusMaps();
     closedId.value = grcId(maps.action.kapali);
     actions.value = await grcList('grc_id_aksiyonlar', 'skip=0&limit=500&expand=true');
+    if (!selectedDay.value) selectedDay.value = grcToday();
   } catch (error: unknown) {
     errorText.value = (error as { message?: string })?.message || 'Takvim yüklenemedi.';
   } finally {
@@ -112,6 +125,7 @@ onMounted(load);
             >
               <span class="text-caption">{{ day.getDate() }}</span>
               <span v-if="onDay(day).length" class="text-primary">{{ onDay(day).length }} aksiyon</span>
+              <span v-if="onDay(day).some((row) => gidActionLate(row, closedId))" class="text-warning">Gecikmeli</span>
             </button>
           </div>
         </v-card-text>
@@ -126,20 +140,27 @@ onMounted(load);
               <th>Açıklama</th>
               <th>Sorumlu</th>
               <th>Durum</th>
+              <th>Gecikme</th>
             </tr>
           </thead>
           <tbody>
             <tr v-if="dayRows.length === 0">
-              <td colspan="5" class="text-medium-emphasis">Bu günde hedef yok.</td>
+              <td colspan="6" class="text-medium-emphasis">Bu günde hedef yok.</td>
             </tr>
-            <tr v-for="row in dayRows" :key="grcId(row)" class="cursor-pointer" @click="navigateTo(`/apps/grc/id/${grcId(row.bulguId)}`)">
+            <tr v-for="row in dayRows" :key="grcId(row)" class="cursor-pointer" @click="navigateTo(findingHref(row))">
               <td>{{ row.kod }}</td>
-              <td>{{ grcText(row.bulguId) || '—' }}</td>
+              <td>
+                <a class="text-primary" href="#" @click.prevent.stop="navigateTo(findingHref(row))">{{ grcText(row.bulguId) || 'Kart' }}</a>
+              </td>
               <td>{{ row.aciklama }}</td>
               <td>{{ grcPersonName(row.sorumluId) }}</td>
               <td>
                 <GrcToneChip :label="grcText(row.durumId)" />
-                <GrcToneChip v-if="!grcActionClosed(row, closedId) && row.gecikmeli" label="Gecikmeli" class="ml-1" />
+              </td>
+              <td>
+                <GrcToneChip v-if="delayDays(row)" :label="`${delayDays(row)} gün`" />
+                <span v-else-if="row.gecikmeGerekce">{{ row.gecikmeGerekce }}</span>
+                <span v-else>—</span>
               </td>
             </tr>
           </tbody>

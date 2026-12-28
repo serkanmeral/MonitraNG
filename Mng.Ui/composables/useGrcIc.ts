@@ -1,6 +1,7 @@
 import { fetchFromDataGateway, fetchFromMngKeeper } from '@/services/apiService';
-import { diCreateFileResource, diCreateFolder, diGetChildren, diGetTreeChildren } from '@/services/documentIntelligenceService';
+import { diCreateFileResource, diCreateFolder, diGetById, diGetChildren, diGetTreeChildren } from '@/services/documentIntelligenceService';
 import { useAuthStore } from '@/stores/auth';
+import { userHasManagerRole } from '@/utils/authRoles';
 
 export type GrcRow = Record<string, unknown>;
 
@@ -110,6 +111,263 @@ export function grcFindSameKontrol(
   });
 }
 
+function relationIds(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map((item) => grcId(item)).filter(Boolean);
+  const id = grcId(value);
+  return id ? [id] : [];
+}
+
+export function grcDescendantIds(processes: GrcRow[], processId: string): Set<string> {
+  const children = new Map<string, string[]>();
+  for (const row of processes) {
+    const id = grcId(row);
+    const parentId = grcId(row.ustSurecId);
+    if (!id || !parentId) continue;
+    const list = children.get(parentId) || [];
+    list.push(id);
+    children.set(parentId, list);
+  }
+  const found = new Set<string>();
+  const stack = [...(children.get(processId) || [])];
+  while (stack.length) {
+    const current = stack.pop() || '';
+    if (!current || found.has(current)) continue;
+    found.add(current);
+    stack.push(...(children.get(current) || []));
+  }
+  return found;
+}
+
+export function grcWouldCycleParent(processes: GrcRow[], processId: string, parentId: string): boolean {
+  if (!processId || !parentId) return false;
+  if (processId === parentId) return true;
+  return grcDescendantIds(processes, processId).has(parentId);
+}
+
+export function grcParentProcessOptions(processes: GrcRow[], processId: string): GrcRow[] {
+  const blocked = processId ? grcDescendantIds(processes, processId) : new Set<string>();
+  if (processId) blocked.add(processId);
+  return processes.filter((row) => {
+    const id = grcId(row);
+    return Boolean(id) && !blocked.has(id);
+  });
+}
+
+function drawingNodes(cizimJson: unknown): GrcRow[] {
+  try {
+    const parsed = typeof cizimJson === 'string' ? JSON.parse(cizimJson || '{}') : cizimJson;
+    const nodes = parsed && typeof parsed === 'object' && Array.isArray((parsed as GrcRow).nodes)
+      ? ((parsed as GrcRow).nodes as unknown[])
+      : [];
+    return nodes.filter((node): node is GrcRow => Boolean(node) && typeof node === 'object');
+  } catch {
+    return [];
+  }
+}
+
+function drawingUsesControl(cizimJson: unknown, controlId: string): boolean {
+  return drawingNodes(cizimJson).some((node) => grcId(node.kontrolId) === controlId);
+}
+
+function drawingUsesFinding(cizimJson: unknown, findingId: string): boolean {
+  return drawingNodes(cizimJson).some((node) => grcId(node.bulguId) === findingId);
+}
+
+async function safeList(dataset: string): Promise<GrcRow[]> {
+  try {
+    return await grcList(dataset, 'skip=0&limit=500&expand=false');
+  } catch {
+    return [];
+  }
+}
+
+export async function grcProcessDeleteBlock(processId: string): Promise<string> {
+  if (!processId) return 'Süreç kimliği yok.';
+  const [processes, controls, icFindings, idFindings, risks, activities, drawings] = await Promise.all([
+    safeList('grc_surecler'),
+    safeList('grc_kontroller'),
+    safeList('grc_ic_bulgular'),
+    safeList('grc_id_bulgular'),
+    safeList('grc_riskler'),
+    safeList('grc_kvkk_faaliyetler'),
+    safeList('grc_surec_cizimleri'),
+  ]);
+  const children = processes.filter((row) => grcId(row.ustSurecId) === processId);
+  if (children.length) return `Bu sürecin ${children.length} alt süreci var. Önce alt süreçleri taşıyın veya silin.`;
+  const linkedControls = controls.filter((row) => grcId(row.surecId) === processId);
+  if (linkedControls.length) return `Bu sürece bağlı ${linkedControls.length} kontrol var. Önce kontrolleri taşıyın veya silin.`;
+  const linkedIc = icFindings.filter((row) => grcId(row.surecId) === processId);
+  if (linkedIc.length) return `Bu sürece bağlı ${linkedIc.length} iç kontrol bulgusu var. Önce bağları kaldırın.`;
+  const linkedId = idFindings.filter((row) => grcId(row.surecId) === processId);
+  if (linkedId.length) return `Bu sürece bağlı ${linkedId.length} iç denetim bulgusu var. Önce bağları kaldırın.`;
+  const linkedRisks = risks.filter((row) => grcId(row.surecId) === processId);
+  if (linkedRisks.length) return `Bu sürece bağlı ${linkedRisks.length} risk var. Önce bağları kaldırın.`;
+  const linkedKvkk = activities.filter((row) => grcId(row.surecId) === processId);
+  if (linkedKvkk.length) return `Bu sürece bağlı ${linkedKvkk.length} KVKK faaliyeti var. Önce bağları kaldırın.`;
+  const linkedDrawings = drawings.filter((row) => grcId(row.surecId) === processId);
+  if (linkedDrawings.length) return `Bu sürecin ${linkedDrawings.length} akış çizimi var. Önce çizimleri silin.`;
+  const affected = processes.filter((row) => relationIds(row.etkilenenSurecIds).includes(processId));
+  if (affected.length) return `Bu süreç ${affected.length} kayıtta etkilenen süreç olarak duruyor. Önce bağları kaldırın.`;
+  return '';
+}
+
+export async function grcControlDeleteBlock(controlId: string): Promise<string> {
+  if (!controlId) return 'Kontrol kimliği yok.';
+  const [icFindings, idFindings, risks, drawings] = await Promise.all([
+    safeList('grc_ic_bulgular'),
+    safeList('grc_id_bulgular'),
+    safeList('grc_riskler'),
+    safeList('grc_surec_cizimleri'),
+  ]);
+  const linkedIc = icFindings.filter((row) => grcId(row.kontrolId) === controlId);
+  if (linkedIc.length) return `Bu kontrole bağlı ${linkedIc.length} iç kontrol bulgusu var. Önce bağları kaldırın.`;
+  const linkedId = idFindings.filter((row) => grcId(row.kontrolId) === controlId);
+  if (linkedId.length) return `Bu kontrole bağlı ${linkedId.length} iç denetim bulgusu var. Önce bağları kaldırın.`;
+  const linkedRisks = risks.filter((row) => relationIds(row.kontrolIds).includes(controlId));
+  if (linkedRisks.length) return `Bu kontrol ${linkedRisks.length} risk kaydında duruyor. Önce bağları kaldırın.`;
+  const linkedDrawings = drawings.filter((row) => drawingUsesControl(row.cizimJson, controlId));
+  if (linkedDrawings.length) return `Bu kontrol ${linkedDrawings.length} akış çiziminde duruyor. Önce kutudan çıkarın.`;
+  return '';
+}
+
+export async function grcDeleteKontrolKaydi(controlId: string): Promise<void> {
+  const block = await grcControlDeleteBlock(controlId);
+  if (block) throw new Error(block);
+  const lists = await safeList('grc_kontrol_listeleri');
+  for (const row of lists.filter((item) => grcId(item.kontrolId) === controlId)) {
+    const id = grcId(row);
+    if (id) await grcDelete('grc_kontrol_listeleri', id);
+  }
+  await grcDelete('grc_kontroller', controlId);
+}
+
+async function findingActions(dataset: string, findingId: string): Promise<GrcRow[]> {
+  try {
+    return await grcList(dataset, `skip=0&limit=200&expand=false&filter=${encodeURIComponent(`bulguId:eq:${findingId}`)}`);
+  } catch {
+    return [];
+  }
+}
+
+export async function grcFindingDeleteBlock(findingId: string, kind: 'ic' | 'id'): Promise<string> {
+  if (!findingId) return 'Bulgu kimliği yok.';
+  const actionDataset = kind === 'ic' ? 'grc_ic_aksiyonlar' : 'grc_id_aksiyonlar';
+  const [actions, drawings] = await Promise.all([
+    findingActions(actionDataset, findingId),
+    safeList('grc_surec_cizimleri'),
+  ]);
+  if (actions.length) return `Bu bulguda ${actions.length} aksiyon var. Önce aksiyonları kaldırın.`;
+  const linkedDrawings = drawings.filter((row) => drawingUsesFinding(row.cizimJson, findingId));
+  if (linkedDrawings.length) return `Bu bulgu ${linkedDrawings.length} akış çiziminde duruyor. Önce kutudan çıkarın.`;
+  return '';
+}
+
+export async function grcDeleteIcBulgu(findingId: string): Promise<void> {
+  const block = await grcFindingDeleteBlock(findingId, 'ic');
+  if (block) throw new Error(block);
+  await grcDelete('grc_ic_bulgular', findingId);
+}
+
+export async function grcDeleteIdBulgu(findingId: string): Promise<void> {
+  const block = await grcFindingDeleteBlock(findingId, 'id');
+  if (block) throw new Error(block);
+  await grcDelete('grc_id_bulgular', findingId);
+}
+
+export function grcHistoryWhen(item: GrcRow): string {
+  const raw = String(item.timestamp || item.changedAt || item.updatedAt || item.createdAt || '').trim();
+  if (!raw) return 'Zaman yok';
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return raw;
+  return date.toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
+}
+
+export function grcHistoryWho(item: GrcRow): string {
+  const named = String(item.userName || item.username || item.changedByName || '').trim();
+  if (named && !grcLooksLikeId(named)) return named;
+  const name = grcPersonName(item.changedBy || item.userId || item.updatedBy || item.createdBy || item.user);
+  return name === '—' ? '' : name;
+}
+
+export function grcHistoryOp(item: GrcRow): string {
+  const op = String(item.operation || item.action || '').trim().toLocaleLowerCase('tr');
+  if (op === 'create') return 'Oluşturma';
+  if (op === 'update') return 'Güncelleme';
+  if (op === 'delete') return 'Silme';
+  return op || 'Kayıt';
+}
+
+export function grcEvidenceHref(id: string): string {
+  return `/apps/document-intelligence/r/${encodeURIComponent(id)}`;
+}
+
+export function grcActionEvidenceIds(row: GrcRow): string[] {
+  if (!Array.isArray(row.kanitIds)) return [];
+  return row.kanitIds.map((item) => String(item || '').trim()).filter(Boolean);
+}
+
+export function grcCanDeleteAksiyon(): boolean {
+  return grcCanDeleteBulgu();
+}
+
+export function grcActionIsTalep(row: GrcRow, talepId: string): boolean {
+  if (talepId && grcId(row.durumId) === talepId) return true;
+  const text = grcText(row.durumId).toLocaleLowerCase('tr');
+  return text.includes('kapanış') || text.includes('kapanis') || text.includes('talep');
+}
+
+export function grcActionIsOpen(row: GrcRow, closedId: string, talepId: string): boolean {
+  return !grcActionClosed(row, closedId) && !grcActionIsTalep(row, talepId);
+}
+
+export function grcActionDeleteBlock(row: GrcRow, closedId: string, talepId: string): string {
+  if (grcActionClosed(row, closedId)) return 'Kapalı aksiyon silinmez.';
+  if (grcActionIsTalep(row, talepId)) return 'Kapanış talebindeki aksiyon silinmez.';
+  if (grcActionEvidenceIds(row).length) return 'Kanıtlı aksiyon silinmez.';
+  return '';
+}
+
+export function grcCanRequestClose(row: GrcRow, allowUnassigned = grcCanManage()): boolean {
+  const sorumlu = grcId(row.sorumluId);
+  const me = grcCurrentPersonId();
+  if (sorumlu) return Boolean(me) && sorumlu === me;
+  return allowUnassigned;
+}
+
+export function grcEvidenceLabel(id: string, titles: Record<string, string>): string {
+  return titles[id] || 'Kanıt';
+}
+
+export async function grcEvidenceTitles(ids: string[]): Promise<Record<string, string>> {
+  const unique = [...new Set(ids.map((item) => String(item || '').trim()).filter(Boolean))];
+  const out: Record<string, string> = {};
+  await Promise.all(unique.map(async (id) => {
+    try {
+      const resource = await diGetById(id);
+      out[id] = String(resource.title || resource.name || '').trim() || 'Kanıt';
+    } catch {
+      out[id] = 'Kanıt';
+    }
+  }));
+  return out;
+}
+
+export async function grcDeleteIcAksiyon(actionId: string, findingId: string, closedId: string, talepId: string): Promise<void> {
+  const row = await grcGet('grc_ic_aksiyonlar', actionId, false);
+  const block = grcActionDeleteBlock(row, closedId, talepId);
+  if (block) throw new Error(block);
+  await grcDelete('grc_ic_aksiyonlar', actionId);
+  await grcRecomputeFinding(findingId);
+}
+
+export async function grcDeleteIdAksiyon(actionId: string, findingId: string, closedId: string, talepId: string, recompute: (id: string) => Promise<void>): Promise<void> {
+  const row = await grcGet('grc_id_aksiyonlar', actionId, false);
+  const block = grcActionDeleteBlock(row, closedId, talepId);
+  if (block) throw new Error(block);
+  await grcDelete('grc_id_aksiyonlar', actionId);
+  await recompute(findingId);
+}
+
 export function grcTone(label: unknown): string {
   const text = String(label || '').toLocaleLowerCase('tr');
   if (!text || text === '—') return 'secondary';
@@ -134,6 +392,21 @@ export function grcDelayDays(due: unknown, closed: boolean): number {
   if (!day || closed) return 0;
   const diff = Math.floor((Date.parse(grcToday()) - Date.parse(day)) / 86400000);
   return diff > 0 ? diff : 0;
+}
+
+export function grcHasDelayOverride(action: GrcRow): boolean {
+  if (action.gecikmeGun === null || action.gecikmeGun === undefined || action.gecikmeGun === '') return false;
+  return Number.isFinite(Number(action.gecikmeGun));
+}
+
+export function grcActionDelayDays(action: GrcRow, due: unknown, closed: boolean): number {
+  if (closed) return 0;
+  if (grcHasDelayOverride(action)) {
+    const days = Math.floor(Number(action.gecikmeGun));
+    return days > 0 ? days : 0;
+  }
+  if (String(action.gecikmeGerekce || '').trim()) return 0;
+  return grcDelayDays(due, false);
 }
 
 export async function grcList(dataset: string, query = 'skip=0&limit=500&expand=true'): Promise<GrcRow[]> {
@@ -198,6 +471,10 @@ export function grcActionClosed(action: GrcRow, closedId: string): boolean {
   return grcId(action.durumId) === closedId || grcStatusKod(action.durumId as GrcRow) === 'kapali';
 }
 
+export function grcIcActionLate(action: GrcRow, closedId: string): boolean {
+  return grcActionDelayDays(action, action.hedefTarih, grcActionClosed(action, closedId)) > 0;
+}
+
 export async function grcRecomputeFinding(findingId: string): Promise<void> {
   const maps = await grcStatusMaps();
   const closedId = grcId(maps.action.kapali);
@@ -206,9 +483,9 @@ export async function grcRecomputeFinding(findingId: string): Promise<void> {
   let kod = 'acik';
   if (actions.length && closed === actions.length) kod = 'kapali';
   else if (closed > 0) kod = 'kismen';
-  const delayed = actions.some((row) => !grcActionClosed(row, closedId) && grcDelayDays(row.hedefTarih, false) > 0);
+  const delayed = actions.some((row) => grcIcActionLate(row, closedId));
   for (const action of actions) {
-    const late = !grcActionClosed(action, closedId) && grcDelayDays(action.hedefTarih, false) > 0;
+    const late = grcIcActionLate(action, closedId);
     if (Boolean(action.gecikmeli) !== late) {
       await grcUpdate('grc_ic_aksiyonlar', grcId(action), { gecikmeli: late });
     }
@@ -217,6 +494,23 @@ export async function grcRecomputeFinding(findingId: string): Promise<void> {
     durumId: grcId(maps.finding[kod]),
     gecikmeli: delayed,
   });
+}
+
+export async function grcSaveIcDelay(actionId: string, findingId: string, days: number, reason: string): Promise<void> {
+  const note = reason.trim();
+  if (!note) throw new Error('Gecikme günü için gerekçe yazın.');
+  if (!Number.isFinite(days) || days < 0) throw new Error('Gecikme günü 0 veya daha büyük olmalı.');
+  const value = Math.floor(days);
+  await grcUpdate('grc_ic_aksiyonlar', actionId, {
+    gecikmeGun: value,
+    gecikmeli: value > 0,
+    gecikmeGerekce: note,
+  });
+  await grcRecomputeFinding(findingId);
+}
+
+export async function grcClearIcDelay(actionId: string, findingId: string, reason: string): Promise<void> {
+  await grcSaveIcDelay(actionId, findingId, 0, reason);
 }
 
 export function grcCurrentPersonId(): string {
@@ -230,10 +524,78 @@ export function grcCanManage(): boolean {
   return auth.userGroups.some((group) => group === 'Yonetim' || group === 'GRC İç Kontrol' || group === 'admins');
 }
 
-export function grcCanApproveFallback(): boolean {
+export function grcIsManagerUser(): boolean {
   const auth = useAuthStore();
-  if (auth.isAdmin) return true;
-  return auth.userGroups.some((group) => group === 'Yonetim' || group === 'GRC İç Kontrol' || group === 'admins');
+  return userHasManagerRole(auth.userInfo);
+}
+
+function grcGroupKeys(value: unknown): string[] {
+  if (Array.isArray(value)) return value.flatMap((item) => grcGroupKeys(item));
+  if (value && typeof value === 'object') {
+    const row = value as GrcRow;
+    return [grcId(row), String(row.name || row.ad || row.groupName || '').trim()].filter(Boolean);
+  }
+  const text = String(value || '').trim();
+  return text ? [text] : [];
+}
+
+async function grcKeeperGroups(): Promise<{ id: string; name: string }[]> {
+  try {
+    const response = (await fetchFromMngKeeper('/group?page=1&pageSize=1000', 'GET')) as Record<string, unknown>;
+    const list = (response.groups || response.Groups || response.data || response.items || []) as Record<string, unknown>[];
+    return (Array.isArray(list) ? list : [])
+      .map((group) => ({
+        id: String(group.id || group.Id || group.groupId || ''),
+        name: String(group.name || group.Name || group.groupName || ''),
+      }))
+      .filter((group) => group.id || group.name);
+  } catch {
+    return [];
+  }
+}
+
+const managerJobCache: Partial<Record<'ic' | 'id', boolean>> = {};
+
+export async function grcCanManagerJob(kind: 'ic' | 'id'): Promise<boolean> {
+  if (managerJobCache[kind] !== undefined) return Boolean(managerJobCache[kind]);
+  if (grcIsManagerUser()) {
+    managerJobCache[kind] = true;
+    return true;
+  }
+  const dataset = kind === 'ic' ? 'grc_ic_bildirim_ayarlari' : 'grc_id_bildirim_ayarlari';
+  let selected: string[] = [];
+  try {
+    const rows = await grcList(dataset, 'skip=0&limit=5&expand=true');
+    selected = grcGroupKeys(rows[0]?.yoneticiGruplari);
+  } catch {
+    selected = [];
+  }
+  if (!selected.length) {
+    managerJobCache[kind] = false;
+    return false;
+  }
+  const auth = useAuthStore();
+  const mine = new Set(auth.userGroups.map((group) => group.trim()).filter(Boolean));
+  const keeper = await grcKeeperGroups();
+  const selectedNames = new Set(selected);
+  for (const group of keeper) {
+    if (selected.includes(group.id) || selected.includes(group.name)) {
+      if (group.id) selectedNames.add(group.id);
+      if (group.name) selectedNames.add(group.name);
+    }
+  }
+  const allowed = [...selectedNames].some((key) => mine.has(key));
+  managerJobCache[kind] = allowed;
+  return allowed;
+}
+
+export function grcResetManagerJobCache(): void {
+  delete managerJobCache.ic;
+  delete managerJobCache.id;
+}
+
+export function grcCanApproveFallback(): boolean {
+  return grcIsManagerUser();
 }
 
 export function grcIsYonetim(): boolean {
@@ -272,6 +634,10 @@ export function grcCanDeleteKontrol(): boolean {
   const auth = useAuthStore();
   if (auth.isAdmin) return true;
   return auth.userGroups.some((group) => group === 'admins' || group === 'Yonetim');
+}
+
+export function grcCanDeleteBulgu(): boolean {
+  return grcCanDeleteKontrol();
 }
 
 export async function grcPeople(): Promise<{ id: string; title: string }[]> {

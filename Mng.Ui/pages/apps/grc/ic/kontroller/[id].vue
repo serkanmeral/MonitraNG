@@ -8,9 +8,10 @@ import OcRichTextContent from '@/components/apps/operation-core/OcRichTextConten
 import {
   grcCanDeleteKontrol,
   grcCanWriteKontrol,
-  grcDelete,
+  grcDeleteKontrolKaydi,
   grcDurumLabel,
   grcGet,
+  grcId,
   grcList,
   grcPersonName,
   grcSeviyeLabel,
@@ -28,6 +29,7 @@ const control = ref<GrcRow>({});
 const surecler = ref<GrcRow[]>([]);
 const turler = ref<GrcRow[]>([]);
 const sikliklar = ref<GrcRow[]>([]);
+const findings = ref<{ id: string; kod: string; ozet: string; kaynak: 'ic' | 'id'; durum: string; href: string }[]>([]);
 const dialogOpen = ref(false);
 const deleteOpen = ref(false);
 const savingDelete = ref(false);
@@ -57,12 +59,48 @@ async function loadLookups() {
   sikliklar.value = siklikRows;
 }
 
+async function loadFindings() {
+  const rows: { id: string; kod: string; ozet: string; kaynak: 'ic' | 'id'; durum: string; href: string }[] = [];
+  try {
+    const ic = await grcList('grc_ic_bulgular', 'skip=0&limit=200&expand=true');
+    for (const row of ic.filter((item) => grcId(item.kontrolId) === controlId.value)) {
+      rows.push({
+        id: grcId(row),
+        kod: String(row.kod || ''),
+        ozet: String(row.ozet || ''),
+        kaynak: 'ic',
+        durum: grcText(row.durumId) || '—',
+        href: `/apps/grc/ic/${grcId(row)}`,
+      });
+    }
+  } catch {
+    // İç kontrol bulgusu bu kullanıcıya kapalı olabilir.
+  }
+  try {
+    const audit = await grcList('grc_id_bulgular', 'skip=0&limit=200&expand=true');
+    for (const row of audit.filter((item) => grcId(item.kontrolId) === controlId.value)) {
+      rows.push({
+        id: grcId(row),
+        kod: String(row.kod || ''),
+        ozet: String(row.ozet || ''),
+        kaynak: 'id',
+        durum: grcText(row.durumId) || '—',
+        href: `/apps/grc/id/${grcId(row)}`,
+      });
+    }
+  } catch {
+    // İç denetim bulgusu bu kullanıcıya kapalı olabilir.
+  }
+  findings.value = rows;
+}
+
 async function load() {
   loading.value = true;
   errorText.value = '';
   try {
     control.value = await grcGet('grc_kontroller', controlId.value);
     if (canWrite.value) await loadLookups();
+    await loadFindings();
   } catch (error: unknown) {
     errorText.value = (error as { message?: string })?.message || 'Kontrol yüklenemedi.';
   } finally {
@@ -74,7 +112,7 @@ async function confirmDelete() {
   savingDelete.value = true;
   errorText.value = '';
   try {
-    await grcDelete('grc_kontroller', controlId.value);
+    await grcDeleteKontrolKaydi(controlId.value);
     await navigateTo('/apps/grc/ic/kontroller');
   } catch (error: unknown) {
     errorText.value = (error as { message?: string })?.message || 'Kontrol silinemedi.';
@@ -112,6 +150,37 @@ onMounted(load);
           <div class="text-body-2 mt-3">Sahip: {{ grcPersonName(control.sahipId) }}</div>
         </v-card-text>
       </v-card>
+      <v-card variant="outlined" class="rounded-lg mt-4">
+        <v-card-title>Bulgular</v-card-title>
+        <v-card-text class="text-body-2 text-medium-emphasis pt-0">
+          Bu kontrole bağlı iç kontrol ve iç denetim kayıtları. Yeni bulgu ilgili listeden açılır.
+        </v-card-text>
+        <v-table density="comfortable" class="grc-table">
+          <thead>
+            <tr>
+              <th>Kod</th>
+              <th>Özet</th>
+              <th>Kaynak</th>
+              <th>Durum</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-if="findings.length === 0"><td colspan="5" class="text-medium-emphasis">Bu kontrole bağlı görünen bulgu yok.</td></tr>
+            <tr v-for="row in findings" :key="`${row.kaynak}-${row.id}`" class="cursor-pointer" @click="navigateTo(row.href)">
+              <td>{{ row.kod }}</td>
+              <td>{{ row.ozet }}</td>
+              <td>{{ row.kaynak === 'ic' ? 'İç kontrol' : 'İç denetim' }}</td>
+              <td><GrcToneChip :label="row.durum" /></td>
+              <td class="text-end" @click.stop>
+                <v-btn icon size="small" variant="text" title="Görüntüle" @click="navigateTo(row.href)">
+                  <v-icon size="18">mdi-eye-outline</v-icon>
+                </v-btn>
+              </td>
+            </tr>
+          </tbody>
+        </v-table>
+      </v-card>
       <GrcKontrolCalismaPanel :kontrol-id="controlId" :jobs="jobs" />
     </template>
 
@@ -128,7 +197,7 @@ onMounted(load);
       <v-card>
         <v-card-title>Kontrolü sil</v-card-title>
         <v-card-text>
-          {{ control.kod }} {{ control.ad }} kaydı silinecek. Bu işlem geri alınamaz.
+          {{ control.kod }} {{ control.ad }} kaydı silinecek. Bulgu, risk veya akış bağlıysa silinmez.
         </v-card-text>
         <v-card-actions>
           <v-spacer />

@@ -4,57 +4,51 @@ Yol haritası: [ROADMAP.md](./ROADMAP.md). Kalan şartname işleri: [GAP_ROADMAP
 
 ## Son Çalışılan Konu
 
-22 Aralık 2026’da mevcut GRC sayfaları gözden geçirildi. Tanımlamalar, Kontroller ve Süreçler yerelde işlendi. Süreç kartına akış çizimi, süreç kütüphanesi ve süreç ağacı eklendi. Gün, Süreçler listesindeki ağaç görünümünde kapandı.
+28 Aralık 2026’da GRC-6 kapandı. İç kontrol ve iç denetimde dönem raporu, gecikme günü düzeltmesi ve yönetici yetkisi yazıldı. Yönetici, Keeper manager kullanıcıları ile bildirim ayarında seçilen gruplardır.
 
 ## Tamamlanan İşler
 
-- Kilitli kararlar K1–K21 ve dilim şemaları `ROADMAP.md` içindedir.
-- GRC-0 … GRC-5 yerel Docker Desktop üzerinde kuruludur. Menü, dataset, grup ve demo tohum yerelde durur.
-- Tanımlamalar tek sayfada toplandı. Her sekmede yardım düğmesi ve eğitim sayfası vardır.
-- Kontroller listesi tam tablodur: arama, sütun süzgeci, gelişmiş arama, sıralama, CSV, oluşturma, düzenleme, silme.
-- Kontrol kartında kişiye ait çalışma listesi vardır. Yapay zekâ isteğe bağlı taslak doldurur. Geçmişte zaman ve kişi görünür.
-- Süreçler listesi Kontroller ile aynı tabloyu kullanır. Liste ve Ağaç görünümü vardır. Ağaçta açma oku Kod sütunundadır. Seviye sınırı yoktur.
-- Süreç kartında düzenleme, silme, etkilenen süreç etiketi, akış çizimi, geçmiş ve doküman kütüphanesi vardır.
-- Akış çizimi: vue-flow tuvali, kayıt, yayın, sürüm, JSON/PNG alma, Reset, birinci seviye kontroller, mevcut kontrol ve bulgu bağlama. Kontrol ve bulgu seçimi dataset picker iledir. Kart linkleri yeni sekmede açılır.
-- Kontrol kaydı yalnız Kontroller sayfasından açılır. Süreç kartındaki Kontroller sekmesi listedir. Tuval, bu listedeki kaydı kutuya bağlar.
-- Bir kontrol tek sürece bağlıdır. Ortak kural süreç başına ayrı kayıt olarak durur.
-- Süreç oluşunca DI klasörü açılır: `Dökümanlar / GRC / Süreçler / {kod}`. Dokümanlar sekmesi Projeler kütüphanesi gibidir. Proje bağları ve proje klasör şablonu GRC’ye alınmadı.
-- Satın alma klasörüne örnek belgeler kondu: prosedür, tedarikçi seçim talimatı, sipariş onay talimatı, teklif karşılaştırma formu.
-- Ağacı görmek için Satın alma altına örnek alt süreç `SRC-0008 Teklif toplama` eklendi.
-- Dataset picker sütun süzgeci başlığa alındı. Sıralama DataGateway `field` / `-field` biçimine düzeltildi.
+- GRC-0 … GRC-5 ve GRC-10 ofiste kuruludur. Yerel arayüz `http://localhost:4000` ofis gateway’ine bakar.
+- Süreç üst bağında döngü yoktur. Süreç silme; alt süreç, kontrol, bulgu, risk, KVKK, çizim ve etkilenen süreç bağında durur.
+- Kontrol silme; bulgu, risk ve akış kutusunda durur. Çalışma listesi kontrolle birlikte silinir.
+- Aynı süreçte aynı adlı kontrol ikinci kez açılmaz. Kontrol kaydı yalnız Kontroller sayfasından açılır.
+- Eksiklik raporu süreç önerisinden alınır. Kabul, süreç klasörüne markdown yazar. Kontrol, bulgu veya aksiyon açılmaz.
+- Bulgu listesi ve kartı süreç / kontrol olgunluğundadır. Kapalı bulgu düzenlenebilir. Süreç ve kontrol oluştururken isteğe bağlıdır.
+- Bulgu silme; aksiyon veya çizim bağında durur.
+- Aksiyon düzenlenir. Yalnız açık ve kanıtsız aksiyon silinir. Kapanış talebi sorumluya bağlıdır. Kanıt adı görünür.
+- Bulgularım ve onay kutusu liste olgunluğundadır.
+- İç kontrol ve iç denetim özeti ile takvim, geciken ve yaklaşan aksiyonu karta bağlar.
+- GRC-6: liste süzgeci ve CSV, gecikme gerekçesi, aylık / çeyreklik / yıllık dönem raporu ekran + CSV.
+- Gecikme günü tarihten hesaplanır. Yönetici günü gerekçeyle ezer.
+- Yönetici yetkisi: manager kullanıcıları + iç kontrol ve iç denetim bildirim ayarında seçilen Keeper grupları. Bu yetki gecikme günü, gecikme gerekçesi ve kapanış yedeğindedir.
+- GMY mevki yoksa aylık denetim raporu arka uçta `Yonetim`e düşer.
 
 ## Devam Eden İşler
 
-- Kullanıcı GRC-0 … GRC-5 ve bugünkü Süreçler işini birlikte gözden geçiriyor. Ofise alınmadı.
-- GRC-6 … GRC-9 ve GRC-11 başlamadı. GRC-10 yerelde kuruldu; kabul bekliyor.
-- GRC-2 aylık raporda GMY yoksa arayüz `Yonetim`e düşeceğini yazar. Arka uç yalnız sahipleri bilgilendirir.
+- GRC-7 org bağları başlamadı. Birim ve unvan hâlâ metin yedek kullanabilir.
+- Risk ve KVKK listeleri iç kontrol listesi olgunluğunda değildir.
+- Bildirim kişi / grup alanları ve iç denetim aksiyon yönetici alanları arayüzde kullanılmıyor.
+- İkinci seviye kontrol çizime kendiliğinden konmaz.
 - Süreç silinince DI klasörü silinmez.
-- Üst süreç seçiminde döngü kontrolü yoktur. Ağaç döngülü kaydı kök gibi gösterir.
-- İkinci seviye kontrol çizime kendiliğinden konmaz. Kutuya elle bağlanır.
-- Süreç adımı birim ve unvanı serbest metindir. Org bağı GRC-7’dedir.
 
 ## Sonraki Adımlar
 
-1. Yarın Süreçler ve süreç kartından devam edilir. Arayüz `http://localhost:4000`. Gateway `http://localhost:5040`.
-2. Süreçler kabulünden sonra sıradaki konuşma mevcut yol haritasındaki diğer sayfalar, ardından şartname boşluklarıdır.
-3. Ofis taşıması ancak kullanıcı o dilimi ofise almayı istedikten sonra yapılır. UI ofise alınmaz.
-4. GRC-2 aylık rapor `Yonetim` yedeği incelemede konuşulursa kapatılır.
+1. Kullanıcı GRC-6’yı yerel arayüzden kabul eder. Arayüz `http://localhost:4000`. Gateway `http://192.168.1.249:5040`.
+2. Kabul sonrası sıradaki dilim GRC-7’dir: birim ve unvan org’dan gelsin.
+3. UI ofise alınmaz. Backend değişince yalnız ilgili servis ofiste yenilenir.
 
 ## Önemli Notlar
 
-- İlk hedef yerel Docker Desktop, alan `abt`. Ofis `192.168.1.249` bu kurulumun ilk hedefi değildir.
-- Demo kayıt ofise kopyalanmaz. Ofiste aynı tohum yeniden yüklenir.
-- Kontrol kaydı Kontroller sayfasından açılır. Süreç kartı ve tuval mevcut kaydı kullanır.
-- Etkilenen süreç hiyerarşi değildir. Ağaç yalnız `ustSurecId` ile kurulur.
-- Süreç kütüphanesi süreç belgesi içindir. Kanıt `Dökümanlar / GRC / Kanıtlar` altındadır.
-- `GRC İç Kontrol AI` en fazla 20 kişidir. Model kayıt açmaz. Kabul kişiye aittir.
-- Yerel compose: `docker-compose.production.yml` + `docker-compose.ankarabt.local.apps.yml` + `docker-compose.ankarabt.desktop.apps.yml`.
+- Ofis sunucusu `192.168.1.249`. Compose: `docker-compose.production.yml` + `docker-compose.ankarabt.local.apps.yml`.
+- Demo kayıt ofise kopyalanmaz. Ofiste aynı tohum durur.
+- AI önerir, kişi kabul eder, model kayıt açmaz.
+- Yönetici grubu Tanımlamalar → Bildirim ayarları içinden seçilir. İç kontrol ve iç denetim ayrı satırdır.
 - Parola bu dosyada durmaz.
 
 ## Son Güncelleme
 
-22 Aralık 2026, akşam. Süreç listesi, süreç kartı, akış çizimi ve süreç kütüphanesi yerelde duruyor. Gün burada kapandı.
+28 Aralık 2026, akşam. GRC-6 yazıldı. Dönem raporu, gecikme günü ve yönetici grup seçimi duruyor.
 
 ## Nerede Kalmıştık
 
-Süreçler ağacı Kod sütunundan açılıyor. Yarın Süreçler üzerinden devam edilecek. Ofis taşıması yok.
+GRC-6 bitti. Sıradaki konuşma GRC-7 org bağlarıdır. Arayüz ofise alınmadı.

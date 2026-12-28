@@ -1,8 +1,9 @@
 import { useAuthStore } from '@/stores/auth';
 import {
   grcActionClosed,
+  grcActionDelayDays,
+  grcCanManagerJob,
   grcCreate,
-  grcDelayDays,
   grcGet,
   grcId,
   grcList,
@@ -24,9 +25,11 @@ export async function gidStatusMaps() {
 }
 
 export function gidActionLate(action: GrcRow, closedId: string): boolean {
-  if (grcActionClosed(action, closedId)) return false;
-  if (String(action.gecikmeGerekce || '').trim()) return false;
-  return grcDelayDays(action.aksiyonTarihi, false) > 0;
+  return grcActionDelayDays(action, action.aksiyonTarihi, grcActionClosed(action, closedId)) > 0;
+}
+
+export async function gidCanManagerJob(): Promise<boolean> {
+  return grcCanManagerJob('id');
 }
 
 export async function gidRecomputeFinding(findingId: string): Promise<void> {
@@ -56,6 +59,16 @@ export function gidCanManage(): boolean {
   return auth.userGroups.some((group) => group === 'Yonetim' || group === 'GRC İç Denetim' || group === 'admins');
 }
 
+export function gidCanDeleteBulgu(): boolean {
+  const auth = useAuthStore();
+  if (auth.isAdmin) return true;
+  return auth.userGroups.some((group) => group === 'admins' || group === 'Yonetim');
+}
+
+export function gidCanDeleteAksiyon(): boolean {
+  return gidCanDeleteBulgu();
+}
+
 export async function gidNotify(userId: string, title: string, message: string, deepLink: string): Promise<void> {
   if (!userId) return;
   try {
@@ -74,12 +87,21 @@ export async function gidNotify(userId: string, title: string, message: string, 
   }
 }
 
-export async function gidClearDelay(actionId: string, findingId: string, reason: string): Promise<void> {
+export async function gidSaveDelay(actionId: string, findingId: string, days: number, reason: string): Promise<void> {
+  const note = reason.trim();
+  if (!note) throw new Error('Gecikme günü için gerekçe yazın.');
+  if (!Number.isFinite(days) || days < 0) throw new Error('Gecikme günü 0 veya daha büyük olmalı.');
+  const value = Math.floor(days);
   await grcUpdate('grc_id_aksiyonlar', actionId, {
-    gecikmeli: false,
-    gecikmeGerekce: reason.trim(),
+    gecikmeGun: value,
+    gecikmeli: value > 0,
+    gecikmeGerekce: note,
   });
   await gidRecomputeFinding(findingId);
+}
+
+export async function gidClearDelay(actionId: string, findingId: string, reason: string): Promise<void> {
+  await gidSaveDelay(actionId, findingId, 0, reason);
 }
 
 export async function gidGmyIds(): Promise<string[]> {
@@ -95,8 +117,48 @@ export function gidMonthKey(value = new Date()): string {
 }
 
 export function gidClosedThisMonth(finding: GrcRow, closedId: string): boolean {
+  return grcClosedInPeriod(finding, closedId, 'month', gidMonthKey());
+}
+
+export type GrcPeriodKind = 'month' | 'quarter' | 'year';
+
+export function grcPeriodKey(kind: GrcPeriodKind, value = new Date()): string {
+  const year = value.getFullYear();
+  if (kind === 'year') return String(year);
+  if (kind === 'quarter') return `${year}-Q${Math.floor(value.getMonth() / 3) + 1}`;
+  return `${year}-${String(value.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export function grcPeriodLabel(kind: GrcPeriodKind, key: string): string {
+  if (kind === 'year') return `${key} yılı`;
+  if (kind === 'quarter') {
+    const [year, quarter] = key.split('-Q');
+    return `${year} ${quarter}. çeyrek`;
+  }
+  return key;
+}
+
+function stampInPeriod(stamp: string, kind: GrcPeriodKind, key: string): boolean {
+  const text = String(stamp || '');
+  if (!text) return false;
+  if (kind === 'year') return text.slice(0, 4) === key;
+  if (kind === 'quarter') {
+    const year = text.slice(0, 4);
+    const month = Number(text.slice(5, 7));
+    if (!year || !month) return false;
+    return `${year}-Q${Math.floor((month - 1) / 3) + 1}` === key;
+  }
+  return text.slice(0, 7) === key;
+}
+
+export function grcClosedInPeriod(finding: GrcRow, closedId: string, kind: GrcPeriodKind, key: string): boolean {
   if (grcId(finding.durumId) !== closedId && String((finding.durumId as GrcRow)?.kod || '') !== 'kapali') return false;
   const history = Array.isArray(finding.__history) ? (finding.__history as GrcRow[]) : [];
-  const month = gidMonthKey();
-  return history.some((item) => String(item.timestamp || '').slice(0, 7) === month);
+  return history.some((item) => stampInPeriod(String(item.timestamp || item.changedAt || ''), kind, key));
+}
+
+export function grcFindingInPeriod(finding: GrcRow, closedId: string, kind: GrcPeriodKind, key: string): boolean {
+  const closed = grcId(finding.durumId) === closedId || String((finding.durumId as GrcRow)?.kod || '') === 'kapali';
+  if (!closed) return true;
+  return grcClosedInPeriod(finding, closedId, kind, key);
 }

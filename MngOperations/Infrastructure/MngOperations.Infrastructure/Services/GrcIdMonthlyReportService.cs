@@ -10,7 +10,7 @@ namespace MngOperations.Infrastructure.Services;
 
 /// <summary>
 /// Monthly internal-audit report: finding owners get their open or closed-this-month findings.
-/// GMY occupants get findings they own. If no GMY seat exists, owners still receive their report.
+/// GMY occupants get findings they own. If no GMY seat exists, Yonetim receives the fallback notice.
 /// </summary>
 public sealed class GrcIdMonthlyReportService : IGrcIdMonthlyReportService
 {
@@ -75,18 +75,23 @@ public sealed class GrcIdMonthlyReportService : IGrcIdMonthlyReportService
 
         var gmyIds = await GmyIdsAsync(token, cancellationToken);
         result.GmyFound = gmyIds.Count > 0;
-        foreach (var gmyId in gmyIds)
+        var audience = gmyIds.Count > 0 ? gmyIds : await YonetimIdsAsync(token, cancellationToken);
+        var title = gmyIds.Count > 0 ? "İç denetim GMY raporu" : "İç denetim Yonetim raporu";
+        foreach (var userId in audience)
         {
             var owned = included.Where(row =>
-                string.Equals(WorkItemDataHelper.GetPersonRefId(row, "sahipId"), gmyId, StringComparison.OrdinalIgnoreCase)).ToList();
+                string.Equals(WorkItemDataHelper.GetPersonRefId(row, "sahipId"), userId, StringComparison.OrdinalIgnoreCase)).ToList();
+            var message = gmyIds.Count > 0
+                ? (owned.Count == 0
+                    ? "Bu ay size ait açık veya kapanan iç denetim bulgusu yok."
+                    : $"{owned.Count} açık veya bu ay kapanan iç denetim bulgunuz var.")
+                : $"{included.Count} açık veya bu ay kapanan iç denetim bulgusu var. GMY mevki yok; rapor Yonetim'e düştü.";
             try
             {
                 await NotifyAsync(
-                    gmyId,
-                    "İç denetim GMY raporu",
-                    owned.Count == 0
-                        ? "Bu ay size ait açık veya kapanan iç denetim bulgusu yok."
-                        : $"{owned.Count} açık veya bu ay kapanan iç denetim bulgunuz var.",
+                    userId,
+                    title,
+                    message,
                     "/apps/grc/id/rapor",
                     token,
                     cancellationToken);
@@ -95,7 +100,7 @@ public sealed class GrcIdMonthlyReportService : IGrcIdMonthlyReportService
             catch (Exception ex)
             {
                 result.Failed++;
-                _logger.LogWarning(ex, "GRC ID GMY report failed for {GmyId}", gmyId);
+                _logger.LogWarning(ex, "GRC ID GMY report failed for {UserId}", userId);
             }
         }
 
@@ -161,6 +166,45 @@ public sealed class GrcIdMonthlyReportService : IGrcIdMonthlyReportService
                 ids.Add(occupant);
         }
         return ids;
+    }
+
+    private async Task<List<string>> YonetimIdsAsync(string token, CancellationToken cancellationToken)
+    {
+        var page = await _dg.QueryPageAsync(
+            "@users",
+            new Dictionary<string, object?>(),
+            "limit=500&expand=false",
+            token,
+            cancellationToken);
+        var ids = new List<string>();
+        foreach (var row in page.Items)
+        {
+            if (!HasYonetim(row))
+                continue;
+            var id = WorkItemDataHelper.GetDataId(row);
+            if (string.IsNullOrWhiteSpace(id))
+                id = WorkItemDataHelper.GetPersonRefId(row, "id") ?? WorkItemDataHelper.GetString(row, "userId") ?? "";
+            if (!string.IsNullOrWhiteSpace(id) && !ids.Contains(id, StringComparer.OrdinalIgnoreCase))
+                ids.Add(id);
+        }
+        return ids;
+    }
+
+    private static bool HasYonetim(IReadOnlyDictionary<string, object?> row)
+    {
+        foreach (var key in new[] { "groups", "userGroups", "user_groups", "roles" })
+        {
+            foreach (var group in WorkItemDataHelper.GetStringList(row, key))
+            {
+                if (string.Equals(group, "Yonetim", StringComparison.OrdinalIgnoreCase)
+                    || group.Contains("Yonetim", StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            var single = WorkItemDataHelper.GetString(row, key);
+            if (!string.IsNullOrWhiteSpace(single) && single.Contains("Yonetim", StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
     }
 
     private async Task<string> StatusIdAsync(string dataset, string kod, string token, CancellationToken cancellationToken)

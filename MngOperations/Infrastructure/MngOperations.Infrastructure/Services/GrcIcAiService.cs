@@ -89,7 +89,7 @@ public sealed class GrcIcAiService : IGrcIcAiService
         await ReportAsync(progress, $"İş seçildi: {JobLabel(jobType)}.", cancellationToken);
 
         await ReportAsync(progress, "Bağlam hazırlanıyor. Model yalnız bu kayıtlara bakacak.", cancellationToken);
-        var context = await BuildContextAsync(sourceType, source, token, cancellationToken, progress);
+        var context = await BuildContextAsync(sourceType, source, jobType, token, cancellationToken, progress);
         var contextLines = context.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length;
         await ReportAsync(progress, $"Bağlam hazır: {contextLines} satır.", cancellationToken);
 
@@ -366,10 +366,13 @@ public sealed class GrcIcAiService : IGrcIcAiService
     private async Task<string> BuildContextAsync(
         string sourceType,
         Dictionary<string, object?> source,
+        string jobType,
         string token,
         CancellationToken cancellationToken,
         Func<string, CancellationToken, Task>? progress = null)
     {
+        var openFindingsOnly = string.Equals(jobType, "eksiklikRaporu", StringComparison.OrdinalIgnoreCase);
+        var closedFindingId = openFindingsOnly ? await ClosedFindingStatusIdAsync(token, cancellationToken) : "";
         var lines = new List<string>
         {
             $"Kaynak türü: {sourceType}",
@@ -386,7 +389,7 @@ public sealed class GrcIcAiService : IGrcIcAiService
                 lines.Add("Kontrol: " + Compact(row));
             }
             await ReportAsync(progress, $"Sürece bağlı kontroller bağlama eklendi: {processControls.Count}.", cancellationToken);
-            await AppendProcessFindingsAsync(lines, processId, token, cancellationToken, progress);
+            await AppendProcessFindingsAsync(lines, processId, openFindingsOnly, closedFindingId, token, cancellationToken, progress);
             await AppendProcessRisksAsync(lines, processId, token, cancellationToken, progress);
             await AppendProcessFlowAsync(lines, processId, processControls, token, cancellationToken, progress);
             await AppendProcessDocumentsAsync(lines, source, token, cancellationToken, progress);
@@ -427,7 +430,7 @@ public sealed class GrcIcAiService : IGrcIcAiService
         {
             var findings = await _dg.QueryPageAsync("grc_ic_bulgular", new Dictionary<string, object?>(), "limit=20&expand=false", token, cancellationToken);
             var added = 0;
-            foreach (var row in findings.Items.Take(8))
+            foreach (var row in findings.Items.Where(item => !openFindingsOnly || IsOpenFinding(item, closedFindingId)).Take(8))
             {
                 lines.Add("Bulgu: " + Compact(row));
                 added++;
@@ -441,6 +444,8 @@ public sealed class GrcIcAiService : IGrcIcAiService
     private async Task AppendProcessFindingsAsync(
         List<string> lines,
         string processId,
+        bool openOnly,
+        string closedFindingId,
         string token,
         CancellationToken cancellationToken,
         Func<string, CancellationToken, Task>? progress)
@@ -449,12 +454,14 @@ public sealed class GrcIcAiService : IGrcIcAiService
         {
             var findings = await _dg.QueryPageAsync("grc_ic_bulgular", new Dictionary<string, object?>(), "limit=200&expand=false", token, cancellationToken);
             var added = 0;
-            foreach (var row in findings.Items.Where(item => SameId(item, "surecId", processId)).Take(12))
+            foreach (var row in findings.Items.Where(item => SameId(item, "surecId", processId) && (!openOnly || IsOpenFinding(item, closedFindingId))).Take(12))
             {
                 lines.Add("Bulgu: " + Compact(row));
                 added++;
             }
-            await ReportAsync(progress, $"Bu sürece ait bulgular bağlama eklendi: {added}.", cancellationToken);
+            await ReportAsync(progress, openOnly
+                ? $"Bu sürece ait açık bulgular bağlama eklendi: {added}."
+                : $"Bu sürece ait bulgular bağlama eklendi: {added}.", cancellationToken);
         }
         catch (Exception ex)
         {
@@ -715,11 +722,13 @@ public sealed class GrcIcAiService : IGrcIcAiService
             "sonucDegerlendirme" => "Kontrol veya bulgu sonucunu yorumla.",
             "riskKontrolAnalizi" => "Bağlı risk varsa kontrol ile ilişkisini yorumla.",
             "duzelticiAksiyon" => "Düzeltici aksiyon taslağı yaz.",
-            _ => "Açık bulgulardan eksiklik raporu özeti yaz."
+            _ => "Açık iç kontrol bulgularından eksiklik raporu özeti yaz. Kapalı bulguyu madde yapma. Açık bulgu yoksa özette bunu söyle; uydurma madde yazma. Rapor süreç sahibine ve üst yönetime bildirilecek iç kontrol çıktısıdır."
         };
         return
             "Sen iç kontrol asistanısın. Yalnız verilen kayıtlara dayan. Kayıt açma. Türkçe yaz. " +
-            "Yanıtın yalnızca JSON olsun. Alanlar: baslik, ozet, maddeler (dizi), kontrolAd, kontrolAciklama, aksiyonAciklama, rapor.\n" +
+            "Yanıtın yalnızca JSON olsun. Alanlar: baslik, ozet, maddeler (dizi). " +
+            "Her madde yalnız şu alanları taşır: kontrolAd, kontrolAciklama, aksiyonAciklama, rapor. " +
+            "maddeno, maddetext veya başka alan adı kullanma.\n" +
             $"İş: {job}\nKaynak: {sourceType}\nKayıtlar:\n{context}";
     }
 
@@ -837,7 +846,7 @@ public sealed class GrcIcAiService : IGrcIcAiService
             .Select(WorkItemDataHelper.GetDataId)
             .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
         if (string.IsNullOrWhiteSpace(id))
-            throw new OperationCoreException("NOT_FOUND", $"Status {kod} not found.", "Açık aksiyon durumu yok.", 404);
+            throw new OperationCoreException("NOT_FOUND", $"Status {kod} not found.", "Durum kaydı yok.", 404);
         return id;
     }
 
@@ -892,12 +901,74 @@ public sealed class GrcIcAiService : IGrcIcAiService
         try
         {
             using var doc = JsonDocument.Parse(text);
-            return doc.RootElement.GetRawText();
+            return CanonicalizeSuggestion(doc.RootElement);
         }
         catch (JsonException)
         {
             return JsonSerializer.Serialize(new { baslik = "Öneri", ozet = text, maddeler = Array.Empty<string>(), rapor = text });
         }
+    }
+
+    private static string CanonicalizeSuggestion(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object) return root.GetRawText();
+        var maddeler = new List<Dictionary<string, string>>();
+        if (root.TryGetProperty("maddeler", out var items) && items.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var row in items.EnumerateArray())
+            {
+                var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                if (row.ValueKind == JsonValueKind.String)
+                {
+                    var text = (row.GetString() ?? "").Trim();
+                    if (string.IsNullOrWhiteSpace(text)) continue;
+                    map["kontrolAd"] = text;
+                    map["kontrolAciklama"] = text;
+                }
+                else if (row.ValueKind == JsonValueKind.Object)
+                {
+                    var name = ReadItemName(row);
+                    var body = ReadItemText(row);
+                    if (string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(body)) continue;
+                    map["kontrolAd"] = (name ?? body ?? "").Trim();
+                    map["kontrolAciklama"] = (body ?? name ?? "").Trim();
+                    FillIfEmpty(map, "aksiyonAciklama", ReadString(row, "aksiyonAciklama") ?? ReadString(row, "aksiyon") ?? ReadString(row, "onerilenIs"));
+                    FillIfEmpty(map, "rapor", ReadString(row, "rapor") ?? ReadString(row, "belgeleme"));
+                }
+                else continue;
+                if (!map.ContainsKey("aksiyonAciklama")) map["aksiyonAciklama"] = "";
+                if (!map.ContainsKey("rapor")) map["rapor"] = "";
+                maddeler.Add(map);
+            }
+        }
+
+        return JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["baslik"] = ReadString(root, "baslik") ?? "",
+            ["ozet"] = ReadString(root, "ozet") ?? ReadString(root, "rapor") ?? "",
+            ["rapor"] = ReadString(root, "rapor") ?? "",
+            ["maddeler"] = maddeler
+        });
+    }
+
+    private async Task<string> ClosedFindingStatusIdAsync(string token, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await StatusIdAsync("grc_ic_bulgu_durumlari", "kapali", token, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogInformation(ex, "GRC AI closed finding status skipped");
+            return "";
+        }
+    }
+
+    private static bool IsOpenFinding(Dictionary<string, object?> row, string closedFindingId)
+    {
+        if (string.IsNullOrWhiteSpace(closedFindingId)) return true;
+        var status = WorkItemDataHelper.GetPersonRefId(row, "durumId") ?? WorkItemDataHelper.GetString(row, "durumId") ?? "";
+        return !string.Equals(status, closedFindingId, StringComparison.OrdinalIgnoreCase);
     }
 
     private static Dictionary<string, string> ParseObject(string json)
@@ -1034,14 +1105,21 @@ public sealed class GrcIcAiService : IGrcIcAiService
             : null;
     }
 
-    private static string? ReadItemName(JsonElement item) =>
-        ReadString(item, "kontrolAd")
-        ?? ReadString(item, "baslik")
-        ?? ReadString(item, "ad")
-        ?? ReadString(item, "madde")
-        ?? ReadString(item, "icerik")
-        ?? ReadString(item, "metin")
-        ?? ReadString(item, "text");
+    private static string? ReadItemName(JsonElement item)
+    {
+        var name = ReadString(item, "kontrolAd")
+            ?? ReadString(item, "baslik")
+            ?? ReadString(item, "ad")
+            ?? ReadString(item, "madde")
+            ?? ReadString(item, "icerik")
+            ?? ReadString(item, "metin")
+            ?? ReadString(item, "text")
+            ?? ReadString(item, "maddetext")
+            ?? ReadString(item, "maddeText");
+        if (!string.IsNullOrWhiteSpace(name)) return name;
+        var no = ReadString(item, "maddeno") ?? ReadString(item, "maddeNo") ?? ReadNumber(item, "maddeno") ?? ReadNumber(item, "maddeNo");
+        return string.IsNullOrWhiteSpace(no) ? null : $"Madde {no.Trim()}";
+    }
 
     private static string? ReadItemText(JsonElement item) =>
         ReadString(item, "kontrolAciklama")
@@ -1049,7 +1127,16 @@ public sealed class GrcIcAiService : IGrcIcAiService
         ?? ReadString(item, "ozet")
         ?? ReadString(item, "icerik")
         ?? ReadString(item, "metin")
-        ?? ReadString(item, "text");
+        ?? ReadString(item, "text")
+        ?? ReadString(item, "maddetext")
+        ?? ReadString(item, "maddeText")
+        ?? ReadString(item, "madde_text");
+
+    private static string? ReadNumber(JsonElement item, string key)
+    {
+        if (!item.TryGetProperty(key, out var value)) return null;
+        return value.ValueKind == JsonValueKind.Number ? value.ToString() : null;
+    }
 
     private static string Compact(Dictionary<string, object?> row)
     {

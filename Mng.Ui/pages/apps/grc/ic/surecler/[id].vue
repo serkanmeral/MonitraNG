@@ -11,6 +11,7 @@ import {
   grcCanDeleteSurec,
   grcCanWriteSurec,
   grcDelete,
+  grcProcessDeleteBlock,
   grcDurumLabel,
   grcGet,
   grcId,
@@ -30,7 +31,7 @@ const errorText = ref('');
 const process = ref<GrcRow>({});
 const surecler = ref<GrcRow[]>([]);
 const controls = ref<GrcRow[]>([]);
-const findings = ref<{ id: string; label: string; kaynak: 'ic' | 'id'; href: string }[]>([]);
+const findings = ref<{ id: string; label: string; kaynak: 'ic' | 'id'; href: string; kod: string; ozet: string; durum: string }[]>([]);
 const dialogOpen = ref(false);
 const deleteOpen = ref(false);
 const savingDelete = ref(false);
@@ -69,7 +70,7 @@ const controlOptions = computed(() =>
 );
 
 async function loadFindings() {
-  const rows: { id: string; label: string; kaynak: 'ic' | 'id'; href: string }[] = [];
+  const rows: { id: string; label: string; kaynak: 'ic' | 'id'; href: string; kod: string; ozet: string; durum: string }[] = [];
   try {
     const ic = await grcList('grc_ic_bulgular', 'skip=0&limit=200&expand=true');
     for (const row of ic.filter((item) => grcId(item.surecId) === processId.value)) {
@@ -78,6 +79,9 @@ async function loadFindings() {
         label: `${row.kod || ''} ${row.ozet || ''}`.trim(),
         kaynak: 'ic',
         href: `/apps/grc/ic/${grcId(row)}`,
+        kod: String(row.kod || ''),
+        ozet: String(row.ozet || ''),
+        durum: grcText(row.durumId) || '—',
       });
     }
   } catch {
@@ -91,6 +95,9 @@ async function loadFindings() {
         label: `${row.kod || ''} ${row.ozet || ''}`.trim(),
         kaynak: 'id',
         href: `/apps/grc/id/${grcId(row)}`,
+        kod: String(row.kod || ''),
+        ozet: String(row.ozet || ''),
+        durum: grcText(row.durumId) || '—',
       });
     }
   } catch {
@@ -122,9 +129,8 @@ async function confirmDelete() {
   savingDelete.value = true;
   errorText.value = '';
   try {
-    if (controls.value.length) {
-      throw new Error(`Bu sürece bağlı ${controls.value.length} kontrol var. Önce kontrolleri taşıyın veya silin.`);
-    }
+    const block = await grcProcessDeleteBlock(processId.value);
+    if (block) throw new Error(block);
     await grcDelete('grc_surecler', processId.value);
     await navigateTo('/apps/grc/ic/surecler');
   } catch (error: unknown) {
@@ -178,6 +184,7 @@ onMounted(load);
       <v-tabs v-model="tab" density="compact" class="mb-4">
         <v-tab value="akis">Akış</v-tab>
         <v-tab value="kontroller">Kontroller</v-tab>
+        <v-tab value="bulgular">Bulgular</v-tab>
         <v-tab value="dokumanlar">Dokümanlar</v-tab>
         <v-tab value="gecmis">Geçmiş</v-tab>
         <v-tab value="oneri">Öneri</v-tab>
@@ -232,6 +239,38 @@ onMounted(load);
         </v-table>
       </v-card>
 
+      <v-card v-if="tab === 'bulgular'" variant="outlined" class="rounded-lg mb-4">
+        <v-card-title>Bulgular</v-card-title>
+        <v-card-text class="text-body-2 text-medium-emphasis pt-0">
+          Bu sürece bağlı iç kontrol ve iç denetim kayıtları. Yeni bulgu ilgili listeden açılır.
+        </v-card-text>
+        <v-table density="comfortable" class="grc-table">
+          <thead>
+            <tr>
+              <th>Kod</th>
+              <th>Özet</th>
+              <th>Kaynak</th>
+              <th>Durum</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-if="findings.length === 0"><td colspan="5" class="text-medium-emphasis">Bu süreçte görünen bulgu yok.</td></tr>
+            <tr v-for="row in findings" :key="`${row.kaynak}-${row.id}`" class="cursor-pointer" @click="navigateTo(row.href)">
+              <td>{{ row.kod }}</td>
+              <td>{{ row.ozet }}</td>
+              <td>{{ row.kaynak === 'ic' ? 'İç kontrol' : 'İç denetim' }}</td>
+              <td><GrcToneChip :label="row.durum" /></td>
+              <td class="text-end" @click.stop>
+                <v-btn icon size="small" variant="text" title="Görüntüle" @click="navigateTo(row.href)">
+                  <v-icon size="18">mdi-eye-outline</v-icon>
+                </v-btn>
+              </td>
+            </tr>
+          </tbody>
+        </v-table>
+      </v-card>
+
       <v-card v-if="tab === 'dokumanlar'" variant="outlined" class="rounded-lg mb-4">
         <GrcSurecLibrary :kod="String(process.kod || '')" :can-write="canWrite" />
       </v-card>
@@ -245,7 +284,7 @@ onMounted(load);
       <v-card>
         <v-card-title>Süreci sil</v-card-title>
         <v-card-text>
-          {{ process.kod }} {{ process.ad }} kaydı silinecek. Bu işlem geri alınamaz.
+          {{ process.kod }} {{ process.ad }} kaydı silinecek. Alt süreç, kontrol, bulgu, risk veya çizim bağlıysa silinmez. Klasör belgeler için durur.
         </v-card-text>
         <v-card-actions>
           <v-spacer />

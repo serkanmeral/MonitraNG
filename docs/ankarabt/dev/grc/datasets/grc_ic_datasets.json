@@ -102,13 +102,13 @@
   },
   {
     "name": "grc_ic_bildirim_ayarlari",
-    "description": "İç kontrol hatırlatma günleri. Tek satırdır.",
+    "description": "İç kontrol hatırlatma günleri ve yönetici grupları. Tek satırdır.",
     "forceSchema": true,
     "logging": "self",
     "publish_mode": "none",
     "indexList": [{ "name": "idx_tekil", "fields": { "tekil": 1 }, "unique": true }],
     "permissions": {
-      "read": { "groups": ["admins", "Yonetim", "GRC İç Kontrol"] },
+      "read": { "groups": ["admins", "Yonetim", "GRC İç Kontrol", "Abt Calisan"] },
       "create": { "groups": ["admins", "Yonetim", "GRC İç Kontrol"] },
       "update": { "groups": ["admins", "Yonetim", "GRC İç Kontrol"] },
       "delete": { "groups": ["admins", "Yonetim"] }
@@ -119,7 +119,8 @@
       { "fieldType": "number", "name": "yaklasanGun2", "title": "İkinci yaklaşan gün", "mandatory": true, "unique": false, "isArray": false, "defaultValue": 1 },
       { "fieldType": "bool", "name": "hedefGunu", "title": "Hedef günü bildir", "mandatory": true, "unique": false, "isArray": false, "defaultValue": true },
       { "fieldType": "bool", "name": "gecikmeErtesiGun", "title": "Gecikmede ertesi gün", "mandatory": true, "unique": false, "isArray": false, "defaultValue": true },
-      { "fieldType": "bool", "name": "gecikmeHaftalik", "title": "Gecikmede haftalık", "mandatory": true, "unique": false, "isArray": false, "defaultValue": true }
+      { "fieldType": "bool", "name": "gecikmeHaftalik", "title": "Gecikmede haftalık", "mandatory": true, "unique": false, "isArray": false, "defaultValue": true },
+      { "fieldType": "personGroups", "name": "yoneticiGruplari", "title": "Yönetici grupları", "mandatory": false, "unique": false, "isArray": true }
     ],
     "validations": [],
     "queries": []
@@ -192,6 +193,7 @@
       { "fieldType": "datetime", "name": "hedefTarih", "title": "Hedef tarih", "mandatory": false, "unique": false, "isArray": false, "datetimeOptions": { "showTime": false } },
       { "fieldType": "relation", "name": "durumId", "title": "Durum", "mandatory": false, "unique": false, "isArray": false, "relationDataset": "grc_ic_aksiyon_durumlari" },
       { "fieldType": "bool", "name": "gecikmeli", "title": "Gecikmeli", "mandatory": false, "unique": false, "isArray": false, "defaultValue": false },
+      { "fieldType": "number", "name": "gecikmeGun", "title": "Gecikme günü", "mandatory": false, "unique": false, "isArray": false, "validation": { "min": 0 } },
       { "fieldType": "text", "name": "gecikmeGerekce", "title": "Gecikme gerekçesi", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 500 } },
       { "fieldType": "text", "name": "kapanisNotu", "title": "Kapanış notu", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 1000 } },
       { "fieldType": "text", "name": "redGerekce", "title": "Red gerekçesi", "mandatory": false, "unique": false, "isArray": false, "validation": { "maxLength": 500 } },

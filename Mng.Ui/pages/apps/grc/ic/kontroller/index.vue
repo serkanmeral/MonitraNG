@@ -8,7 +8,7 @@ import GrcToneChip from '@/components/apps/grc/GrcToneChip.vue';
 import {
   grcCanDeleteKontrol,
   grcCanWriteKontrol,
-  grcDelete,
+  grcDeleteKontrolKaydi,
   grcDurumLabel,
   grcId,
   grcList,
@@ -258,7 +258,7 @@ async function confirmDelete() {
   savingDelete.value = true;
   errorText.value = '';
   try {
-    await grcDelete('grc_kontroller', deleting.value.id);
+    await grcDeleteKontrolKaydi(deleting.value.id);
     deleteOpen.value = false;
     deleting.value = null;
     await load();
@@ -427,7 +427,7 @@ onMounted(load);
       <v-card>
         <v-card-title>Kontrolü sil</v-card-title>
         <v-card-text>
-          {{ deleting?.kod }} {{ deleting?.ad }} kaydı silinecek. Bu işlem geri alınamaz.
+          {{ deleting?.kod }} {{ deleting?.ad }} kaydı silinecek. Bulgu, risk veya akış bağlıysa silinmez.
         </v-card-text>
         <v-card-actions>
           <v-spacer />

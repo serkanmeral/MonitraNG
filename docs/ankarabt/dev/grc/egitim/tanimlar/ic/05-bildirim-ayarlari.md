@@ -20,6 +20,7 @@ Listede tek satır durur. Arama kapalıdır. Satırı açınca asıl alanlar gel
 | Hedef günü bildir | Açıksa hedef günün kendisinde de uyarı gider. |
 | Gecikmede ertesi gün | Açıksa hedef geçince ertesi gün uyarı gider. |
 | Gecikmede haftalık | Açıksa gecikme sürdükçe haftada bir uyarı gider. |
+| Yönetici grupları | Manager kullanıcılarına ek olarak gecikme günü ve kapanış yedeğinde yönetici sayılacak Keeper grupları. |
 
 Kapalı anahtar o uyarıyı keser. Gün sayısı durur; iş o günü okumaz.
 
@@ -42,7 +43,8 @@ Sipariş bulgusundaki geciken aksiyon, hedefi üç gün geçmiş demoda durur. H
 2. Duran satırı açın.
 3. Günleri kurum ritmine göre düzeltin. 7 ve 1 çoğu ekip için yeter.
 4. Kullanılmayan uyarıyı anahtardan kapatın.
-5. Kaydedin. Yeni satır açmayın.
+5. Gecikme ve kapanış yedeği için yönetici gruplarını seçin.
+6. Kaydedin. Yeni satır açmayın.
 
 ## Ne değildir?
 

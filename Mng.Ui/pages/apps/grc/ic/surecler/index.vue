@@ -14,6 +14,7 @@ import {
   grcList,
   grcPeople,
   grcPersonName,
+  grcProcessDeleteBlock,
   grcText,
   type GrcRow,
 } from '@/composables/useGrcIc';
@@ -322,11 +323,8 @@ async function confirmDelete() {
   savingDelete.value = true;
   errorText.value = '';
   try {
-    const controls = await grcList('grc_kontroller', 'skip=0&limit=500&expand=false');
-    const linked = controls.filter((row) => grcId(row.surecId) === deleting.value?.id || String(row.surecId) === deleting.value?.id);
-    if (linked.length) {
-      throw new Error(`Bu sürece bağlı ${linked.length} kontrol var. Önce kontrolleri taşıyın veya silin.`);
-    }
+    const block = await grcProcessDeleteBlock(deleting.value.id);
+    if (block) throw new Error(block);
     await grcDelete('grc_surecler', deleting.value.id);
     deleteOpen.value = false;
     deleting.value = null;
@@ -569,7 +567,7 @@ onMounted(load);
       <v-card>
         <v-card-title>Süreci sil</v-card-title>
         <v-card-text>
-          {{ deleting?.kod }} {{ deleting?.ad }} kaydı silinecek. Bu işlem geri alınamaz.
+          {{ deleting?.kod }} {{ deleting?.ad }} kaydı silinecek. Alt süreç, kontrol, bulgu, risk veya çizim bağlıysa silinmez. Klasör belgeler için durur.
         </v-card-text>
         <v-card-actions>
           <v-spacer />

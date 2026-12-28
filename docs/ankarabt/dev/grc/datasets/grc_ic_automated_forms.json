@@ -116,7 +116,7 @@
   {
     "formName": "İç kontrol bildirim ayarları",
     "formCode": "grc-ic-bildirim-ayarlari-form",
-    "description": "Hatırlatma günleri. Tek satır durur.",
+    "description": "Hatırlatma günleri ve yönetici grupları. Tek satır durur.",
     "datasetName": "grc_ic_bildirim_ayarlari",
     "isActive": true,
     "sideMenuConfig": { "enabled": false, "routeType": "form", "routePath": "/apps/automated-forms/view/grc-ic-bildirim-ayarlari-form" },
@@ -130,17 +130,18 @@
       ]
     },
     "formConfig": {
-      "visibleFields": ["tekil", "yaklasanGun1", "yaklasanGun2", "hedefGunu", "gecikmeErtesiGun", "gecikmeHaftalik"],
+      "visibleFields": ["tekil", "yaklasanGun1", "yaklasanGun2", "hedefGunu", "gecikmeErtesiGun", "gecikmeHaftalik", "yoneticiGruplari"],
       "readonlyOnEditFields": ["tekil"],
-      "fieldOrder": ["tekil", "yaklasanGun1", "yaklasanGun2", "hedefGunu", "gecikmeErtesiGun", "gecikmeHaftalik"],
-      "groupOrder": ["Hatırlatma"],
+      "fieldOrder": ["tekil", "yaklasanGun1", "yaklasanGun2", "hedefGunu", "gecikmeErtesiGun", "gecikmeHaftalik", "yoneticiGruplari"],
+      "groupOrder": ["Hatırlatma", "Yönetici"],
       "fieldLayout": {
         "tekil": { "columnSpan": 6, "group": "Hatırlatma", "hint": "Tek satır. varsayilan kalır." },
         "yaklasanGun1": { "columnSpan": 6, "group": "Hatırlatma", "hint": "Hedefe kaç gün kala ilk uyarı. Tohum 7." },
         "yaklasanGun2": { "columnSpan": 6, "group": "Hatırlatma", "hint": "İkinci uyarı. Tohum 1." },
         "hedefGunu": { "columnSpan": 6, "group": "Hatırlatma" },
         "gecikmeErtesiGun": { "columnSpan": 6, "group": "Hatırlatma" },
-        "gecikmeHaftalik": { "columnSpan": 6, "group": "Hatırlatma" }
+        "gecikmeHaftalik": { "columnSpan": 6, "group": "Hatırlatma" },
+        "yoneticiGruplari": { "columnSpan": 12, "group": "Yönetici", "hint": "Manager kullanıcılarına ek olarak gecikme ve kapanış yedeğinde yönetici sayılacak Keeper grupları." }
       }
     }
   }

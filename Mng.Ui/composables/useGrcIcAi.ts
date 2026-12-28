@@ -1,6 +1,7 @@
 import { fetchFromOperations } from '@/services/apiService';
+import { diCreateMarkdown } from '@/services/documentIntelligenceService';
 import { useAuthStore } from '@/stores/auth';
-import type { GrcRow } from '@/composables/useGrcIc';
+import { grcGet, grcId, grcProcessFolder, type GrcRow } from '@/composables/useGrcIc';
 
 export function grcIcAiCanSee(): boolean {
   const auth = useAuthStore();
@@ -49,9 +50,11 @@ export function grcIcAiItemFields(item: unknown): {
 } {
   if (item && typeof item === 'object') {
     const row = item as GrcRow;
-    const looseText = firstText(row.icerik, row.metin, row.text);
+    const looseText = firstText(row.icerik, row.metin, row.text, row.maddetext, row.maddeText, row.madde_text);
+    const maddeNo = firstText(row.maddeno, row.maddeNo, row.madde_no);
+    const numbered = maddeNo ? `Madde ${maddeNo}` : '';
     return {
-      kontrolAd: firstText(row.kontrolAd, row.baslik, row.ad, row.madde, looseText),
+      kontrolAd: firstText(row.kontrolAd, row.baslik, row.ad, row.madde, numbered, looseText),
       kontrolAciklama: firstText(row.kontrolAciklama, row.aciklama, row.ozet, looseText),
       aksiyonAciklama: firstText(row.aksiyonAciklama, row.aksiyon, row.onerilenIs),
       rapor: firstText(row.rapor, row.belgeleme),
@@ -170,4 +173,102 @@ export async function grcIcAiAccept(oneriId: string, kabulJson?: string): Promis
 
 export async function grcIcAiReject(oneriId: string): Promise<GrcRow> {
   return (await fetchFromOperations('/api/v1/grc/ic-ai/reject', 'POST', { oneriId })) as GrcRow;
+}
+
+export type GrcIcAiReportItem = {
+  kontrolAd: string;
+  kontrolAciklama: string;
+  aksiyonAciklama: string;
+  rapor: string;
+};
+
+export type GrcIcAiReportDraft = {
+  baslik: string;
+  ozet: string;
+  maddeler: GrcIcAiReportItem[];
+};
+
+export function grcIcAiReportMarkdown(draft: GrcIcAiReportDraft, meta?: { kaynak?: string; zaman?: string }): string {
+  const lines = [
+    `# ${draft.baslik.trim() || 'Eksiklik raporu'}`,
+    '',
+    'Bu metin iç kontrol eksiklik raporudur. Denetim kanıtı değildir.',
+  ];
+  if (meta?.kaynak) lines.push('', `Kaynak: ${meta.kaynak}`);
+  if (meta?.zaman) lines.push(`Zaman: ${meta.zaman}`);
+  lines.push('', '## Özet', '', draft.ozet.trim() || 'Özet yok.', '', '## Maddeler', '');
+  if (!draft.maddeler.length) {
+    lines.push('Madde yok.');
+  } else {
+    draft.maddeler.forEach((item, index) => {
+      const title = item.kontrolAd.trim() || item.kontrolAciklama.trim() || `Madde ${index + 1}`;
+      lines.push(`### ${index + 1}. ${title}`, '');
+      if (item.kontrolAciklama.trim()) lines.push(item.kontrolAciklama.trim(), '');
+      if (item.aksiyonAciklama.trim()) lines.push(`Önerilen iş: ${item.aksiyonAciklama.trim()}`, '');
+      if (item.rapor.trim()) lines.push(`Belgeleme: ${item.rapor.trim()}`, '');
+    });
+  }
+  return lines.join('\n').trim() + '\n';
+}
+
+export function grcIcAiDownloadReport(filename: string, content: string) {
+  const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+async function resolveReportProcess(kaynakTuru: string, kaynakId: string): Promise<{ id: string; kod: string; ad: string }> {
+  let processId = '';
+  if (kaynakTuru === 'surec') processId = kaynakId;
+  if (kaynakTuru === 'kontrol') {
+    const control = await grcGet('grc_kontroller', kaynakId);
+    processId = grcId(control.surecId);
+  }
+  if (kaynakTuru === 'bulgu') {
+    const finding = await grcGet('grc_ic_bulgular', kaynakId);
+    processId = grcId(finding.surecId);
+  }
+  if (kaynakTuru === 'risk') {
+    const risk = await grcGet('grc_riskler', kaynakId);
+    processId = grcId(risk.surecId);
+  }
+  if (!processId) return { id: '', kod: '', ad: '' };
+  const process = await grcGet('grc_surecler', processId);
+  return {
+    id: processId,
+    kod: String(process.kod || '').trim(),
+    ad: String(process.ad || '').trim(),
+  };
+}
+
+export async function grcIcAiPublishReport(
+  kaynakTuru: string,
+  kaynakId: string,
+  draft: GrcIcAiReportDraft,
+): Promise<{ markdown: string; filename: string; pageId: string; processKod: string }> {
+  const process = await resolveReportProcess(kaynakTuru, kaynakId);
+  const stamp = new Date().toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
+  const kaynak = [process.kod, process.ad].filter(Boolean).join(' ') || `${kaynakTuru} ${kaynakId}`;
+  const markdown = grcIcAiReportMarkdown(draft, { kaynak, zaman: stamp });
+  const safeKod = (process.kod || 'GRC').replace(/[^\w.-]+/g, '_');
+  const filename = `eksiklik-raporu-${safeKod}.md`;
+  let pageId = '';
+  if (process.kod) {
+    const folder = await grcProcessFolder(process.kod, true);
+    if (folder.id) {
+      const created = await diCreateMarkdown({
+        parentId: folder.id,
+        title: `${draft.baslik.trim() || 'Eksiklik raporu'} — ${process.kod}`,
+        content: markdown,
+        description: 'İç kontrol eksiklik raporu. Denetim kanıtı değildir.',
+        isDraft: false,
+      });
+      pageId = created.id;
+    }
+  }
+  return { markdown, filename, pageId, processKod: process.kod };
 }

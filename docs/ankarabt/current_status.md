@@ -9,6 +9,7 @@ Haftalık brifing. Teknoloji sunumu ve onun üzerine kurulan yönetim sunumu. Ay
 - Teknoloji Ofisi sunumu Belge Zekâsına yazılıyor. Posta bağlantı ve PPTX ekini birlikte taşıyor. Cuma 17:30 işi Teknoloji Ofisi grubuna bakıyor.
 - Yönetim sunumu ayrı dosya. Kapak, tek satırlık ofis özeti ve Teknoloji gövdesi. Yönetim grubuna zamanlanmış posta yok.
 - Envanter tanımları ve giriş fişi ayrıntısı `docs/ankarabt/dev/envanter/current_status.md` içindedir.
+- GRC dilimleri ve yerel kurulum ayrıntısı `docs/ankarabt/dev/grc/current_status.md` içindedir.
 
 ## Devam Eden İşler
 

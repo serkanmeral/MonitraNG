@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import MngDirectoryPickerField from '@/components/shared/directory/MngDirectoryPickerField.vue';
-import { grcCreate, grcGet, grcId, grcProcessFolder, grcUpdate, type GrcRow } from '@/composables/useGrcIc';
+import { grcCreate, grcGet, grcId, grcParentProcessOptions, grcProcessFolder, grcUpdate, grcWouldCycleParent, type GrcRow } from '@/composables/useGrcIc';
 
 const props = defineProps<{
   modelValue: boolean;
@@ -30,6 +30,7 @@ const currentId = computed(() => (props.record ? grcId(props.record) : ''));
 const otherSurecler = computed(() =>
   props.surecler.filter((row) => grcId(row) && grcId(row) !== currentId.value),
 );
+const parentSurecler = computed(() => grcParentProcessOptions(props.surecler, currentId.value));
 
 const durumItems = [
   { value: 'taslak', title: 'Taslak' },
@@ -85,6 +86,10 @@ function close() {
 async function save() {
   if (!draft.value.ad.trim()) {
     errorText.value = 'Ad zorunludur.';
+    return;
+  }
+  if (currentId.value && grcWouldCycleParent(props.surecler, currentId.value, draft.value.ustSurecId)) {
+    errorText.value = 'Üst süreç bu kaydın kendisi veya alt süreci olamaz.';
     return;
   }
   saving.value = true;
@@ -188,7 +193,7 @@ async function save() {
           <v-col cols="12" md="6">
             <v-select
               v-model="draft.ustSurecId"
-              :items="otherSurecler"
+              :items="parentSurecler"
               item-title="ad"
               item-value="__dataId"
               label="Üst süreç"
