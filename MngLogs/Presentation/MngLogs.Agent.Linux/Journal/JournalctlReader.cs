@@ -34,8 +34,14 @@ public sealed class JournalctlReader
         var args = BuildArgs(package, sinceArg, maxEvents);
         var (exit, stdout, stderr) = RunJournalctl(args, TimeSpan.FromSeconds(20));
         if (exit != 0 && string.IsNullOrWhiteSpace(stdout))
+        {
+            // journalctl exits 1 when --grep/--unit/--priority match no lines.
+            if (exit == 1 && string.IsNullOrWhiteSpace(stderr))
+                return [];
+
             throw new InvalidOperationException(
                 string.IsNullOrWhiteSpace(stderr) ? $"journalctl exit {exit}" : stderr.Trim());
+        }
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
         if (!string.IsNullOrWhiteSpace(bookmark.Cursor))

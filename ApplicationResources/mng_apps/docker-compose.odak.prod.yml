@@ -28,6 +28,9 @@ services:
   mngreactor:
     ports:
       - "5003:5003"
+    volumes:
+      - /home/odak/mng_keys/publicKey.pem:/app/publicKey.pem:ro
+      - /home/odak/mng_keys/privateKey.pem:/app/privateKey.pem:ro
     environment:
       - MngReactorSettings__OpenApiServerPath=http://192.168.20.8:5040/reactor
       - MngReactorSettings__MongoDB__Host=mongo
@@ -61,6 +64,9 @@ services:
       - MngEngine__SecEventQueue__UdpListeners__1__UdpPort=542
       - MngEngine__SecEventQueue__UdpListeners__1__SourceType=firewall
       - MngEngine__SecEventQueue__UdpListeners__1__SourceProduct=fortigate
+    volumes:
+      - mngengine_data:/app/persist
+      - /home/odak/mng_keys/privateKey.pem:/app/privateKey.pem:ro
 
   mnghub:
     ports:

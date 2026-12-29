@@ -62,6 +62,11 @@ test -f '$RemoteAppsDir/.env' || { echo 'Missing .env. Copy .env.odak.example to
 docker network inspect mng_common_mng_network >/dev/null || { echo 'Start mng_common first.'; exit 1; }
 $buildCmd
 $upCmd
+if docker exec mngengine test -f /app/privateKey.pem && docker exec mngreactor test -f /app/privateKey.pem && docker exec mngreactor test -f /app/publicKey.pem; then
+  echo KEYS_OK
+elif [ -f /home/odak/mng_keys/restore-keys.sh ]; then
+  bash /home/odak/mng_keys/restore-keys.sh || true
+fi
 $compose ps
 curl -s -o /dev/null -w 'gateway=%{http_code} ' http://127.0.0.1:5040/health || true
 curl -s -o /dev/null -w 'ui=%{http_code} ' http://127.0.0.1:3000/ || true

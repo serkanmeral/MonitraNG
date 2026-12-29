@@ -64,13 +64,20 @@ if (-not $MngCommonOnly) {
     Write-Host "Paket: $TarPath ($((Get-Item $TarPath).Length / 1MB) MB)"
     Send-OdakRemoteFile -ComputerName $Server -Credential $cred -LocalPath $TarPath -RemoteDestination "/home/odak/" -AcceptKey
 
+    $syncingEngine = $Paths | Where-Object { $_ -eq 'MngEngine' -or $_ -like 'MngEngine/*' -or $_ -like 'MngEngine\*' }
+    $engineCleanup = if ($syncingEngine) {
+        "rm -rf '$RemoteMonitraRoot'/MngEngine/MngEngine.Service 2>/dev/null || true"
+    } else {
+        "true"
+    }
+
     $remoteExtract = ConvertTo-UnixShell @"
 set -e
 mkdir -p '$RemoteMonitraRoot'
 rmdir '$RemoteMonitraRoot'/MngReactor 2>/dev/null || true
 rmdir '$RemoteMonitraRoot'/MngHub 2>/dev/null || true
 rmdir '$RemoteMonitraRoot'/MngLLM 2>/dev/null || true
-rm -rf '$RemoteMonitraRoot'/MngEngine/MngEngine.Service 2>/dev/null || true
+$engineCleanup
 tar -xf /home/odak/monitrang-odak-sync.tar -C '$RemoteMonitraRoot'
 echo Extracted to $RemoteMonitraRoot
 ls -la '$RemoteMonitraRoot/ApplicationResources/mng_apps/docker-compose.production.yml' 2>/dev/null || true

@@ -67,7 +67,7 @@ public sealed class DiskOutboundQueue : IOutboundQueue
             if (!Directory.Exists(_queueDir))
                 return Task.FromResult<IReadOnlyList<(string, IngestEventItem)>>(result);
 
-            foreach (var file in Directory.EnumerateFiles(_queueDir, "*.json").OrderBy(f => f).Take(maxCount))
+            foreach (var file in SelectOldestFiles(maxCount))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 try
@@ -105,7 +105,7 @@ public sealed class DiskOutboundQueue : IOutboundQueue
             if (!Directory.Exists(_queueDir))
                 return result;
 
-            foreach (var file in Directory.EnumerateFiles(_queueDir, "*.json").OrderBy(f => f).Take(maxCount))
+            foreach (var file in SelectOldestFiles(maxCount))
             {
                 try
                 {
@@ -122,6 +122,32 @@ public sealed class DiskOutboundQueue : IOutboundQueue
         }
 
         return result;
+    }
+
+    private List<string> SelectOldestFiles(int maxCount)
+    {
+        var selected = new List<string>(maxCount);
+        foreach (var file in Directory.EnumerateFiles(_queueDir, "*.json"))
+        {
+            if (selected.Count < maxCount)
+            {
+                selected.Add(file);
+                if (selected.Count == maxCount)
+                    selected.Sort(StringComparer.Ordinal);
+                continue;
+            }
+
+            if (string.CompareOrdinal(file, selected[maxCount - 1]) >= 0)
+                continue;
+
+            selected[maxCount - 1] = file;
+            selected.Sort(StringComparer.Ordinal);
+        }
+
+        if (selected.Count > 1 && selected.Count < maxCount)
+            selected.Sort(StringComparer.Ordinal);
+
+        return selected;
     }
 
     private static void TryDelete(string path)

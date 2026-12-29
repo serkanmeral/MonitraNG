@@ -27,6 +27,25 @@ function Ensure-OdakReactorRsaKeys {
         return
     }
 
+    $restoreCmd = @"
+set -e
+if [ -f /home/odak/mng_keys/restore-keys.sh ]; then
+  bash /home/odak/mng_keys/restore-keys.sh
+elif [ -f /home/odak/mng_keys/publicKey.pem ] && [ -f /home/odak/mng_keys/privateKey.pem ]; then
+  docker cp /home/odak/mng_keys/publicKey.pem mngreactor:/app/publicKey.pem
+  docker cp /home/odak/mng_keys/privateKey.pem mngreactor:/app/privateKey.pem
+  docker cp /home/odak/mng_keys/privateKey.pem mngengine:/app/privateKey.pem
+  echo KEYS_RESTORED
+else
+  echo KEYS_BACKUP_MISSING
+fi
+"@
+    $restore = Invoke-SSHCommand -SessionId $SshSession.SessionId -Command $restoreCmd -TimeOut 60
+    if (@($restore.Output) -match 'KEYS_RESTORED') {
+        Write-Host "RSA anahtarlari /home/odak/mng_keys yedeginden geri yuklendi." -ForegroundColor Green
+        return
+    }
+
     Write-Host "Reactor RSA anahtarlari eksik; uretiliyor..." -ForegroundColor Yellow
     $rsa = [System.Security.Cryptography.RSA]::Create(2048)
     $privLocal = Join-Path $env:TEMP "odak-privateKey.pem"
